@@ -1,0 +1,26 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const PORT=Number(process.env.PORT||3000),FILE=path.join(__dirname,'data.json');
+let db={djs:[],requests:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch{}
+function save(){fs.writeFileSync(FILE,JSON.stringify(db,null,2))}
+const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex'),token=()=>crypto.randomBytes(24).toString('hex');
+const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
+const body=async req=>{let s='';for await(const b of req){s+=b;if(s.length>20000)throw Error('Payload too large')}return JSON.parse(s||'{}')};
+const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:d.nowPlaying||null,tipUrl:d.tipUrl||'',requestsOpen:d.requestsOpen!==false});
+const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||password.length<8)return send(res,400,{error:'Name, 3+ character handle and 8+ character password required'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=hash(d.salt+password);db.djs.push(d);save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.slug===String(b.slug||'').toLowerCase());if(!d||d.passwordHash!==hash(d.salt+String(b.password||'')))return send(res,401,{error:'Invalid credentials'});d.token=token();save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d)})}
+if(method==='POST'&&p.startsWith('/api/request/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});if(d.requestsOpen===false)return send(res,403,{error:'Requests are closed'});let b=await body(req),song=String(b.song||'').trim().slice(0,120),artist=String(b.artist||'').trim().slice(0,120);if(!song||!artist)return send(res,400,{error:'Song and artist required'});let r={id:token(),djId:d.id,song,artist,guest:String(b.guest||'').slice(0,60),message:String(b.message||'').slice(0,250),status:'pending',created:Date.now()};db.requests.push(r);save();return send(res,200,{ok:true,id:r.id})}
+let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'){if(!d)return send(res,401,{error:'Sign in required'});
+if(method==='GET'&&p==='/api/me')return send(res,200,{dj:publicDJ(d),bridgeKey:d.bridgeKey||null});
+if(method==='PATCH'&&p==='/api/me'){let b=await body(req);if(b.name!==undefined)d.name=String(b.name).trim().slice(0,70)||d.name;if(b.tipUrl!==undefined){let v=String(b.tipUrl).trim();if(v&&!/^https:\/\//i.test(v))return send(res,400,{error:'Tip link must start with https://'});d.tipUrl=v.slice(0,500)}if(typeof b.requestsOpen==='boolean')d.requestsOpen=b.requestsOpen;save();return send(res,200,{dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/me/bridge-key'){d.bridgeKey=token();save();return send(res,200,{bridgeKey:d.bridgeKey})}
+if(method==='GET'&&p==='/api/requests')return send(res,200,{requests:db.requests.filter(r=>r.djId===d.id).sort((a,b)=>b.created-a.created)});
+if(method==='PATCH'&&p.startsWith('/api/requests/')){let r=db.requests.find(x=>x.id===p.split('/')[3]&&x.djId===d.id);if(!r)return send(res,404,{error:'Request not found'});let b=await body(req);if(!['pending','accepted','played','skipped'].includes(b.status))return send(res,400,{error:'Invalid status'});r.status=b.status;save();return send(res,200,{ok:true})}
+if(method==='POST'&&p==='/api/now-playing'){let b=await body(req);d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion/manual'};save();return send(res,200,{ok:true})}}
+if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};save();return send(res,200,{ok:true})}
+return send(res,404,{error:'Not found'});
+}catch(e){return send(res,400,{error:e.message||'Request failed'})}});
+server.listen(PORT,()=>console.log(`REQUESTLINE running at http://localhost:${PORT}`));

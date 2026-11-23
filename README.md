@@ -1,0 +1,44 @@
+# REQUESTLINE v2 — runnable multi-DJ MVP
+
+## Run locally
+Requires Node.js 18+. No npm install required.
+
+```bash
+node server.js
+```
+Open http://localhost:3000. Create separate DJ profiles, each with a unique handle, public guest link, and QR code. To test on multiple devices, deploy behind HTTPS on a reachable server. `PORT` sets the server port.
+
+## Features
+- Persistent DJ accounts with salted password hashes and private bearer tokens
+- Automatically generated unique QR links (QR image via third-party `api.qrserver.com`; requires internet)
+- Public guest song requests, stored server-side; dashboard refreshes every five seconds
+- Request moderation: accept, played, skip
+- Optional external HTTPS tip link per DJ (no payment collection, transaction tracking, or integrated checkout)
+- Now-playing display with authenticated bridge updates and cross-platform Node companion
+
+## Bridge setup
+After signing in, generate a bridge key:
+
+```bash
+curl -X POST http://localhost:3000/api/me/bridge-key -H 'Authorization: Bearer YOUR_LOGIN_TOKEN'
+```
+
+Configure your Mac or Windows Serato-compatible track exporter to write a UTF-8 text file with the **song title on line 1** and **artist on line 2**. Then run:
+
+```bash
+REQUESTLINE_URL=http://localhost:3000 REQUESTLINE_BRIDGE_KEY=YOUR_KEY NOW_PLAYING_FILE=/path/to/nowplaying.txt node companion.js
+```
+
+Windows PowerShell:
+
+```powershell
+$env:REQUESTLINE_URL='http://localhost:3000'
+$env:REQUESTLINE_BRIDGE_KEY='YOUR_KEY'
+$env:NOW_PLAYING_FILE='C:\\path\\nowplaying.txt'
+node companion.js
+```
+
+**Serato caveat:** This is a generic file bridge, not a verified direct Serato integration. A compatible exporter and its file format must be verified. The bridge does not claim to detect Serato's active deck or crossfader by itself.
+
+## Before production
+This is a development MVP, **not production hardened**. Add HTTPS, database with transactions, session expiry, password resets, rate limits, spam protection, request validation, secure secret storage, account verification, operational backups, and a privacy policy. Use Stripe Connect or another provider for actual marketplace tipping, including onboarding, payout handling, webhook verification, fees, and legal compliance. QR generation currently sends the public profile URL to a third-party service. Never use `data.json` as a public asset or commit it with real users' information. For production use a real database, not a shared JSON file.
