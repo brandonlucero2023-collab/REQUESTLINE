@@ -38,52 +38,80 @@ function foldContactLine(line) {
   return result;
 }
 
+// Public business addresses published by the venues themselves.
+const verifiedPlaces = [
+  {name: 'Broken Shaker', address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
+  {name: 'Stag Bar + Kitchen', address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
+  {name: 'Coco Palm Restaurant', address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
+  {name: 'Fox Theater Pomona', address: '301 South Garey Avenue, Pomona, CA 91766', category: 'Concert venue', source: 'https://www.foxpomona.com/directions-parking'},
+  {name: 'The Glass House', address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
+  {name: 'Whisky a Go Go', address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'}
+];
 const placeSearchCache = new Map();
 let lastPlaceLookup = 0;
+
+function placeWords(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function formatMapPlace(place) {
+  if (!place) return null;
+  const road = place.street || place.road;
+  const street = [place.housenumber, road].filter(Boolean).join(' ');
+  const name = place.name || street;
+  if (!name) return null;
+  const locality = place.city || place.town || place.village || place.district || place.county;
+  const address = [...new Set([street, locality, place.state, place.postcode, place.country].filter(Boolean))].join(', ');
+  if (!address) return null;
+  const category = place.osm_value && place.osm_value.replace(/_/g, ' ');
+  return {name: name.slice(0, 80), address: address.slice(0, 160), category, source: 'openstreetmap'};
+}
 
 async function searchMapPlaces(query, res) {
   const term = (query || '').trim().replace(/\s+/g, ' ');
   if (term.length < 3 || term.length > 120) {
-    return send(res, 400, {error: 'Enter a bar name or address between 3 and 120 characters.'});
+    return send(res, 400, {error: 'Enter a venue name or address between 3 and 120 characters.'});
   }
 
-  const key = term.toLowerCase();
+  const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near'].includes(word));
+  const local = words.length ? verifiedPlaces.filter(place => {
+    const searchable = placeWords([place.name, place.address, place.category].join(' '));
+    return words.every(word => searchable.some(part => part.startsWith(word)));
+  }) : [];
+  const key = placeWords(term).join(' ');
   const now = Date.now();
   const cached = placeSearchCache.get(key);
-  if (cached && cached.until > now) return send(res, 200, {places: cached.places});
+  if (cached && cached.until > now) return send(res, 200, cached.result);
   if (now - lastPlaceLookup < 1000) {
-    return send(res, 429, {error: 'Wait a moment and search again.'});
+    return send(res, 200, {places: local, limited: true});
   }
   lastPlaceLookup = now;
 
   try {
-    const url = new URL('https://photon.komoot.io/api/');
+    const url = new URL(process.env.PHOTON_SEARCH_URL || 'https://photon.komoot.io/api');
     url.searchParams.set('q', term);
-    url.searchParams.set('limit', '15');
-    const response = await fetch(url, {signal: AbortSignal.timeout(6500)});
+    url.searchParams.set('limit', '24');
+    const response = await fetch(url, {signal: AbortSignal.timeout(5500), headers: {'Accept': 'application/json'}});
     if (!response.ok) throw new Error('Map provider request failed');
     const result = await response.json();
-    const places = [];
-    const seen = new Set();
-    for (const {properties: place} of result.features || []) {
-      if (!place?.name || place.type !== 'house' && !['amenity', 'leisure', 'tourism', 'club', 'shop', 'building'].includes(place.osm_key)) continue;
-      const street = [place.housenumber, place.street].filter(Boolean).join(' ');
-      const locality = place.city || place.district || place.county;
-      const address = [...new Set([street, locality, place.state, place.postcode, place.country].filter(Boolean))].join(', ');
-      if (!address) continue;
-      const name = place.name.slice(0, 80);
-      const addressLine = address.slice(0, 160);
-      const identity = (name + '|' + addressLine).toLowerCase();
+    if (!Array.isArray(result.features)) throw new Error('Invalid map results');
+    const places = [...local];
+    const seen = new Set(places.map(place => placeWords(place.name + ' ' + place.address).join(' ')));
+    for (const feature of result.features) {
+      const place = formatMapPlace(feature?.properties);
+      if (!place) continue;
+      const identity = placeWords(place.name + ' ' + place.address).join(' ');
       if (seen.has(identity)) continue;
       seen.add(identity);
-      places.push({name, address: addressLine});
-      if (places.length === 8) break;
+      places.push(place);
+      if (places.length >= 12) break;
     }
     if (placeSearchCache.size >= 100) placeSearchCache.delete(placeSearchCache.keys().next().value);
-    placeSearchCache.set(key, {places, until: now + 300000});
-    return send(res, 200, {places});
+    const reply = {places};
+    placeSearchCache.set(key, {result: reply, until: now + (places.length ? 300000 : 30000)});
+    return send(res, 200, reply);
   } catch {
-    return send(res, 503, {error: 'Map results are temporarily unavailable. Try Apple Maps or Google Maps below.'});
+    return send(res, 200, {places: local, limited: true});
   }
 }
 
