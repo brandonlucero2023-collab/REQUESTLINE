@@ -486,3 +486,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 #drivingRoute ol { padding-left: 24px; }
 #drivingRoute li { padding: 6px 0; border-top: 1px solid #52315d; }
 .venue-license { font-size: 13px; color: #f0b0fb; }
+
+.venue-search-actions { align-items: center; }
+.venue-google-search { margin-inline-start: auto; font-size: 12px; padding-inline: 10px; }

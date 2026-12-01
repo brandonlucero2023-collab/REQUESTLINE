@@ -6,6 +6,7 @@ const featuredVenues = [
   {name: 'Broken Shaker', latitude: 34.044508, longitude: -118.255961, address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
   {name: 'Stag Bar + Kitchen', latitude: 33.60814, longitude: -117.928518, address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
   {name: 'Coco Palm Restaurant', latitude: 34.075943, longitude: -117.784344, address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
+  {name: 'Cosmo Pomona', latitude: 34.057927, longitude: -117.749122, address: '197 E 2nd St, Pomona, CA 91766', category: 'Restaurant, bar, and event venue', source: 'https://cosmopomona.com/', aliases: 'Cosmos Pomona Cosmo Restobar Cosmo Event Center'},
   {name: 'Fox Theater Pomona', latitude: 34.056872, longitude: -117.750181, address: '301 South Garey Avenue, Pomona, CA 91766', category: 'Concert venue', source: 'https://www.foxpomona.com/directions-parking'},
   {name: 'The Glass House', latitude: 34.057753, longitude: -117.751303, address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
   {name: 'Whisky a Go Go', latitude: 34.090698, longitude: -118.38558, address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'},

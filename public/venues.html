@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=venue-search-simple">
-  <script src="/venues.js?v=venue-search-simple" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=compact-maps">
+  <script src="/venues.js?v=compact-maps" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -91,9 +91,9 @@
           <p class="google-attribution" id="suggestionCredit" translate="no" hidden>Google Maps</p>
           <div id="suggestionRows"></div>
         </div>
-        <div class="venue-actions">
-          <button type="submit" class="venue-action">Search Google Maps</button>
-          <button type="button" id="nearbyPlaces" class="venue-action secondary" aria-pressed="false">Use my location</button>
+        <div class="venue-actions venue-search-actions">
+          <button type="button" id="nearbyPlaces" class="venue-action secondary">Use my location</button>
+          <button type="submit" class="venue-action secondary venue-google-search" aria-label="Search Google Maps">Google Maps</button>
         </div>
         <p id="locationStatus" role="status"></p>
       </form>

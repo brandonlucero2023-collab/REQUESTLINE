@@ -199,33 +199,23 @@ function scheduleSuggestions() {
 }
 
 nearbyButton.onclick = () => {
-  if (searchOrigin) {
-    searchOrigin = undefined;
-    nearbyButton.setAttribute('aria-pressed', 'false');
-    nearbyButton.textContent = 'Use my location';
-    locationStatus.textContent = 'Location turned off.';
-    showVenueResults();
-    scheduleSuggestions();
-    return;
-  }
   if (!navigator.geolocation) {
     locationStatus.textContent = 'Location is unavailable. Add a city to your search.';
     return;
   }
   nearbyButton.disabled = true;
+  nearbyButton.hidden = true;
   locationStatus.textContent = 'Getting your location…';
   navigator.geolocation.getCurrentPosition(({coords}) => {
     searchOrigin = {
       latitude: Math.round(coords.latitude * 1000) / 1000,
       longitude: Math.round(coords.longitude * 1000) / 1000
     };
-    nearbyButton.disabled = false;
-    nearbyButton.setAttribute('aria-pressed', 'true');
-    nearbyButton.textContent = 'Turn off location';
     locationStatus.textContent = 'Sorting mapped venues by distance.';
     changeBrowse('nearby');
   }, () => {
     nearbyButton.disabled = false;
+    nearbyButton.hidden = false;
     locationStatus.textContent = 'Location could not be accessed. Add a city to your search.';
   }, {enableHighAccuracy: false, maximumAge: 60000, timeout: 7000});
 };
@@ -248,7 +238,7 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   hideSuggestions();
   const version = suggestionVersion;
   const term = search.value.trim();
-  const searchButton = event.currentTarget.querySelector('button');
+  const searchButton = event.currentTarget.querySelector('button[type="submit"]');
   const region = element('mapSearchResults');
   const message = element('mapSearchStatus');
   const fallback = element('mapMatches');
