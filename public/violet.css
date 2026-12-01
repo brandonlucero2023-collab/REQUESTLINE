@@ -210,7 +210,9 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   text-decoration: none;
 }
 
-.guest-tip-trigger { min-height: 44px; margin: 4px 0 16px; }
+.guest-tip-trigger { min-height: 44px; margin: 4px 0 0; }
+.guest-tip-after-request { margin-top: 14px; }
+.guest-tip-dialog .payment-buttons:empty { display: none; }
 
 .guest-tip-dialog {
   width: min(460px, calc(100% - 32px));
