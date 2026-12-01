@@ -11,16 +11,12 @@ header { margin-bottom: 20px; gap: 12px; }
   position: relative; display: inline-flex; flex: 0 1 auto; min-width: 0;
   align-items: center; color: inherit; text-decoration: none; isolation: isolate;
 }
-.wordmark {
-  position: relative; display: inline-flex; align-items: baseline;
-  white-space: nowrap; font: italic 950 clamp(21px, 6vw, 34px)/.95 system-ui, sans-serif;
-  letter-spacing: -.085em; padding: 5px 2px 7px;
-  color: #f8f5ff;
-  background: linear-gradient(180deg,#fff 10%,#f4efff 38%,#b9b0ce 52%,#fff 62%,#d8c7f6 82%,#987cbe);
-  background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 0 #fff7) drop-shadow(0 3px 9px #a96cff70);
+.neon-wordmark {
+  display: block; width: 100%; height: auto; mix-blend-mode: screen;
+  filter: drop-shadow(0 0 10px #bd4cff55);
 }
-.brand-lockup::before {
+.brand-lockup::before { display: none; /* The supplied neon artwork already includes its orbit. */
+
   content: ''; position: absolute; z-index: -1; left: 13%; right: 9%; top: -8%;
   height: 46%; border-top: 2px solid #d9b6ff; border-radius: 50%;
   transform: rotate(-7deg); filter: drop-shadow(0 0 5px #bd83ff);
