@@ -7,9 +7,9 @@ const venueLogos = new Map([
   ['Bodega Bar & Grill', {file: 'bodega.png', background: '#FFFFFF'}],
   ['Broken Shaker', {file: 'broken-shaker.png', background: '#FFFFFF'}],
   ['Buffalo Wild Wings', {file: 'bww.png', background: '#FFFFFF'}],
-  ['Cosmo Pomona', {file: 'cosmo.png', background: '#16101E'}],
+  ['Cosmo Pomona', {file: 'cosmo.png', background: '#111111'}],
   ['Rude Dog Bar & Grill', {file: 'rude-dog.png', background: '#FFFFFF'}],
-  ['Stag Bar + Kitchen', {file: 'stag.png', background: '#16101E'}]
+  ['Stag Bar + Kitchen', {file: 'stag.png', background: '#111111'}]
 ]);
 
 function createPdf(title) {
@@ -91,7 +91,7 @@ function buildVenueCard(venue, requestUrl) {
   doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
   const logo = venueLogos.get(venue.name);
-  const identityWidth = logo ? 342 : 492;
+  const identityWidth = logo ? 320 : 492;
   const identity = {width: identityWidth, align: logo ? 'left' : 'center'};
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
     .text('VENUE REQUESTS', 60, 228, identity);
@@ -108,9 +108,10 @@ function buildVenueCard(venue, requestUrl) {
   }
 
   if (logo) {
-    doc.roundedRect(423, 221, 129, 101, 10).fillAndStroke(logo.background, frame);
-    doc.image(path.join(assets, 'venue-logos', logo.file), 431, 228, {
-      fit: [113, 87], align: 'center', valign: 'center'
+    // Use a neutral backdrop so transparent logo edges keep their original colors.
+    doc.roundedRect(397, 221, 155, 101, 10).fillAndStroke(logo.background, frame);
+    doc.image(path.join(assets, 'venue-logos', logo.file), 407, 228, {
+      fit: [135, 87], align: 'center', valign: 'center'
     });
   }
 
