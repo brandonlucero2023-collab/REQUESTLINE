@@ -60,7 +60,11 @@ const brandAssets = {
   '/requestline-wordmark.png': 'image/png',
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
-  '/violet.css': 'text/css; charset=utf-8'
+  '/violet.css': 'text/css; charset=utf-8',
+  '/social/instagram.svg': 'image/svg+xml',
+  '/social/tiktok.svg': 'image/svg+xml',
+  '/social/facebook.svg': 'image/svg+xml',
+  '/social/youtube.svg': 'image/svg+xml'
 };
 if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
   res.writeHead(200, {'Content-Type': brandAssets[p]});
