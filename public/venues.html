@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
   <link rel="stylesheet" href="/violet.css?v=venues">
-  <script src="/venues.js?v=1" defer></script>
+  <script src="/venues.js?v=map-search" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -15,6 +15,7 @@
   <section id="guestVenue" class="panel venue-card" hidden>
     <h1 id="venueTitle"></h1>
     <p id="venueAddress"></p>
+    <div class="venue-actions" id="guestVenueMaps"></div>
     <div id="venueActive"></div>
     <div id="venueUpcoming"></div>
   </section>
@@ -23,13 +24,24 @@
     <h1>Venue directory</h1>
     <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
     <section class="panel venue-card">
-      <label for="venueChooser">Find a venue</label>
-      <input id="venueFilter" type="search" placeholder="Search by name or address" aria-label="Search venues">
+      <form id="mapSearchForm">
+        <label for="venueFilter">Find a venue</label>
+        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="Bar name and city" required>
+        <button type="submit" class="venue-action">Search maps</button>
+      </form>
+      <div id="mapSearchResults" hidden>
+        <p id="mapSearchStatus" role="status"></p>
+        <div id="mapMatches"></div>
+        <p id="mapCredit" hidden>Map results from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+        <div id="mapAppLinks" class="venue-actions"></div>
+      </div>
+      <label for="venueChooser">Registered REQUESTLINE venues</label>
       <select id="venueChooser" size="4" aria-label="Matching venues"></select>
       <p id="venueResults" role="status"></p>
       <div id="selectedVenue" hidden>
         <h2 id="selectedName"></h2>
         <p id="selectedAddress"></p>
+        <div class="venue-actions" id="selectedVenueMaps"></div>
         <img id="venueQr" class="venue-qr" alt="Permanent venue QR code" width="148" height="148" loading="lazy">
         <div class="venue-actions">
           <a id="publicVenueLink" class="venue-action">Open venue page</a>
@@ -58,7 +70,7 @@
         <h2>My venue sets</h2>
         <div id="myVenueSets"></div>
       </section>
-      <details class="panel venue-card">
+      <details class="panel venue-card" id="addVenueDetails">
         <summary>Add a venue to the directory</summary>
         <p>Use the venue’s public business name and address.</p>
         <form id="addVenueForm">
