@@ -20,6 +20,23 @@ function isHttpsLink(value, maxLength) {
 
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if (method === 'GET' && p.startsWith('/print/')) {
+  const slug = p.slice('/print/'.length);
+  const dj = db.djs.find(profile => profile.slug === slug);
+  if (!dj) return send(res, 404, {error: 'DJ not found'});
+
+  const {buildRequestCard} = require('./print-qr');
+  const requestUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  requestUrl.searchParams.set('dj', slug);
+  const pdf = await buildRequestCard(dj, requestUrl.href);
+  res.writeHead(200, {
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': 'inline; filename="requestline-' + slug + '-qr.pdf"',
+    'Content-Length': pdf.length,
+    'Cache-Control': 'no-store'
+  });
+  return res.end(pdf);
+}
 if(method==='GET'&&p==='/plans'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   return fs.createReadStream(path.join(__dirname,'public','plans.html')).pipe(res);

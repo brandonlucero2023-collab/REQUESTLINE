@@ -1,10 +1,11 @@
 # REQUESTLINE v2 — runnable multi-DJ MVP
 
 ## Run locally
-Requires Node.js 18+. No npm install required.
+Requires Node.js 18+.
 
 ```bash
-node server.js
+npm install
+npm start
 ```
 Open http://localhost:3000. Create separate DJ profiles, each with a unique handle, public guest link, and QR code. To test on multiple devices, deploy behind HTTPS on a reachable server. `PORT` sets the server port.
 

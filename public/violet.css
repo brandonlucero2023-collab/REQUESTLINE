@@ -197,3 +197,15 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: var(--neon);
   color: var(--ink);
 }
+
+.actions .print-qr {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: #211127;
+  color: var(--silver);
+  font-size: 12px;
+  text-decoration: none;
+}
