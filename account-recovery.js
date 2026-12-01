@@ -1,9 +1,13 @@
 const {createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual} = require('node:crypto');
 const {smsAvailable, smsNumber, sendText} = require('./request-sms');
 
-const emailKey = process.env.RESEND_API_KEY?.trim();
-const from = process.env.REQUESTLINE_RECOVERY_FROM?.trim();
-const channels = {email: Boolean(emailKey && from), sms: smsAvailable};
+const brevoKey = process.env.BREVO_API_KEY?.trim();
+const brevoSender = process.env.REQUESTLINE_RECOVERY_BREVO_SENDER?.trim();
+const resendKey = process.env.RESEND_API_KEY?.trim();
+const resendSender = process.env.REQUESTLINE_RECOVERY_FROM?.trim();
+const useBrevo = Boolean(brevoKey && brevoSender);
+const emailKey = useBrevo ? brevoKey : resendKey;
+const channels = {email: useBrevo || Boolean(resendKey && resendSender), sms: smsAvailable};
 const tenMinutes = 600000;
 const resetNotice = 'If that username has a verified recovery contact for this option, we’ll send a code.';
 const codeError = 'That code is invalid or expired. Request a new code and try again.';
@@ -67,10 +71,16 @@ async function deliver(channel, contact, code, purpose) {
     ' code is ' + code + '. It expires in 10 minutes. Do not share it.';
   if (channel === 'sms') return (await sendText(contact, text + ' Reply STOP to opt out.')) === 'submitted';
   try {
-    const response = await fetch('https://api.resend.com/emails', {
+    const subject = 'Your REQUESTLINE verification code';
+    const url = useBrevo ? 'https://api.brevo.com/v3/smtp/email' : 'https://api.resend.com/emails';
+    const credentials = useBrevo ? {'api-key': brevoKey} : {Authorization: 'Bearer ' + resendKey};
+    const message = useBrevo
+      ? {sender: {name: 'REQUESTLINE', email: brevoSender}, to: [{email: contact}], subject, textContent: text}
+      : {from: resendSender, to: [contact], subject, text};
+    const response = await fetch(url, {
       method: 'POST',
-      headers: {Authorization: 'Bearer ' + emailKey, 'Content-Type': 'application/json'},
-      body: JSON.stringify({from, to: [contact], subject: 'Your REQUESTLINE verification code', text}),
+      headers: {...credentials, 'Content-Type': 'application/json'},
+      body: JSON.stringify(message),
       signal: AbortSignal.timeout(4500),
       redirect: 'error'
     });

@@ -73,8 +73,17 @@ provider's message logs show delivery.
 
 ### DJ account recovery
 
-For email recovery, set `RESEND_API_KEY` and `REQUESTLINE_RECOVERY_FROM` in
-Render. The From address must be on a domain verified with Resend. SMS recovery
-uses the Twilio service above. DJs verify their own private contact in **Account
-recovery** while signed in, then can request a one-time code from **Forgot
-password?**. Public booking contact details do not enroll a DJ in recovery.
+For email recovery with Brevo, verify a sender address in Brevo and add
+`BREVO_API_KEY` and `REQUESTLINE_RECOVERY_BREVO_SENDER` (the verified email
+address) in Render's Environment panel. REQUESTLINE sends via Brevo's HTTPS API.
+Brevo may substitute its own sending domain for a Gmail or other free address.
+
+If the two Brevo settings are absent or incomplete, email recovery can use
+`RESEND_API_KEY` and `REQUESTLINE_RECOVERY_FROM` instead. The From address must
+be on a domain verified with Resend. SMS recovery uses the Twilio service above.
+
+DJs verify their own private contact in **Account recovery** while signed in,
+then can request a one-time code from **Forgot password?**. Public booking
+contact details do not enroll a DJ in recovery. After configuring a provider,
+verify a recovery address on a test DJ account and complete a password reset
+to confirm delivery and sign-in with the new password.
