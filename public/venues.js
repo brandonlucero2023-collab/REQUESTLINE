@@ -715,24 +715,6 @@ async function openMapVenue() {
   element('mapVenueProfile').hidden = false;
 }
 
-const djLookup = element('djLookupForm');
-if (guestAction) {
-  djLookup.hidden = false;
-  element('djLookupAction').textContent = guestActions[guestAction][0];
-  djLookup.onsubmit = async event => {
-    event.preventDefault();
-    const slug = element('djLookup').value.trim().toLowerCase();
-    const message = element('djLookupStatus');
-    message.textContent = '';
-    try {
-      await venueApi('/api/dj/' + encodeURIComponent(slug));
-      location.href = '/?' + new URLSearchParams({dj: slug}) + '#' + guestActions[guestAction][1];
-    } catch (error) {
-      message.textContent = error.message;
-    }
-  };
-}
-
 async function openDirectory() {
   element('directory').hidden = false;
   await loadDirectory();

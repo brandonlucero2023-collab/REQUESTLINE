@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
   <link rel="stylesheet" href="/violet.css?v=compact-maps">
-  <script src="/venues.js?v=birthday-slide" defer></script>
+  <script src="/venues.js?v=venue-search" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -71,12 +71,6 @@
   </section>
   <section id="directory" hidden>
     <h1 class="venue-guide-title">Find a venue</h1>
-    <form id="djLookupForm" class="panel venue-card" hidden>
-      <label for="djLookup">DJ username</label>
-      <input id="djLookup" maxlength="35" pattern="[A-Za-z0-9-]{3,35}" placeholder="DJ username" required>
-      <button class="venue-action" id="djLookupAction">Open DJ profile</button>
-      <p id="djLookupStatus" role="status"></p>
-    </form>
     <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
     <section class="venue-guide">
       <nav class="venue-switcher venue-browse-switcher" id="venueBrowseTabs" aria-label="Browse venues">
