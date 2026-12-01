@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
   <link rel="stylesheet" href="/violet.css?v=venues">
-  <script src="/venues.js?v=map-search" defer></script>
+  <script src="/venues.js?v=place-results" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -26,7 +26,7 @@
     <section class="panel venue-card">
       <form id="mapSearchForm">
         <label for="venueFilter">Find a venue</label>
-        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="Bar name and city" required>
+        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="Venue name, city, or street address" required>
         <button type="submit" class="venue-action">Search maps</button>
       </form>
       <div id="mapSearchResults" hidden>
