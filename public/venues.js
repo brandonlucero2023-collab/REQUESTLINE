@@ -68,14 +68,23 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   message.textContent = 'Searching maps…';
   searchButton.disabled = true;
   try {
-    const {places} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
-    message.textContent = places.length ? 'Matching places' : 'No matching places. Try adding the city to the name.';
-    credit.hidden = !places.length;
+    const {places, limited} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
+    message.textContent = limited
+      ? 'Live results are limited. You can also check Apple Maps or Google Maps below.'
+      : places.length ? 'Matching places' : 'No match found. Try the full business name and city.';
+    credit.hidden = !places.some(place => place.source === 'openstreetmap');
     for (const place of places) {
       const row = document.createElement('div');
       row.className = 'venue-set-row';
       addText(row, 'strong', place.name);
       addText(row, 'p', place.address);
+      if (place.category) addText(row, 'p', place.category);
+      if (place.source?.startsWith('https://')) {
+        const source = addText(row, 'a', 'Venue website');
+        source.href = place.source;
+        source.target = '_blank';
+        source.rel = 'noopener noreferrer';
+      }
       if (!element('venueManage').hidden) {
         const choose = addText(row, 'button', 'Use this venue');
         choose.type = 'button';
