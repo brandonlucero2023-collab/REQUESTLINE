@@ -95,7 +95,6 @@ a, .link { color: var(--neon); text-underline-offset: 4px; }
 .tip-card p, .tip-card small { color: var(--muted); }
 input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--edge); font-size: 16px; }
 :focus-visible { outline: 2px solid #f3b3ff; outline-offset: 3px; }
-#auth > p { margin: 22px 2px 0; }
 
 @media (max-width: 540px) {
   header { gap: 8px; }
@@ -108,10 +107,8 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(6px, 2vw, 12px);
-  margin-bottom: 16px;
+  margin: 22px 0 16px;
 }
-
-.home-plans[hidden] { display: none; }
 
 .home-plans a {
   display: grid;
