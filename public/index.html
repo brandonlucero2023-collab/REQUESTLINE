@@ -184,7 +184,7 @@ function renderPublic(dj) {
   const contacts = document.createElement('div');
   contacts.className = 'guest-socials guest-contacts';
   const contactFields = [
-    ['phone', 'Phone', '📞', 'tel:'],
+    ['phone', 'Save contact', '📞', ''],
     ['email', 'Email', '✉️', 'mailto:'],
     ['website', 'Website', '🌐', '']
   ];
@@ -194,7 +194,7 @@ function renderPublic(dj) {
 
     const link = document.createElement('a');
     link.className = 'guest-social';
-    link.href = prefix + value;
+    link.href = key === 'phone' ? '/contact/' + encodeURIComponent(dj.slug) + '.vcf' : prefix + value;
     let displayValue = value;
     if (key === 'website') {
       try {

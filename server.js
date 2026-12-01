@@ -18,8 +18,36 @@ function isHttpsLink(value, maxLength) {
   }
 }
 
+function escapeContactField(value) {
+  return value.replace(/\\/g, '\\\\').replace(/\r\n|[\r\n]/g, '\\n').replace(/([;,])/g, '\\$1');
+}
+
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
+if (method === 'GET' && contactRoute) {
+  const slug = contactRoute[1];
+  const dj = db.djs.find(profile => profile.slug === slug);
+  if (!dj?.profile?.phone) return send(res, 404, {error: 'Public phone number not available'});
+
+  const name = escapeContactField(dj.name);
+  const fields = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    'FN:' + name,
+    'N:;' + name + ';;;',
+    'TEL;TYPE=VOICE:' + escapeContactField(dj.profile.phone)
+  ];
+  if (dj.profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(dj.profile.email));
+  fields.push('END:VCARD', '');
+
+  res.writeHead(200, {
+    'Content-Type': 'text/vcard; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="requestline-' + slug + '.vcf"',
+    'Cache-Control': 'no-store'
+  });
+  return res.end(fields.join('\r\n'));
+}
 if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
   const dj = db.djs.find(profile => profile.slug === slug);
