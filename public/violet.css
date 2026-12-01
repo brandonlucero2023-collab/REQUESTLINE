@@ -305,21 +305,62 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .profile-image-editor { margin-bottom: 18px; }
 .profile-image-editor button[hidden] { display: none; }
 
-.guest-request-tabs #birthdayChoice,
-.guest-request-tabs #birthdayChoice.active {
-  display: grid;
-  place-items: center;
-  min-height: 60px;
-  padding: 9px;
-  text-align: center;
-  line-height: 1.15;
-  font-size: clamp(15px, 4vw, 18px);
-  color: #24102e !important;
-  border: 1px solid #f6c6ff !important;
-  background: linear-gradient(180deg, #fff3ff 5%, #e5c6ef 44%, #ca96df 48%, #efcaff 62%, #bf76de 100%) !important;
-  box-shadow: inset 0 1px #fff, 0 4px 16px #b831ed48;
+.guest-request-tabs {
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #744282;
+  border-radius: 17px;
+  background: linear-gradient(155deg, #271230, #0e0712 76%);
+  box-shadow: inset 0 1px #f5caff30, 0 10px 28px #05020685;
 }
 
-.guest-request-tabs #birthdayChoice.active { box-shadow: inset 0 0 0 2px #fff9, 0 0 20px #d76bfb7a; }
-#birthdayPanel > h2 { text-align: center; font-size: clamp(23px, 6vw, 30px); margin-bottom: 8px; }
-#birthdayPanel > p { text-align: center; margin-top: 0; }
+.guest-request-tabs #birthdayChoice {
+  min-height: 52px;
+  color: #f5defa;
+  background: linear-gradient(160deg, #3b2050, #211029);
+}
+
+#guest :is(#birthdayChoice, #sendBirthday, .guest-tip-after-request, #birthdayPanel > h2, #tipTitle) {
+  font-weight: 850;
+  letter-spacing: .065em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.22;
+}
+
+#guest :is(#birthdayChoice, #sendBirthday, .guest-tip-after-request) {
+  font-size: clamp(12px, 3.6vw, 16px);
+}
+
+.guest-request-tabs #birthdayChoice.active,
+#guest :is(#sendBirthday, .guest-tip-after-request) {
+  min-height: 52px;
+  padding: 12px 10px;
+  border: 1px solid #f2c1ff !important;
+  color: #24102e !important;
+  background: linear-gradient(180deg, #fff6ff 0%, #f1d8ff 39%, #c69be6 49%, #e8beff 64%, #bf80e1 100%) !important;
+  box-shadow: inset 0 1px #fff9, 0 5px 18px #bb52e948;
+}
+
+#guest #sendBirthday:disabled { opacity: .65; cursor: default; }
+
+#guest :is(.guest-request-panel, .guest-tip-dialog) {
+  border: 1px solid #79458d;
+  border-radius: 20px;
+  padding: clamp(16px, 5vw, 28px);
+  background: radial-gradient(ellipse at 50% 0%, #482055, transparent 62%),
+              linear-gradient(150deg, #211027, #100815 78%);
+  box-shadow: inset 0 1px #f3caff36, 0 12px 30px #0502068c;
+}
+
+#guest :is(#birthdayPanel > h2, #tipTitle) {
+  margin: 0 0 10px;
+  font-size: clamp(19px, 5.8vw, 30px);
+  color: #f7e7ff;
+  background: linear-gradient(180deg, #fff 12%, #edcffc 46%, #a877c4 52%, #e6bfff 85%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+#birthdayPanel > p, #tipHelp { text-align: center; margin: 0 0 16px; }
+#tipTitle { padding-inline: 40px; }
