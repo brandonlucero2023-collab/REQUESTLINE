@@ -1,6 +1,7 @@
 const {searchAbcVenues, listingIdentity} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
 const {handleDirections} = require('./venue-directions');
+const {handleVenueLogoAdmin} = require('./venue-logos');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
@@ -253,7 +254,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   requestUrl.searchParams.set(venueId ? 'venue' : 'dj', venueId || slug);
-  const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href) : buildRequestCard(subject, requestUrl.href));
+  const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href, db.venueLogos?.[venueId]) : buildRequestCard(subject, requestUrl.href));
   const filename = venueId
     ? subject.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'venue-' + venueId.slice(0, 10)
     : slug;
@@ -321,6 +322,7 @@ const brandAssets = {
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
+  '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',
   '/social/tiktok.svg': 'image/svg+xml',
@@ -450,6 +452,17 @@ if(method==='GET'&&p==='/api/bookings')return send(res,200,{bookings:db.bookings
 if(method==='GET'&&p==='/api/requests')return send(res,200,{requests:db.requests.filter(r=>r.djId===d.id).sort((a,b)=>b.created-a.created)});
 if(method==='PATCH'&&p.startsWith('/api/requests/')){let r=db.requests.find(x=>x.id===p.split('/')[3]&&x.djId===d.id);if(!r)return send(res,404,{error:'Request not found'});let b=await body(req);if(!['pending','accepted','played','skipped'].includes(b.status))return send(res,400,{error:'Invalid status'});r.status=b.status;await save();return send(res,200,{ok:true})}
 if(method==='POST'&&p==='/api/now-playing'){let b=await body(req);d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion/manual'};await save();return send(res,200,{ok:true})}}
+if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
+  const secret = process.env.ADMIN_KEY;
+  if (!secret || req.headers['x-admin-key'] !== secret) return send(res, 401, {error: 'Admin key required'});
+  return await handleVenueLogoAdmin(req, res, url, db, {
+    body, send,
+    async saveState(state) {
+      await save(state);
+      db = state;
+    }
+  });
+}
 if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});if(method==='GET'&&p==='/api/admin/overview')return send(res,200,{djs:db.djs.map(publicDJ),bookings:db.bookings,announcements:db.announcements});if(method==='POST'&&p==='/api/admin/announcements'){let b=await body(req),title=String(b.title||'').trim().slice(0,120),message=String(b.message||'').trim().slice(0,1000);if(!title||!message)return send(res,400,{error:'Title and message required'});let a={id:token(),title,message,published:true,created:Date.now()};db.announcements.push(a);await save();return send(res,200,{announcement:a})}if(method==='DELETE'&&p.startsWith('/api/admin/announcements/')){db.announcements=db.announcements.filter(a=>a.id!==p.split('/')[4]);await save();return send(res,200,{ok:true})}}
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});

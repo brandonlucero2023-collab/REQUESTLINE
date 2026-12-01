@@ -3,13 +3,23 @@ const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 
 const assets = path.join(__dirname, 'assets');
+const pizzaLogo = {file: 'pizza.png', background: '#111111'};
 const venueLogos = new Map([
-  ['Bodega Bar & Grill', {file: 'bodega.png', background: '#FFFFFF'}],
-  ['Broken Shaker', {file: 'broken-shaker.png', background: '#FFFFFF'}],
-  ['Buffalo Wild Wings', {file: 'bww.png', background: '#FFFFFF'}],
-  ['Cosmo Pomona', {file: 'cosmo.png', background: '#111111'}],
-  ['Rude Dog Bar & Grill', {file: 'rude-dog.png', background: '#FFFFFF'}],
-  ['Stag Bar + Kitchen', {file: 'stag.png', background: '#111111'}]
+  ['bodega bar & grill', {file: 'bodega.png', background: '#FFFFFF'}],
+  ['broken shaker', {file: 'broken-shaker.png', background: '#FFFFFF'}],
+  ['buffalo wild wings', {file: 'bww.png', background: '#FFFFFF'}],
+  ['coco palm restaurant', {file: 'coco.png', background: '#FFFFFF'}],
+  ['cosmo pomona', {file: 'cosmo.png', background: '#111111'}],
+  ["elvie's inn", {file: 'elvies.png', background: '#111111'}],
+  ['fox theater pomona', {file: 'fox.png', background: '#111111'}],
+  ['rude dog bar & grill', {file: 'rude-dog.png', background: '#FFFFFF'}],
+  ['stag bar + kitchen', {file: 'stag.png', background: '#111111'}],
+  ['the glass house', {file: 'glass.png', background: '#111111'}],
+  ['whisky a go go', {file: 'whisky.png', background: '#111111'}],
+  ['3.99 pizza company', pizzaLogo],
+  ['$3.99 pizza company', pizzaLogo],
+  ['$3.99 pizza co. #3', pizzaLogo],
+  ['$3.99 pizza co #5', pizzaLogo]
 ]);
 
 function createPdf(title) {
@@ -70,7 +80,7 @@ function buildRequestCard(dj, requestUrl) {
   return pdf;
 }
 
-function buildVenueCard(venue, requestUrl) {
+function buildVenueCard(venue, requestUrl, uploadedLogo) {
   const {doc, pdf} = createPdf('REQUESTLINE venue QR poster');
   const ink = '#FAF5FF';
   const purple = '#EDA6FF';
@@ -90,7 +100,7 @@ function buildVenueCard(venue, requestUrl) {
   });
   doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
-  const logo = venueLogos.get(venue.name);
+  const logo = uploadedLogo || venueLogos.get(venue.name.toLowerCase());
   const identityWidth = logo ? 320 : 492;
   const identity = {width: identityWidth, align: logo ? 'left' : 'center'};
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
@@ -110,7 +120,8 @@ function buildVenueCard(venue, requestUrl) {
   if (logo) {
     // Use a neutral backdrop so transparent logo edges keep their original colors.
     doc.roundedRect(397, 221, 155, 101, 10).fillAndStroke(logo.background, frame);
-    doc.image(path.join(assets, 'venue-logos', logo.file), 407, 228, {
+    const image = logo.image ? Buffer.from(logo.image, 'base64') : path.join(assets, 'venue-logos', logo.file);
+    doc.image(image, 407, 228, {
       fit: [135, 87], align: 'center', valign: 'center'
     });
   }
