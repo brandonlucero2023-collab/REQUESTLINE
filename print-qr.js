@@ -1,12 +1,22 @@
+const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
 
-function buildRequestCard(dj, requestUrl) {
-  const qr = QRCode.create(requestUrl, {errorCorrectionLevel: 'M'}).modules;
+const assets = path.join(__dirname, 'assets');
+const venueLogos = new Map([
+  ['Bodega Bar & Grill', {file: 'bodega.png', background: '#FFFFFF'}],
+  ['Broken Shaker', {file: 'broken-shaker.png', background: '#FFFFFF'}],
+  ['Buffalo Wild Wings', {file: 'bww.png', background: '#FFFFFF'}],
+  ['Cosmo Pomona', {file: 'cosmo.png', background: '#16101E'}],
+  ['Rude Dog Bar & Grill', {file: 'rude-dog.png', background: '#FFFFFF'}],
+  ['Stag Bar + Kitchen', {file: 'stag.png', background: '#16101E'}]
+]);
+
+function createPdf(title) {
   const doc = new PDFDocument({
     size: 'LETTER',
     margin: 48,
-    info: {Title: 'REQUESTLINE song request card'}
+    info: {Title: title}
   });
   const chunks = [];
   const pdf = new Promise((resolve, reject) => {
@@ -14,7 +24,28 @@ function buildRequestCard(dj, requestUrl) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
   });
+  return {doc, pdf};
+}
 
+function drawQr(doc, requestUrl, top, extent) {
+  const qr = QRCode.create(requestUrl, {errorCorrectionLevel: 'M'}).modules;
+  // Keep a four-module white margin and draw the QR squares as vectors for print.
+  const moduleSize = Math.floor(extent / (qr.size + 8));
+  const codeSize = qr.size * moduleSize;
+  const x = (doc.page.width - codeSize) / 2;
+  const y = top + (extent - codeSize) / 2;
+  doc.rect((doc.page.width - extent) / 2, top, extent, extent).fill('#FFFFFF');
+  doc.fillColor('#000000');
+  for (let row = 0; row < qr.size; row++) {
+    for (let column = 0; column < qr.size; column++) {
+      if (qr.get(row, column)) doc.rect(x + column * moduleSize, y + row * moduleSize, moduleSize, moduleSize);
+    }
+  }
+  doc.fill();
+}
+
+function buildRequestCard(dj, requestUrl) {
+  const {doc, pdf} = createPdf('REQUESTLINE song request card');
   const purple = '#5D197D';
   const ink = '#180E20';
   const width = doc.page.width - 2 * doc.page.margins.left;
@@ -32,22 +63,67 @@ function buildRequestCard(dj, requestUrl) {
   doc.fontSize(14);
   center('Open your phone camera and scan the code.', 264);
 
-  // Keep a four-module white margin and draw the QR squares as vectors for print.
-  const moduleSize = Math.floor(306 / (qr.size + 8));
-  const codeSize = qr.size * moduleSize;
-  const x = (doc.page.width - codeSize) / 2;
-  const y = 310 + (306 - codeSize) / 2;
-  doc.fillColor('#000000');
-  for (let row = 0; row < qr.size; row++) {
-    for (let column = 0; column < qr.size; column++) {
-      if (qr.get(row, column)) doc.rect(x + column * moduleSize, y + row * moduleSize, moduleSize, moduleSize);
-    }
-  }
-  doc.fill();
+  drawQr(doc, requestUrl, 310, 306);
   doc.fontSize(10).fillColor(purple);
   doc.text(requestUrl, 63, 646, {width: doc.page.width - 126, align: 'center', link: requestUrl});
   doc.end();
   return pdf;
 }
 
-module.exports = {buildRequestCard};
+function buildVenueCard(venue, requestUrl) {
+  const {doc, pdf} = createPdf('REQUESTLINE venue QR poster');
+  const ink = '#180E20';
+  const purple = '#70209A';
+  const muted = '#594664';
+  const frame = '#DFCEE8';
+
+  doc.roundedRect(36, 38, 540, 716, 18).lineWidth(1).stroke(frame);
+  doc.roundedRect(36, 38, 540, 165, 18).fill('#000000');
+  doc.image(path.join(assets, 'requestline-print.jpg'), 78, 44, {
+    fit: [456, 153], align: 'center', valign: 'center'
+  });
+  doc.roundedRect(224, 201, 164, 3, 1.5).fill('#C147F1');
+
+  const logo = venueLogos.get(venue.name);
+  const identityWidth = logo ? 342 : 492;
+  const identity = {width: identityWidth, align: logo ? 'left' : 'center'};
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
+    .text('VENUE REQUESTS', 60, 228, identity);
+  let nameSize = 29;
+  doc.fillColor(ink).fontSize(nameSize);
+  // Keep long directory names within the identity block on a single page.
+  while (nameSize > 15 && doc.heightOfString(venue.name, identity) > 58) {
+    doc.fontSize(--nameSize);
+  }
+  doc.text(venue.name, 60, 248, {...identity, height: 58, ellipsis: true});
+  if (venue.address) {
+    doc.font('Helvetica').fontSize(12).fillColor(muted)
+      .text(venue.address, 60, doc.y + 5, {...identity, height: 30, ellipsis: true});
+  }
+
+  if (logo) {
+    doc.roundedRect(423, 221, 129, 101, 10).fillAndStroke(logo.background, frame);
+    doc.image(path.join(assets, 'venue-logos', logo.file), 431, 228, {
+      fit: [113, 87], align: 'center', valign: 'center'
+    });
+  }
+
+  doc.moveTo(60, 339).lineTo(552, 339).stroke(frame);
+  const centered = {width: 492, align: 'center'};
+  doc.font('Helvetica-Bold').fontSize(21).fillColor(ink)
+    .text('Scan to connect with the DJ', 60, 359, centered);
+  doc.font('Helvetica').fontSize(12).fillColor(muted)
+    .text('Open your phone camera and point it at the QR code.', 60, 389, centered);
+
+  doc.roundedRect(165, 414, 282, 282, 15).stroke(frame);
+  drawQr(doc, requestUrl, 420, 270);
+
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
+    .text('VIEW THE LINEUP  /  REQUEST A SONG  /  TIP THE DJ', 60, 712, centered);
+  doc.font('Helvetica').fontSize(8).fillColor(muted)
+    .text(requestUrl.replace(/^https?:\/\//, ''), 60, 730, {...centered, link: requestUrl});
+  doc.end();
+  return pdf;
+}
+
+module.exports = {buildRequestCard, buildVenueCard};

@@ -250,13 +250,16 @@ if (method === 'GET' && p.startsWith('/print/')) {
     : db.djs.find(profile => profile.slug === slug);
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
-  const {buildRequestCard} = require('./print-qr');
+  const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   requestUrl.searchParams.set(venueId ? 'venue' : 'dj', venueId || slug);
-  const pdf = await buildRequestCard(venueId ? {name: subject.name, slug: subject.name} : subject, requestUrl.href);
+  const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href) : buildRequestCard(subject, requestUrl.href));
+  const filename = venueId
+    ? subject.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'venue-' + venueId.slice(0, 10)
+    : slug;
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="requestline-' + slug + '-qr.pdf"',
+    'Content-Disposition': 'inline; filename="requestline-' + filename + '-qr.pdf"',
     'Content-Length': pdf.length,
     'Cache-Control': 'no-store'
   });
