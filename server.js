@@ -2,12 +2,22 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
 const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true,ca:[...require('tls').rootCertificates,"-----BEGIN CERTIFICATE-----\nMIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL\nBQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l\ndyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh\nc2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow\nazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD\nYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug\nUm9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW\nQyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q\nDmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2\nGtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi\ncvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4\nO4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt\nNaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX\nuXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt\naUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU\ntVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b\nVW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6\njB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx\nCea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2\nCMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P\no/bKiIz+Fq8=\n-----END CERTIFICATE-----"]},max:2,connectionTimeoutMillis:10000}):null;
-async function save(){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(db)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(db,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
+async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex'),token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async req=>{let s='';for await(const b of req){s+=b;if(s.length>20000)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
 const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:d.nowPlaying||null,tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,profile:{instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+function isHttpsLink(value, maxLength) {
+  if (value.length > maxLength) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 if(method==='GET'&&p==='/plans'){
@@ -48,8 +58,63 @@ if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db
 if(method==='POST'&&p.startsWith('/api/request/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});if(d.requestsOpen===false)return send(res,403,{error:'Requests are closed'});let b=await body(req),song=String(b.song||'').trim().slice(0,120),artist=String(b.artist||'').trim().slice(0,120);if(!song||!artist)return send(res,400,{error:'Song and artist required'});let r={id:token(),djId:d.id,song,artist,guest:String(b.guest||'').slice(0,60),message:String(b.message||'').slice(0,250),status:'pending',created:Date.now()};db.requests.push(r);await save();return send(res,200,{ok:true,id:r.id})}
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
 if(method==='GET'&&p==='/api/me')return send(res,200,{dj:publicDJ(d),bridgeKey:d.bridgeKey||null});
-if(method==='PATCH'&&p==='/api/me'){let b=await body(req);if(b.name!==undefined)d.name=String(b.name).trim().slice(0,70)||d.name;if(b.tipUrl!==undefined){let v=String(b.tipUrl).trim();if(v&&!/^https:\/\//i.test(v))return send(res,400,{error:'Tip link must start with https://'});d.tipUrl=v.slice(0,500)}if(b.tipLinks!==undefined){if(!b.tipLinks||typeof b.tipLinks!=='object')return send(res,400,{error:'Invalid payment links'});let links={};for(let k of ['wallet','cashapp','venmo','paypal','other']){let v=String(b.tipLinks[k]||'').trim();if(v){let u;try{u=new URL(v)}catch{return send(res,400,{error:'Use a valid HTTPS payment link'})}if(u.protocol!=='https:'||u.username||u.password||v.length>500)return send(res,400,{error:'Use a valid HTTPS payment link'});links[k]=v}}d.tipLinks=links}if(typeof b.requestsOpen==='boolean')d.requestsOpen=b.requestsOpen;
-if(b.profile&&typeof b.profile==='object'){let next={};for(let k of ['instagram','tiktok','facebook','youtube','website','email','phone','bio'])next[k]=String(b.profile[k]||'').trim().slice(0,k==='bio'?500:160);for(let k of ['instagram','tiktok','facebook','youtube','website'])if(next[k]&&!/^https:\/\//i.test(next[k]))return send(res,400,{error:k+' must be a full https:// link'});d.profile=next}await save();return send(res,200,{dj:publicDJ(d)})}
+if (method === 'PATCH' && p === '/api/me') {
+  const updates = await body(req);
+  const nextDJ = {...d};
+
+  if (updates.name !== undefined) {
+    nextDJ.name = String(updates.name).trim().slice(0, 70) || d.name;
+  }
+  if (typeof updates.requestsOpen === 'boolean') nextDJ.requestsOpen = updates.requestsOpen;
+
+  if (updates.tipUrl !== undefined) {
+    const link = String(updates.tipUrl).trim();
+    if (link && !isHttpsLink(link, 500)) {
+      return send(res, 400, {error: 'Enter a valid HTTPS tip link'});
+    }
+    nextDJ.tipUrl = link;
+  }
+
+  if (updates.tipLinks !== undefined) {
+    if (!updates.tipLinks || typeof updates.tipLinks !== 'object' || Array.isArray(updates.tipLinks)) {
+      return send(res, 400, {error: 'Invalid payment links'});
+    }
+    nextDJ.tipLinks = {...d.tipLinks};
+    const paymentFields = {wallet: 'Apple Pay / Google Pay checkout', cashapp: 'Cash App', venmo: 'Venmo', paypal: 'PayPal', other: 'Other payment link'};
+    for (const [key, label] of Object.entries(paymentFields)) {
+      if (!Object.hasOwn(updates.tipLinks, key)) continue;
+      const link = String(updates.tipLinks[key] ?? '').trim();
+      if (!link) {
+        delete nextDJ.tipLinks[key];
+      } else if (isHttpsLink(link, 500)) {
+        nextDJ.tipLinks[key] = link;
+      } else {
+        return send(res, 400, {error: label + ' must be a valid HTTPS link'});
+      }
+    }
+  }
+
+  if (updates.profile !== undefined) {
+    if (!updates.profile || typeof updates.profile !== 'object' || Array.isArray(updates.profile)) {
+      return send(res, 400, {error: 'Invalid contact card'});
+    }
+    nextDJ.profile = {...d.profile};
+    const socialFields = {instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube', website: 'Website'};
+    for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio']) {
+      if (!Object.hasOwn(updates.profile, key)) continue;
+      const value = String(updates.profile[key] ?? '').trim();
+      if (socialFields[key] && value && !isHttpsLink(value, 160)) {
+        return send(res, 400, {error: socialFields[key] + ' must be a valid HTTPS link (up to 160 characters)'});
+      }
+      nextDJ.profile[key] = value.slice(0, key === 'bio' ? 500 : 160);
+    }
+  }
+
+  const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {dj: publicDJ(nextDJ)});
+}
 if(method==='POST'&&p==='/api/me/bridge-key'){d.bridgeKey=token();await save();return send(res,200,{bridgeKey:d.bridgeKey})}
 if(method==='GET'&&p==='/api/bookings')return send(res,200,{bookings:db.bookings.filter(x=>x.djId===d.id).sort((a,b)=>b.created-a.created)});
 if(method==='GET'&&p==='/api/requests')return send(res,200,{requests:db.requests.filter(r=>r.djId===d.id).sort((a,b)=>b.created-a.created)});
@@ -59,5 +124,5 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
-const server=http.createServer((req,res)=>{if(!pool||!req.url.startsWith('/api/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
