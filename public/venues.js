@@ -134,7 +134,6 @@ const suggestionBox = element('placeSuggestions');
 const suggestionRows = element('suggestionRows');
 const nearbyButton = element('nearbyPlaces');
 const locationStatus = element('locationStatus');
-const musicFilter = element('musicFilter');
 let suggestionTimer;
 let suggestionVersion = 0;
 let searchOrigin;
@@ -175,7 +174,7 @@ function scheduleSuggestions() {
   hideSuggestions();
   abcResults = [];
   const term = search.value.trim();
-  abcSearching = activeBrowse === 'nearby' && (musicFilter.checked || term.length >= 3);
+  abcSearching = activeBrowse === 'nearby' && term.length >= 3;
   showVenueResults();
   if (!abcSearching) return;
   const version = suggestionVersion;
@@ -183,8 +182,7 @@ function scheduleSuggestions() {
     try {
       const result = await venueApi('/api/place-suggestions', 'POST', {
         query: term,
-        origin: searchOrigin,
-        musicOnly: musicFilter.checked
+        origin: searchOrigin
       });
       if (version !== suggestionVersion) return;
       abcResults = result.localPlaces || [];
@@ -199,8 +197,6 @@ function scheduleSuggestions() {
     }
   }, 420);
 }
-
-musicFilter.onchange = scheduleSuggestions;
 
 nearbyButton.onclick = () => {
   if (searchOrigin) {
@@ -249,10 +245,6 @@ const mapSearchForm = element('mapSearchForm');
 if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   event.preventDefault();
   if (activeBrowse !== 'nearby') changeBrowse('nearby');
-  if (musicFilter.checked) {
-    scheduleSuggestions();
-    return;
-  }
   hideSuggestions();
   const version = suggestionVersion;
   const term = search.value.trim();
@@ -316,7 +308,7 @@ function showVenueResults() {
   const byId = new Map([...historyVenues, ...abcResults, ...venues].map(venue => [venue.id, venue]));
   const history = order.map(id => byId.get(id)).filter(venue => venue && (!query ||
     [venue.name, venue.address, venue.category, venue.aliases].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())));
-  const found = musicFilter.checked ? abcResults : [...registered, ...abcResults];
+  const found = [...registered, ...abcResults];
   const unique = [...new Map(found.map(venue => [venue.id, venue])).values()];
   const matches = activeBrowse === 'nearby'
     ? unique.map(venue => ({venue, distance: listDistance(venue)}))
@@ -333,7 +325,7 @@ function showVenueResults() {
     link.href = venueUrl(venue.id);
     addText(link, 'strong', venue.name);
     addText(link, 'span', venue.address);
-    if (venue.abcTypes) addText(link, 'span', venue.abcTypes.includes(90) ? 'ABC Type 90 · Music venue' : venue.category);
+    if (venue.abcTypes) addText(link, 'span', venue.category);
     const controls = document.createElement('div');
     controls.className = 'venue-row-actions';
     if (Number.isFinite(distance)) addText(controls, 'span', distance < 0.1 ? '<0.1 mi' : distance.toFixed(1) + ' mi');
@@ -351,7 +343,7 @@ function showVenueResults() {
     container.append(row);
   }
   const empty = {
-    nearby: musicFilter.checked ? 'No music or theater license matches.' : 'No REQUESTLINE venues match that search.',
+    nearby: 'No REQUESTLINE venues match that search.',
     favorites: search.value.trim() ? 'No saved venues match that search.' : 'Tap the star beside a venue to save it here.',
     recent: search.value.trim() ? 'No recent venues match that search.' : 'Venue profiles you open will appear here.'
   };
@@ -365,7 +357,6 @@ function changeBrowse(view) {
     button.setAttribute('aria-pressed', String(button.dataset.view === view));
   }
   element('mapSearchResults').hidden = true;
-  element('musicFilterLabel').hidden = view !== 'nearby';
   scheduleSuggestions();
 }
 
@@ -644,10 +635,9 @@ async function loadGuestVenue() {
     element('venueTitle').textContent = venue.name;
     element('venueAddress').textContent = venue.address;
     const license = element('venueLicense');
-    license.hidden = !venue.abcTypes?.length;
-    if (venue.abcTypes?.length) {
-      license.textContent = 'California ABC · Type ' + venue.abcTypes.join(', ') + ' · ' + venue.category;
-    }
+    const licenseTypes = venue.abcTypes || [];
+    license.hidden = !licenseTypes.length || licenseTypes.some(type => [64, 69, 71, 72, 90].includes(type));
+    license.textContent = license.hidden ? '' : 'California ABC · Type ' + licenseTypes.join(', ') + ' · ' + venue.category;
     element('directionsAddress').textContent = venue.address;
     currentVenueProfile = venue;
     const favorite = element('profileFavorite');

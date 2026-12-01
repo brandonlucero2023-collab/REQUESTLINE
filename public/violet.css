@@ -466,9 +466,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .venue-search-field { display: flex; align-items: center; gap: 9px; margin-top: 5px; border: 1px solid #754887; background: #25142d; border-radius: 13px; padding-inline: 12px; }
 .venue-search-field > span { color: #f1b9fc; font-size: 27px; line-height: 1; }
 .venue-search-field input[type="search"] { width: 100%; min-height: 49px; padding: 7px 0; color: #fff; background: transparent; border: 0; font: inherit; }
-.venue-license-filter { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
-.venue-license-filter[hidden] { display: none; }
-.venue-license-filter input { accent-color: #c46bdd; width: 16px; height: 16px; }
 .venue-browse-rows { margin-top: 12px; }
 .venue-browse-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; align-items: center; border-top: 1px solid #52315d; }
 .venue-row-profile { min-height: 68px; padding-block: 13px; display: grid; gap: 3px; align-content: center; color: #f7ddff; text-decoration: none; }
