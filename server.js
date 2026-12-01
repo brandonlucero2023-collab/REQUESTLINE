@@ -22,6 +22,21 @@ function escapeContactField(value) {
   return value.replace(/\\/g, '\\\\').replace(/\r\n|[\r\n]/g, '\\n').replace(/([;,])/g, '\\$1');
 }
 
+function foldContactLine(line) {
+  let result = '';
+  let column = 0;
+  for (const character of line) {
+    const bytes = Buffer.byteLength(character);
+    if (column + bytes > 75) {
+      result += '\r\n ';
+      column = 1;
+    }
+    result += character;
+    column += bytes;
+  }
+  return result;
+}
+
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
@@ -53,6 +68,7 @@ if (method === 'GET' && contactRoute) {
     'TEL;TYPE=VOICE:' + escapeContactField(dj.profile.phone)
   ];
   if (dj.profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(dj.profile.email));
+  if (dj.photo) fields.push('PHOTO;ENCODING=b;TYPE=JPEG:' + dj.photo);
   fields.push('END:VCARD', '');
 
   res.writeHead(200, {
@@ -60,7 +76,7 @@ if (method === 'GET' && contactRoute) {
     'Content-Disposition': 'attachment; filename="requestline-' + slug + '.vcf"',
     'Cache-Control': 'no-store'
   });
-  return res.end(fields.join('\r\n'));
+  return res.end(fields.map(foldContactLine).join('\r\n'));
 }
 if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
