@@ -446,3 +446,12 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .place-suggestion + .place-suggestion { margin-top: 5px; }
 .place-suggestion span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 #locationStatus:empty { display: none; }
+
+.place-suggestion { text-decoration: none; }
+.venue-roster, .map-venue-details {
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.venue-actions [hidden] { display: none; }
+.venue-roster a:not(.venue-action) { font-weight: 750; }

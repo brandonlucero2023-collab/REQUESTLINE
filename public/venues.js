@@ -1,6 +1,9 @@
 const element = id => document.getElementById(id);
 const pageParams = new URLSearchParams(location.search);
 const pageVenue = pageParams.get('venue');
+const mapPlace = pageParams.get('place');
+const mapPlaceToRegister = pageParams.get('linkPlace');
+const preselectedVenue = pageParams.get('select');
 const guestActions = {
   book: ['Book the DJ', 'guestBooking'],
   request: ['Request a Song', 'songPanel'],
@@ -57,25 +60,32 @@ function googleMapsLink(container, query, placeId) {
   link.rel = 'noopener noreferrer';
 }
 
-function selectMapResult(place, fromGoogle) {
-  const registered = fromGoogle && venues.find(venue => venue.googlePlaceId === place.id);
-  if (registered) {
-    search.value = '';
-    selectVenue(registered.id);
-    showVenueResults();
-    element('selectedVenue').scrollIntoView({block: 'start'});
-    return;
+function mapProfileUrl(placeId) {
+  return '/venues?' + new URLSearchParams({place: placeId, ...(guestAction ? {action: guestAction} : {})});
+}
+
+function listingIdentity(place) {
+  return (place.name + ' ' + place.address).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function listingProfileUrl(place, fromGoogle) {
+  const venue = fromGoogle
+    ? venues.find(item => item.googlePlaceId === place.id)
+    : venues.find(item => item.id === place.id || listingIdentity(item) === listingIdentity(place));
+  return venue ? venueUrl(venue.id).href : fromGoogle ? mapProfileUrl(place.id) : '/venues';
+}
+
+function googleCredits(container, credits) {
+  for (const credit of credits || []) {
+    if (!credit.provider) continue;
+    const attribution = addText(container, 'small', credit.provider);
+    if (/^https?:\/\//i.test(credit.providerUri || '')) {
+      const link = addText(attribution, 'a', ' · Source');
+      link.href = credit.providerUri;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
   }
-  const details = element('addVenueDetails');
-  details.open = true;
-  linkedGooglePlaceId = fromGoogle ? place.id : undefined;
-  const linked = element('linkedGooglePlace');
-  linked.hidden = !fromGoogle;
-  linked.textContent = fromGoogle ? 'Google Maps listing linked.' : '';
-  element('venueName').value = fromGoogle ? '' : place.name;
-  element('venueStreet').value = fromGoogle ? '' : place.address;
-  element('venueName').focus();
-  details.scrollIntoView({block: 'start'});
 }
 
 const suggestionBox = element('placeSuggestions');
@@ -95,40 +105,9 @@ function hideSuggestions() {
 function registeredMatches(term) {
   const words = term.toLowerCase().split(/\s+/);
   return venues.filter(venue => {
-    const text = (venue.name + ' ' + venue.address).toLowerCase();
+    const text = [venue.name, venue.address, venue.category, venue.aliases].filter(Boolean).join(' ').toLowerCase();
     return words.every(word => text.includes(word));
   });
-}
-
-function showChosenSuggestion(place, fromGoogle) {
-  const registered = place.registered || (fromGoogle && venues.find(venue => venue.googlePlaceId === place.id));
-  search.value = place.name;
-  hideSuggestions();
-  showVenueResults();
-  if (registered) {
-    selectVenue(registered.id);
-    showVenueResults();
-    element('selectedVenue').scrollIntoView({block: 'nearest'});
-    return;
-  }
-  element('mapSearchResults').hidden = false;
-  element('mapSearchStatus').textContent = 'Selected venue';
-  const googleGroup = element('googleResultGroup');
-  const googleMatches = element('googleMatches');
-  const localMatches = element('mapMatches');
-  googleGroup.hidden = !fromGoogle;
-  googleMatches.replaceChildren();
-  localMatches.replaceChildren();
-  const card = fromGoogle ? googleMatches : localMatches;
-  addText(card, 'strong', place.name);
-  addText(card, 'p', place.address);
-  googleMapsLink(element('mapAppLinks'), place.name + ' ' + place.address, fromGoogle ? place.id : undefined);
-  if (!element('venueManage').hidden) {
-    const choose = addText(card, 'button', fromGoogle ? 'Link this venue' : 'Use this venue');
-    choose.className = 'venue-action secondary';
-    choose.onclick = () => selectMapResult(place, fromGoogle);
-  }
-  element('mapSearchResults').scrollIntoView({block: 'nearest'});
 }
 
 function drawSuggestions(term, places = [], provider) {
@@ -138,22 +117,21 @@ function drawSuggestions(term, places = [], provider) {
   const available = local.filter(place => !googleIds.has(place.googlePlaceId)).map(registered => ({
     name: registered.name, address: registered.address, registered
   }));
-  const seen = new Set(available.map(place => place.name.toLowerCase() + '|' + place.address.toLowerCase()));
-  const matches = places.filter(place => !seen.has(place.name.toLowerCase() + '|' + place.address.toLowerCase()))
+  const seen = new Set(available.map(place => listingIdentity(place)));
+  const matches = places.filter(place => !seen.has(listingIdentity(place)))
     .map(place => ({...place, fromGoogle}));
   const items = [...matches, ...available].slice(0, 8);
   suggestionRows.replaceChildren();
   element('suggestionCredit').hidden = !items.some(place => place.fromGoogle);
   for (const item of items) {
-    const button = addText(suggestionRows, 'button', '');
-    button.type = 'button';
-    button.className = 'place-suggestion';
-    addText(button, 'strong', item.name);
-    addText(button, 'span', item.address);
+    const link = addText(suggestionRows, 'a', '');
+    link.className = 'place-suggestion';
+    link.href = item.registered ? venueUrl(item.registered.id) : listingProfileUrl(item, item.fromGoogle);
+    addText(link, 'strong', item.name);
+    addText(link, 'span', item.address);
     if (Number.isFinite(item.distance)) {
-      addText(button, 'span', (item.distance / 1609.344).toFixed(1) + ' mi away');
+      addText(link, 'span', (item.distance / 1609.344).toFixed(1) + ' mi away');
     }
-    button.onclick = () => showChosenSuggestion(item, item.fromGoogle);
   }
   const directLink = provider && !fromGoogle;
   if (directLink) {
@@ -256,23 +234,11 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
         const map = document.createElement('div');
         googleMapsLink(map, place.name + ' ' + place.address, place.id);
         row.append(map);
-        for (const credit of place.attributions || []) {
-          if (!credit.provider) continue;
-          const attribution = addText(row, 'small', credit.provider);
-          if (/^https?:\/\//i.test(credit.providerUri || '')) {
-            const link = addText(attribution, 'a', ' · Source');
-            link.href = credit.providerUri;
-            link.target = '_blank';
-            link.rel = 'noopener noreferrer';
-          }
-        }
+        googleCredits(row, place.attributions);
       }
-      if (!element('venueManage').hidden) {
-        const choose = addText(row, 'button', fromGoogle ? 'Link this venue' : 'Use this venue');
-        choose.type = 'button';
-        choose.className = 'venue-action secondary';
-        choose.onclick = () => selectMapResult(place, fromGoogle);
-      }
+      const profile = addText(row, 'a', 'Open venue profile');
+      profile.href = listingProfileUrl(place, fromGoogle);
+      profile.className = 'venue-action secondary';
       (fromGoogle ? googleMatches : fallback).append(row);
     }
   } catch (error) {
@@ -284,7 +250,7 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
 
 function showVenueResults() {
   const query = search.value.trim().toLowerCase();
-  const matches = venues.filter(venue => (venue.name + ' ' + venue.address).toLowerCase().includes(query));
+  const matches = registeredMatches(query);
   selector.replaceChildren(...matches.map(venue => new Option(venue.name + ' • ' + venue.address, venue.id)));
   selector.selectedIndex = -1;
   if (selected && matches.some(venue => venue.id === selected.id)) selector.value = selected.id;
@@ -379,6 +345,10 @@ element('addVenueForm').onsubmit = async event => {
     form.reset();
     linkedGooglePlaceId = undefined;
     element('linkedGooglePlace').hidden = true;
+    if (mapPlaceToRegister) {
+      location.assign(venueUrl(venue.id));
+      return;
+    }
     status.textContent = 'Venue selected. You can now register a set and print its QR code.';
   });
 };
@@ -406,6 +376,7 @@ async function loadGuestVenue() {
     if (fingerprint === lastVenueState) return;
     lastVenueState = fingerprint;
     const {venue, active, upcoming} = schedule;
+    renderVenueRoster(schedule);
     element('guestVenue').hidden = false;
     element('venueTitle').textContent = venue.name;
     element('venueAddress').textContent = venue.address;
@@ -436,6 +407,63 @@ async function loadGuestVenue() {
   }
 }
 
+function renderVenueRoster({venue, roster, signedIn, joined}) {
+  const members = element('venueRosterMembers');
+  members.replaceChildren();
+  if (!roster.length) addText(members, 'p', 'No DJs have joined this roster yet.');
+  for (const dj of roster) {
+    const row = document.createElement('div');
+    row.className = 'venue-set-row';
+    const profile = addText(row, 'a', dj.name);
+    profile.href = '/?' + new URLSearchParams({dj: dj.slug});
+    if (dj.headline) addText(row, 'p', dj.headline);
+    members.append(row);
+  }
+
+  const signIn = element('venueRosterSignIn');
+  signIn.href = '/?' + new URLSearchParams({returnVenue: venue.id});
+  signIn.hidden = signedIn;
+  const addSet = element('venueSetLink');
+  addSet.href = '/venues?' + new URLSearchParams({select: venue.id}) + '#registerSetTitle';
+  addSet.hidden = !signedIn;
+  element('venueProfilePrint').href = '/print/venue/' + venue.id;
+
+  const button = element('venueRosterButton');
+  button.hidden = !signedIn;
+  button.textContent = joined ? 'Leave the DJ roster' : 'Join the DJ roster';
+  button.onclick = async () => {
+    button.disabled = true;
+    const feedback = element('rosterStatus');
+    try {
+      await venueApi('/api/venues/' + venue.id + '/roster', joined ? 'DELETE' : 'POST');
+      await loadGuestVenue();
+      feedback.textContent = joined ? 'You left the roster.' : 'You joined the roster. Register a set when you have a time confirmed.';
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+async function openMapVenue() {
+  const {venueId, place} = await venueApi('/api/map-venue/' + encodeURIComponent(mapPlace));
+  if (venueId) {
+    location.replace(venueUrl(venueId));
+    return;
+  }
+  element('mapVenueName').textContent = place.name;
+  element('mapVenueAddress').textContent = place.address;
+  googleCredits(element('mapVenueCredits'), place.attributions);
+  googleMapsLink(element('mapVenueLinks'), place.name + ' ' + place.address, place.id);
+  const link = element('registerMapVenue');
+  link.href = session
+    ? '/venues?' + new URLSearchParams({linkPlace: place.id}) + '#addVenueDetails'
+    : '/?' + new URLSearchParams({returnPlace: place.id});
+  link.textContent = session ? 'Register this venue' : 'DJ sign in to register this venue';
+  element('mapVenueProfile').hidden = false;
+}
+
 const djLookup = element('djLookupForm');
 if (guestAction) {
   djLookup.hidden = false;
@@ -457,12 +485,22 @@ if (guestAction) {
 async function openDirectory() {
   element('directory').hidden = false;
   await loadDirectory();
+  if (preselectedVenue) selectVenue(preselectedVenue);
   if (session) {
     try {
       await loadMySets();
       element('localZone').textContent = 'Times use your device’s time zone (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ').';
       setStartToNow();
       element('venueManage').hidden = false;
+      if (/^[A-Za-z0-9_-]{1,250}$/.test(mapPlaceToRegister || '')) {
+        linkedGooglePlaceId = mapPlaceToRegister;
+        element('addVenueDetails').open = true;
+        element('linkedGooglePlace').textContent = 'Google Maps listing linked.';
+        element('linkedGooglePlace').hidden = false;
+        element('addVenueDetails').scrollIntoView({block: 'start'});
+      } else if (preselectedVenue) {
+        element('registerSetTitle').scrollIntoView();
+      }
       return;
     } catch (error) {
       status.textContent = error.message;
@@ -474,6 +512,11 @@ async function openDirectory() {
 if (pageVenue) {
   loadGuestVenue();
   setInterval(loadGuestVenue, 15000);
+} else if (mapPlace) {
+  openMapVenue().catch(error => {
+    status.textContent = error.message;
+    openDirectory().catch(() => {});
+  });
 } else {
   openDirectory().catch(error => { status.textContent = error.message; });
 }

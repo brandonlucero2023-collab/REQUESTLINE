@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=venue-suggestions">
-  <script src="/venues.js?v=venue-suggestions" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=venue-rosters">
+  <script src="/venues.js?v=venue-rosters" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -18,8 +18,35 @@
     <div class="venue-actions" id="guestVenueMaps"></div>
     <div id="venueActive"></div>
     <div id="venueUpcoming"></div>
+    <section class="venue-roster" aria-labelledby="venueRosterTitle">
+      <h2 id="venueRosterTitle">DJ roster</h2>
+      <p>DJs on this roster added themselves on REQUESTLINE.</p>
+      <div id="venueRosterMembers"></div>
+      <div class="venue-actions">
+        <button id="venueRosterButton" type="button" class="venue-action" hidden>Join the DJ roster</button>
+        <a id="venueRosterSignIn" class="venue-action" hidden>DJ sign in to join</a>
+        <a id="venueSetLink" class="venue-action secondary" hidden>Register a set here</a>
+        <a id="venueProfilePrint" class="venue-action secondary" target="_blank" rel="noopener">Print venue QR</a>
+      </div>
+      <p id="rosterStatus" role="status"></p>
+    </section>
   </section>
 
+  <section id="mapVenueProfile" class="panel venue-card" hidden>
+    <a href="/venues">Back to venues</a>
+    <div class="google-result-group map-venue-details">
+      <p class="google-attribution" translate="no">Google Maps</p>
+      <h1 id="mapVenueName"></h1>
+      <p id="mapVenueAddress"></p>
+      <div id="mapVenueCredits"></div>
+      <div class="venue-actions" id="mapVenueLinks"></div>
+    </div>
+    <section class="venue-roster">
+      <h2>DJ roster</h2>
+      <p>This location has no REQUESTLINE roster yet.</p>
+      <a id="registerMapVenue" class="venue-action">Register this venue</a>
+    </section>
+  </section>
   <section id="directory" hidden>
     <h1>California venue directory</h1>
     <form id="djLookupForm" class="panel venue-card" hidden>
@@ -69,7 +96,7 @@
 
     <section id="venueManage" hidden>
       <section class="panel venue-card">
-        <h2>Register a set</h2>
+        <h2 id="registerSetTitle">Register a set</h2>
         <p id="chosenVenue">Choose a venue above.</p>
         <p id="localZone"></p>
         <form id="setForm">

@@ -1,4 +1,4 @@
-const {handleVenues, venueForRequest} = require('./venues');
+const {handleVenues, venueForRequest, listVenues, featuredVenues} = require('./venues');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
@@ -38,15 +38,6 @@ function foldContactLine(line) {
   return result;
 }
 
-// Public business addresses published by the venues themselves.
-const verifiedPlaces = [
-  {name: 'Broken Shaker', address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
-  {name: 'Stag Bar + Kitchen', address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
-  {name: 'Coco Palm Restaurant', address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
-  {name: 'Fox Theater Pomona', address: '301 South Garey Avenue, Pomona, CA 91766', category: 'Concert venue', source: 'https://www.foxpomona.com/directions-parking'},
-  {name: 'The Glass House', address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
-  {name: 'Whisky a Go Go', address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'}
-];
 let lastPlaceLookup = 0;
 let lastSuggestionLookup = 0;
 const californiaViewport = {
@@ -60,8 +51,8 @@ function placeWords(value) {
 
 function verifiedPlaceMatches(term) {
   const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near', 'california', 'ca', 'usa'].includes(word));
-  return words.length ? verifiedPlaces.filter(place => {
-    const searchable = placeWords([place.name, place.address, place.category].join(' '));
+  return words.length ? featuredVenues.filter(place => {
+    const searchable = placeWords([place.name, place.address, place.category, place.aliases].join(' '));
     return words.every(word => searchable.some(part => part.startsWith(word)));
   }) : [];
 }
@@ -168,6 +159,37 @@ async function searchMapPlaces(query, res) {
   }
 }
 
+let lastVenueDetailsLookup = 0;
+
+async function showMapVenue(placeId, res) {
+  const registered = listVenues(db).find(venue => venue.googlePlaceId === placeId);
+  if (registered) return send(res, 200, {venueId: registered.id});
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!key) return send(res, 503, {error: 'Google Maps venue profiles are unavailable. You can still browse registered venues.'});
+  const now = Date.now();
+  if (now - lastVenueDetailsLookup < 400) return send(res, 429, {error: 'Wait a moment and reload this venue.'});
+  lastVenueDetailsLookup = now;
+
+  try {
+    const response = await fetch('https://places.googleapis.com/v1/places/' + encodeURIComponent(placeId), {
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'id,displayName,formattedAddress,addressComponents,attributions'
+      }
+    });
+    if (response.status === 404) return send(res, 404, {error: 'This venue could not be found'});
+    if (!response.ok) throw new Error('Google Places details failed');
+    const place = await response.json();
+    if (!googlePlaceInCalifornia(place) || !place.displayName?.text || !place.formattedAddress) {
+      return send(res, 404, {error: 'This venue is outside the California directory or has no public address'});
+    }
+    return send(res, 200, {place: {id: place.id, name: place.displayName.text, address: place.formattedAddress, attributions: place.attributions || []}});
+  } catch {
+    return send(res, 503, {error: 'Google Maps venue details are temporarily unavailable'});
+  }
+}
+
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
@@ -213,7 +235,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
   const venueId = /^venue\/([a-f0-9]{48})$/.exec(slug)?.[1];
   const subject = venueId
-    ? (db.venues || []).find(venue => venue.id === venueId)
+    ? listVenues(db).find(venue => venue.id === venueId)
     : db.djs.find(profile => profile.slug === slug);
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
@@ -231,7 +253,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
 }
 const venueQrId = /^\/venue-qr\/([a-f0-9]{48})\.png$/.exec(p)?.[1];
 if (method === 'GET' && venueQrId) {
-  if (!(db.venues || []).some(venue => venue.id === venueQrId)) return send(res, 404, {error: 'Venue not found'});
+  if (!listVenues(db).some(venue => venue.id === venueQrId)) return send(res, 404, {error: 'Venue not found'});
   const url = new URL('/venues', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   url.searchParams.set('venue', venueQrId);
   const image = await require('qrcode').toBuffer(url.href, {width: 300, margin: 4, errorCorrectionLevel: 'M'});
@@ -242,6 +264,8 @@ if (method === 'GET' && p === '/venues') {
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
   return fs.createReadStream(path.join(__dirname, 'public', 'venues.html')).pipe(res);
 }
+const googleVenueId = /^\/api\/map-venue\/([A-Za-z0-9_-]{1,250})$/.exec(p)?.[1];
+if (method === 'GET' && googleVenueId) return showMapVenue(googleVenueId, res);
 if (method === 'POST' && p === '/api/place-suggestions') return suggestMapPlaces(req, res);
 if (method === 'GET' && p === '/api/place-search') return searchMapPlaces(url.searchParams.get('q'), res);
 if (p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
@@ -410,5 +434,5 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions')return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
