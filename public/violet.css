@@ -279,3 +279,9 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .guest-social-details { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .guest-social-details > span { color: var(--muted); font-size: 12px; }
 .guest-contacts { margin-bottom: 12px; }
+
+.guest-contact-icon {
+  flex: 0 0 22px;
+  text-align: center;
+  font-size: 18px;
+}
