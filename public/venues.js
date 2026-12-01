@@ -78,9 +78,152 @@ function selectMapResult(place, fromGoogle) {
   details.scrollIntoView({block: 'start'});
 }
 
+const suggestionBox = element('placeSuggestions');
+const suggestionRows = element('suggestionRows');
+const nearbyButton = element('nearbyPlaces');
+const locationStatus = element('locationStatus');
+let suggestionTimer;
+let suggestionVersion = 0;
+let searchOrigin;
+
+function hideSuggestions() {
+  clearTimeout(suggestionTimer);
+  suggestionVersion++;
+  suggestionBox.hidden = true;
+}
+
+function registeredMatches(term) {
+  const words = term.toLowerCase().split(/\s+/);
+  return venues.filter(venue => {
+    const text = (venue.name + ' ' + venue.address).toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+}
+
+function showChosenSuggestion(place, fromGoogle) {
+  const registered = place.registered || (fromGoogle && venues.find(venue => venue.googlePlaceId === place.id));
+  search.value = place.name;
+  hideSuggestions();
+  showVenueResults();
+  if (registered) {
+    selectVenue(registered.id);
+    showVenueResults();
+    element('selectedVenue').scrollIntoView({block: 'nearest'});
+    return;
+  }
+  element('mapSearchResults').hidden = false;
+  element('mapSearchStatus').textContent = 'Selected venue';
+  const googleGroup = element('googleResultGroup');
+  const googleMatches = element('googleMatches');
+  const localMatches = element('mapMatches');
+  googleGroup.hidden = !fromGoogle;
+  googleMatches.replaceChildren();
+  localMatches.replaceChildren();
+  const card = fromGoogle ? googleMatches : localMatches;
+  addText(card, 'strong', place.name);
+  addText(card, 'p', place.address);
+  googleMapsLink(element('mapAppLinks'), place.name + ' ' + place.address, fromGoogle ? place.id : undefined);
+  if (!element('venueManage').hidden) {
+    const choose = addText(card, 'button', fromGoogle ? 'Link this venue' : 'Use this venue');
+    choose.className = 'venue-action secondary';
+    choose.onclick = () => selectMapResult(place, fromGoogle);
+  }
+  element('mapSearchResults').scrollIntoView({block: 'nearest'});
+}
+
+function drawSuggestions(term, places = [], provider) {
+  const fromGoogle = provider === 'google';
+  const local = registeredMatches(term).slice(0, 5);
+  const googleIds = new Set(fromGoogle ? places.map(place => place.id) : []);
+  const available = local.filter(place => !googleIds.has(place.googlePlaceId)).map(registered => ({
+    name: registered.name, address: registered.address, registered
+  }));
+  const seen = new Set(available.map(place => place.name.toLowerCase() + '|' + place.address.toLowerCase()));
+  const matches = places.filter(place => !seen.has(place.name.toLowerCase() + '|' + place.address.toLowerCase()))
+    .map(place => ({...place, fromGoogle}));
+  const items = [...matches, ...available].slice(0, 8);
+  suggestionRows.replaceChildren();
+  element('suggestionCredit').hidden = !items.some(place => place.fromGoogle);
+  for (const item of items) {
+    const button = addText(suggestionRows, 'button', '');
+    button.type = 'button';
+    button.className = 'place-suggestion';
+    addText(button, 'strong', item.name);
+    addText(button, 'span', item.address);
+    if (Number.isFinite(item.distance)) {
+      addText(button, 'span', (item.distance / 1609.344).toFixed(1) + ' mi away');
+    }
+    button.onclick = () => showChosenSuggestion(item, item.fromGoogle);
+  }
+  const directLink = provider && !fromGoogle;
+  if (directLink) {
+    const links = document.createElement('div');
+    links.className = 'venue-actions';
+    googleMapsLink(links, term + ', California, USA');
+    suggestionRows.append(links);
+  }
+  suggestionBox.hidden = !items.length && !directLink;
+}
+
+function scheduleSuggestions() {
+  hideSuggestions();
+  const term = search.value.trim();
+  if (term.length < 3) return;
+  const version = suggestionVersion;
+  drawSuggestions(term);
+  suggestionTimer = setTimeout(async () => {
+    try {
+      const result = await venueApi('/api/place-suggestions', 'POST', {query: term, origin: searchOrigin});
+      if (version === suggestionVersion) drawSuggestions(term, result.places, result.provider);
+    } catch {
+      // Registered venue matches and the full search are still available.
+    }
+  }, 500);
+}
+
+nearbyButton.onclick = () => {
+  if (searchOrigin) {
+    searchOrigin = undefined;
+    nearbyButton.setAttribute('aria-pressed', 'false');
+    nearbyButton.textContent = 'Use my location';
+    locationStatus.textContent = 'Location turned off.';
+    scheduleSuggestions();
+    return;
+  }
+  if (!navigator.geolocation) {
+    locationStatus.textContent = 'Location is unavailable. Add a city to your search.';
+    return;
+  }
+  nearbyButton.disabled = true;
+  locationStatus.textContent = 'Getting your location…';
+  navigator.geolocation.getCurrentPosition(({coords}) => {
+    searchOrigin = {
+      latitude: Math.round(coords.latitude * 1000) / 1000,
+      longitude: Math.round(coords.longitude * 1000) / 1000
+    };
+    nearbyButton.disabled = false;
+    nearbyButton.setAttribute('aria-pressed', 'true');
+    nearbyButton.textContent = 'Turn off location';
+    locationStatus.textContent = 'Location enabled for Google Maps suggestions.';
+    scheduleSuggestions();
+  }, () => {
+    nearbyButton.disabled = false;
+    locationStatus.textContent = 'Location could not be accessed. Add a city to your search.';
+  }, {enableHighAccuracy: false, maximumAge: 60000, timeout: 7000});
+};
+
+search.addEventListener('keydown', event => {
+  if (event.key === 'Escape') hideSuggestions();
+  if (event.key === 'ArrowDown' && !suggestionBox.hidden) {
+    event.preventDefault();
+    suggestionRows.querySelector('button, a')?.focus();
+  }
+});
+
 const mapSearchForm = element('mapSearchForm');
 if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   event.preventDefault();
+  hideSuggestions();
   const term = search.value.trim();
   const searchButton = event.currentTarget.querySelector('button');
   const region = element('mapSearchResults');
@@ -216,6 +359,7 @@ selector.onchange = () => selectVenue(selector.value);
 search.oninput = () => {
   showVenueResults();
   if (!selector.value) selectVenue(null);
+  scheduleSuggestions();
 };
 element('startNow').onclick = setStartToNow;
 

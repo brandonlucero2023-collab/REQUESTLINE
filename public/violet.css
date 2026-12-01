@@ -421,3 +421,28 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .google-result-group { padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: #1b0e21; }
 .venue-page .google-attribution { font-size: 14px; color: #fff; white-space: nowrap; }
 #googleMatches .venue-action { margin-top: 5px; }
+
+.place-suggestions {
+  margin: 4px 0 10px;
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #160c1d;
+}
+.place-suggestions p { padding-inline: 7px; }
+.place-suggestion {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 10px;
+  color: var(--silver);
+  background: #261330;
+  border: 1px solid #543062;
+  border-radius: 8px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.place-suggestion + .place-suggestion { margin-top: 5px; }
+.place-suggestion span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#locationStatus:empty { display: none; }

@@ -48,9 +48,70 @@ const verifiedPlaces = [
   {name: 'Whisky a Go Go', address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'}
 ];
 let lastPlaceLookup = 0;
+let lastSuggestionLookup = 0;
+const californiaViewport = {
+  low: {latitude: 32.5, longitude: -124.5},
+  high: {latitude: 42.1, longitude: -114.0}
+};
 
 function placeWords(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+function verifiedPlaceMatches(term) {
+  const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near', 'california', 'ca', 'usa'].includes(word));
+  return words.length ? verifiedPlaces.filter(place => {
+    const searchable = placeWords([place.name, place.address, place.category].join(' '));
+    return words.every(word => searchable.some(part => part.startsWith(word)));
+  }) : [];
+}
+
+async function suggestMapPlaces(req, res) {
+  const input = await body(req, 2000);
+  const term = typeof input?.query === 'string' ? input.query.trim() : '';
+  if (term.length < 3 || term.length > 120) return send(res, 400, {error: 'Enter a venue name or address.'});
+  const fallback = verifiedPlaceMatches(term);
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!key) return send(res, 200, {places: fallback, provider: 'unconfigured'});
+
+  const now = Date.now();
+  if (now - lastSuggestionLookup < 400) return send(res, 200, {places: fallback, provider: 'busy'});
+  lastSuggestionLookup = now;
+  const {latitude, longitude} = input.origin || {};
+  const origin = Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? {latitude, longitude} : undefined;
+  try {
+    const result = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+      method: 'POST',
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.text,suggestions.placePrediction.distanceMeters'
+      },
+      body: JSON.stringify({
+        input: term,
+        languageCode: 'en',
+        includedRegionCodes: ['us'],
+        locationRestriction: {rectangle: californiaViewport},
+        origin
+      })
+    });
+    if (!result.ok) return send(res, 200, {places: fallback, provider: 'unavailable'});
+    const {suggestions = []} = await result.json();
+    const places = [];
+    for (const {placePrediction: place} of suggestions) {
+      const name = place?.structuredFormat?.mainText?.text;
+      const address = place?.structuredFormat?.secondaryText?.text || place?.text?.text || '';
+      // The viewport overlaps neighboring states. Require a California suffix before showing a suggestion.
+      if (!name || !place.placeId || !/(?:,\s*California|(?:,|\s)\s*CA)(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|United States))?$/i.test(address)) continue;
+      places.push({id: place.placeId, name, address, distance: place.distanceMeters});
+    }
+    if (origin) places.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+    return send(res, 200, {places: places.length ? places : fallback, provider: places.length ? 'google' : 'local'});
+  } catch {
+    return send(res, 200, {places: fallback, provider: 'unavailable'});
+  }
 }
 
 function googlePlaceInCalifornia(place) {
@@ -64,11 +125,7 @@ async function searchMapPlaces(query, res) {
   if (term.length < 3 || term.length > 120) {
     return send(res, 400, {error: 'Enter a venue name or address between 3 and 120 characters.'});
   }
-  const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near', 'california', 'ca', 'usa'].includes(word));
-  const fallback = words.length ? verifiedPlaces.filter(place => {
-    const searchable = placeWords([place.name, place.address, place.category].join(' '));
-    return words.every(word => searchable.some(part => part.startsWith(word)));
-  }) : [];
+  const fallback = verifiedPlaceMatches(term);
   const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!key) return send(res, 200, {places: fallback, provider: 'unconfigured'});
 
@@ -89,10 +146,7 @@ async function searchMapPlaces(query, res) {
         textQuery: term + ', California, USA',
         regionCode: 'US',
         pageSize: 20,
-        locationBias: {rectangle: {
-          low: {latitude: 32.5, longitude: -124.5},
-          high: {latitude: 42.1, longitude: -114.0}
-        }}
+        locationBias: {rectangle: californiaViewport}
       })
     });
     if (!response.ok) {
@@ -188,6 +242,7 @@ if (method === 'GET' && p === '/venues') {
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
   return fs.createReadStream(path.join(__dirname, 'public', 'venues.html')).pipe(res);
 }
+if (method === 'POST' && p === '/api/place-suggestions') return suggestMapPlaces(req, res);
 if (method === 'GET' && p === '/api/place-search') return searchMapPlaces(url.searchParams.get('q'), res);
 if (p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
   return handleVenues(req, res, p, db, {
@@ -355,5 +410,5 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions')return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});

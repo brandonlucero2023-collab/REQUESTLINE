@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=ca-google">
-  <script src="/venues.js?v=ca-google" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=venue-suggestions">
+  <script src="/venues.js?v=venue-suggestions" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -32,8 +32,16 @@
     <section class="panel venue-card">
       <form id="mapSearchForm">
         <label for="venueFilter">Find a venue</label>
-        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="California venue, city, or address" required>
-        <button type="submit" class="venue-action">Search Google Maps</button>
+        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="California venue, city, or address" autocomplete="off" aria-controls="placeSuggestions" required>
+        <div id="placeSuggestions" class="place-suggestions" role="group" aria-label="Matching venues" hidden>
+          <p class="google-attribution" id="suggestionCredit" translate="no" hidden>Google Maps</p>
+          <div id="suggestionRows"></div>
+        </div>
+        <div class="venue-actions">
+          <button type="submit" class="venue-action">Search Google Maps</button>
+          <button type="button" id="nearbyPlaces" class="venue-action secondary" aria-pressed="false">Use my location</button>
+        </div>
+        <p id="locationStatus" role="status"></p>
       </form>
       <div id="mapSearchResults" hidden>
         <p id="mapSearchStatus" role="status"></p>
@@ -96,7 +104,7 @@
   <p id="venueStatus" class="venue-status" role="status"></p>
   <details class="panel venue-card" id="venueSearchTerms">
     <summary>Venue search terms and privacy</summary>
-    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. REQUESTLINE sends the venue search text to Google when in-app results are available. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
+    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTLINE sends your search text to Google. If you choose Use my location, REQUESTLINE sends an approximate position to Google to rank matches and does not save that position. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
   </details>
 </main>
 </body>
