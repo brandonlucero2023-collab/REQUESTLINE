@@ -42,3 +42,16 @@ node companion.js
 
 ## Before production
 This is a development MVP, **not production hardened**. Add HTTPS, database with transactions, session expiry, password resets, rate limits, spam protection, request validation, secure secret storage, account verification, operational backups, and a privacy policy. Use Stripe Connect or another provider for actual marketplace tipping, including onboarding, payout handling, webhook verification, fees, and legal compliance. QR generation currently sends the public profile URL to a third-party service. Never use `data.json` as a public asset or commit it with real users' information. For production use a real database, not a shared JSON file.
+
+## DJ plans and checkout
+
+The public plans page is available at `/plans`. Free DJ uses the existing
+account creation flow. DJ Pro ($15/month) and Event Pass ($7 once per event)
+remain unavailable until their respective Stripe Payment Links are configured.
+
+Before opening checkout to customers, implement and test the advertised paid
+features and decide how purchases are associated with DJ accounts and fulfilled.
+Payment Links alone do not activate plans or expire event access. When fulfillment
+is ready, add the Stripe-hosted checkout URLs as Render environment variables
+`REQUESTLINE_PRO_PAYMENT_LINK` (recurring price) and
+`REQUESTLINE_EVENT_PAYMENT_LINK` (one-time price). Never commit Stripe secrets.
