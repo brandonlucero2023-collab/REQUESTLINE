@@ -14,11 +14,12 @@
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <label for="profilePhoto">Upload public profile photo or logo</label>
-  <p class="small" id="profilePhotoHelp">Selecting a photo saves it to your public QR profile.</p>
+  <p class="small" id="profilePhotoHelp">Choose a photo from your phone. When it’s saved, it’ll appear beside your name on your public QR page.</p>
   <input id="profilePhoto" type="file" accept="image/*" aria-describedby="profilePhotoHelp">
   <div class="actions">
     <button type="button" id="profilePhotoSave">Save image</button>
     <button type="button" id="profilePhotoRemove" hidden>Remove image</button>
+    <a id="profilePhotoGuestLink" target="_blank" rel="noopener" hidden>View photo on guest page ↗</a>
   </div>
   <p class="small" id="photoSaveStatus" role="status" hidden></p>
 </div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public contact card</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><div class="panel"><h2>Booking inquiries</h2><div id="bookings"></div></div><div class="panel"><h2>Announcements</h2><div id="djAnnouncements"></div></div><div class="panel"><h2>Guest request queue</h2><div id="queue"></div></div></section><section id="guest" class="hidden">
@@ -197,6 +198,9 @@ function renderGuestIdentity(dj) {
 function renderPhotoEditor(dj) {
   renderProfilePhoto($('profilePhotoPreview'), dj.photoUrl);
   $('profilePhotoRemove').hidden = !dj.photoUrl;
+  const guestLink = $('profilePhotoGuestLink');
+  guestLink.href = '/?dj=' + encodeURIComponent(dj.slug);
+  guestLink.hidden = !dj.photoUrl;
 }
 
 async function prepareProfilePhoto(file) {
@@ -204,12 +208,11 @@ async function prepareProfilePhoto(file) {
   const source = URL.createObjectURL(file);
   try {
     const image = new Image();
-    image.src = source;
-    try {
-      await image.decode();
-    } catch {
-      throw new Error('Choose an image your browser can open, such as a JPG or PNG.');
-    }
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('This photo couldn’t be opened. Try selecting a JPG or PNG.'));
+      image.src = source;
+    });
     const canvas = document.createElement('canvas');
     const scale = Math.min(1, 1100 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -241,9 +244,10 @@ async function saveProfilePhoto(remove) {
     if (!remove) status.textContent = 'Saving image…';
     const result = await api('/api/me', 'PATCH', {photo});
     current = result.dj;
+    if (!remove && !current.photoUrl) throw new Error('The photo wasn’t saved. Tap Save image to retry.');
     renderPhotoEditor(current);
     $('profilePhoto').value = '';
-    status.textContent = remove ? 'Profile image removed.' : 'Profile image saved.';
+    status.textContent = remove ? 'Profile image removed.' : 'Photo saved and visible on your public QR page.';
     showSaveToast(status.textContent);
   } catch (error) {
     status.textContent = error.message;
