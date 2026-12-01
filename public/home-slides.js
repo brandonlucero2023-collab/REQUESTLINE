@@ -4,19 +4,20 @@
 
   const slides = Array.from(stage.querySelectorAll('.home-slide'));
   const dots = Array.from(stage.querySelectorAll('.home-slide-dots button'));
-  const pause = document.getElementById('homeSlidePause');
   const track = document.getElementById('homeSlides');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0;
-  let playing = !motion.matches;
   let hovering = false;
   let startTouch;
   let timer;
 
   function schedule() {
     clearTimeout(timer);
-    if (playing && !hovering && !document.hidden) {
-      timer = setTimeout(() => showSlide(index + 1), 6400);
+    const auto = !motion.matches && !hovering && !startTouch &&
+      !track.contains(document.activeElement) && !document.hidden;
+    track.setAttribute('aria-live', auto ? 'off' : 'polite');
+    if (auto) {
+      timer = setTimeout(() => showSlide(index + 1), 2000);
     }
   }
 
@@ -34,22 +35,9 @@
     schedule();
   }
 
-  function setPlaying(value) {
-    playing = value;
-    pause.dataset.paused = String(!playing);
-    pause.setAttribute('aria-label', playing ? 'Pause slides' : 'Play slides');
-    track.setAttribute('aria-live', playing ? 'off' : 'polite');
-    schedule();
-  }
-
-  dots.forEach((dot, next) => dot.addEventListener('click', () => {
-    setPlaying(false);
-    showSlide(next);
-  }));
-  pause.addEventListener('click', () => setPlaying(!playing));
-  stage.addEventListener('focusin', event => {
-    if (event.target !== pause) setPlaying(false);
-  });
+  dots.forEach((dot, next) => dot.addEventListener('click', () => showSlide(next)));
+  track.addEventListener('focusin', schedule);
+  track.addEventListener('focusout', () => queueMicrotask(schedule));
   stage.addEventListener('pointerenter', event => {
     if (event.pointerType !== 'mouse') return;
     hovering = true;
@@ -62,6 +50,7 @@
   });
   track.addEventListener('touchstart', event => {
     startTouch = event.touches.length === 1 ? event.touches[0] : null;
+    schedule();
   }, {passive: true});
   track.addEventListener('touchend', event => {
     if (!startTouch) return;
@@ -69,13 +58,18 @@
     const dx = end.clientX - startTouch.clientX;
     const dy = end.clientY - startTouch.clientY;
     startTouch = null;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    setPlaying(false);
-    showSlide(index + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy) * 1.5) {
+      showSlide(index + (dx < 0 ? 1 : -1));
+    } else {
+      schedule();
+    }
   }, {passive: true});
-  track.addEventListener('touchcancel', () => { startTouch = null; });
-  motion.addEventListener('change', () => { if (motion.matches) setPlaying(false); });
+  track.addEventListener('touchcancel', () => {
+    startTouch = null;
+    schedule();
+  });
+  motion.addEventListener('change', schedule);
   document.addEventListener('visibilitychange', schedule);
   document.getElementById('homeSlideControls').hidden = false;
-  setPlaying(playing);
+  schedule();
 })();
