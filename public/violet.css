@@ -7,15 +7,15 @@ body {
 main { padding-top: clamp(20px, 4vw, 42px); }
 body.home main { max-width: 720px; }
 header { margin-bottom: 20px; gap: 12px; }
-.brand-lockup { display: block; position: relative; width: min(62%, 310px); isolation: isolate; }
-.brand-lockup img, header .brand-lockup .wordmark { display: block; width: 100%; height: auto; mix-blend-mode: screen; }
+.brand-lockup { display: block; position: relative; flex: 1 1 auto; min-width: 0; width: auto; max-width: 310px; isolation: isolate; }
+.brand-lockup img, header .brand-lockup .wordmark { display: block; width: 100%; height: auto; mix-blend-mode: screen; object-fit: contain; }
 .brand-lockup::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(174deg, #fff 24%, #e9e4fb 41%, #aaa0c3 48%, #fff 54%, #ded1f6 70%, #9580af 83%);
   -webkit-mask: url('/wordmark-mask.png') center/100% 100% no-repeat;
   mask: url('/wordmark-mask.png') center/100% 100% no-repeat;
 }
-.pill { white-space: nowrap; letter-spacing: .08em; font-weight: 650; background: #181121; border-color: #584766; }
+.pill { flex: 0 0 auto; white-space: nowrap; letter-spacing: .05em; font-weight: 650; font-size: clamp(9px, 2.5vw, 11px); padding: 7px 10px; background: #181121; border-color: #584766; }
 .stage {
   overflow: hidden; position: relative; isolation: isolate; border: 1px solid #665278;
   border-radius: 24px; background: #080815; padding: clamp(22px, 5vw, 44px);
@@ -36,7 +36,7 @@ a { color: #dbc4ff; text-underline-offset: 4px; }
 input:not([type=checkbox]), textarea { background: #100d18; border-color: #504157; font-size: 16px; }
 :focus-visible { outline: 2px solid #dec4ff; outline-offset: 3px; }
 #auth > p { margin: 22px 2px 0; }
-.plans-brand { width: min(68%, 270px); }
+.plans-brand { width: min(68%, 270px); flex: initial; }
 @media (max-width: 540px) {
   .stage { padding-top: 118px; }
   .stage::before { background: linear-gradient(0deg,#0c0915 13%,#0c0915e6 43%,transparent 78%), url('/violet-vinyl.webp') center 35% / cover no-repeat; }

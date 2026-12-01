@@ -29,6 +29,7 @@ if(method==='GET'&&p==='/api/plan-links'){
 }
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
+  '/requestline-wordmark.png': 'image/png',
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8'
