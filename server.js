@@ -38,6 +38,55 @@ function foldContactLine(line) {
   return result;
 }
 
+const placeSearchCache = new Map();
+let lastPlaceLookup = 0;
+
+async function searchMapPlaces(query, res) {
+  const term = (query || '').trim().replace(/\s+/g, ' ');
+  if (term.length < 3 || term.length > 120) {
+    return send(res, 400, {error: 'Enter a bar name or address between 3 and 120 characters.'});
+  }
+
+  const key = term.toLowerCase();
+  const now = Date.now();
+  const cached = placeSearchCache.get(key);
+  if (cached && cached.until > now) return send(res, 200, {places: cached.places});
+  if (now - lastPlaceLookup < 1000) {
+    return send(res, 429, {error: 'Wait a moment and search again.'});
+  }
+  lastPlaceLookup = now;
+
+  try {
+    const url = new URL('https://photon.komoot.io/api/');
+    url.searchParams.set('q', term);
+    url.searchParams.set('limit', '15');
+    const response = await fetch(url, {signal: AbortSignal.timeout(6500)});
+    if (!response.ok) throw new Error('Map provider request failed');
+    const result = await response.json();
+    const places = [];
+    const seen = new Set();
+    for (const {properties: place} of result.features || []) {
+      if (!place?.name || place.type !== 'house' && !['amenity', 'leisure', 'tourism', 'club', 'shop', 'building'].includes(place.osm_key)) continue;
+      const street = [place.housenumber, place.street].filter(Boolean).join(' ');
+      const locality = place.city || place.district || place.county;
+      const address = [...new Set([street, locality, place.state, place.postcode, place.country].filter(Boolean))].join(', ');
+      if (!address) continue;
+      const name = place.name.slice(0, 80);
+      const addressLine = address.slice(0, 160);
+      const identity = (name + '|' + addressLine).toLowerCase();
+      if (seen.has(identity)) continue;
+      seen.add(identity);
+      places.push({name, address: addressLine});
+      if (places.length === 8) break;
+    }
+    if (placeSearchCache.size >= 100) placeSearchCache.delete(placeSearchCache.keys().next().value);
+    placeSearchCache.set(key, {places, until: now + 300000});
+    return send(res, 200, {places});
+  } catch {
+    return send(res, 503, {error: 'Map results are temporarily unavailable. Try Apple Maps or Google Maps below.'});
+  }
+}
+
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
@@ -112,6 +161,7 @@ if (method === 'GET' && p === '/venues') {
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
   return fs.createReadStream(path.join(__dirname, 'public', 'venues.html')).pipe(res);
 }
+if (method === 'GET' && p === '/api/place-search') return searchMapPlaces(url.searchParams.get('q'), res);
 if (p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
   return handleVenues(req, res, p, db, {
     auth, body, send, token,
@@ -278,5 +328,5 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
