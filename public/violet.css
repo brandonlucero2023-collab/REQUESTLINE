@@ -139,3 +139,28 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   font-size: clamp(10px, 2.8vw, 13px);
   color: var(--muted);
 }
+
+.plan-pin {
+  background: linear-gradient(150deg, #25112d, #110815);
+  border: 1px solid var(--edge);
+  border-inline-start: 3px solid var(--neon);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.plan-pin p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.plan-pin p + p {
+  border-top: 1px solid var(--edge);
+  margin-top: 9px;
+  padding-top: 9px;
+}
+
+.plan-pin strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--neon);
+}
