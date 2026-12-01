@@ -72,17 +72,23 @@ function buildRequestCard(dj, requestUrl) {
 
 function buildVenueCard(venue, requestUrl) {
   const {doc, pdf} = createPdf('REQUESTLINE venue QR poster');
-  const ink = '#180E20';
-  const purple = '#70209A';
-  const muted = '#594664';
-  const frame = '#DFCEE8';
+  const ink = '#FAF5FF';
+  const purple = '#EDA6FF';
+  const muted = '#D1BEDD';
+  const frame = '#673778';
 
-  doc.roundedRect(36, 38, 540, 716, 18).lineWidth(1).stroke(frame);
+  const surface = doc.linearGradient(36, 203, 576, 754)
+    .stop(0, '#1D0E27').stop(0.5, '#100916').stop(1, '#1A0B23');
+  const accent = doc.linearGradient(224, 201, 388, 201)
+    .stop(0, '#8B2BD0').stop(0.5, '#F0B5FF').stop(1, '#D346FF');
+  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#08050C');
+  doc.roundedRect(36, 38, 540, 716, 18).fill(surface);
   doc.roundedRect(36, 38, 540, 165, 18).fill('#000000');
+  doc.roundedRect(36, 38, 540, 716, 18).lineWidth(1).stroke(frame);
   doc.image(path.join(assets, 'requestline-print.jpg'), 78, 44, {
     fit: [456, 153], align: 'center', valign: 'center'
   });
-  doc.roundedRect(224, 201, 164, 3, 1.5).fill('#C147F1');
+  doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
   const logo = venueLogos.get(venue.name);
   const identityWidth = logo ? 342 : 492;
@@ -115,7 +121,8 @@ function buildVenueCard(venue, requestUrl) {
   doc.font('Helvetica').fontSize(12).fillColor(muted)
     .text('Open your phone camera and point it at the QR code.', 60, 389, centered);
 
-  doc.roundedRect(165, 414, 282, 282, 15).stroke(frame);
+  doc.roundedRect(160, 409, 292, 292, 19).fill('#281136');
+  doc.roundedRect(165, 414, 282, 282, 15).fillAndStroke('#FFFFFF', '#CE69F4');
   drawQr(doc, requestUrl, 420, 270);
 
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
