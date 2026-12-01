@@ -20,6 +20,7 @@ let selected;
 let linkedGooglePlaceId;
 let activeBrowse = 'nearby';
 let abcResults = [];
+let abcSearching = false;
 let historyVenues = [];
 const venueTimeZone = 'America/Los_Angeles';
 const lineupDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', timeZone: venueTimeZone});
@@ -173,9 +174,10 @@ function drawSuggestions(places, provider) {
 function scheduleSuggestions() {
   hideSuggestions();
   abcResults = [];
-  showVenueResults();
   const term = search.value.trim();
-  if (activeBrowse !== 'nearby' || (!musicFilter.checked && term.length < 3)) return;
+  abcSearching = activeBrowse === 'nearby' && (musicFilter.checked || term.length >= 3);
+  showVenueResults();
+  if (!abcSearching) return;
   const version = suggestionVersion;
   suggestionTimer = setTimeout(async () => {
     try {
@@ -186,10 +188,14 @@ function scheduleSuggestions() {
       });
       if (version !== suggestionVersion) return;
       abcResults = result.localPlaces || [];
-      showVenueResults();
       drawSuggestions(result.places, result.provider);
     } catch {
       // Registered venue matches and the full search are still available.
+    } finally {
+      if (version === suggestionVersion) {
+        abcSearching = false;
+        showVenueResults();
+      }
     }
   }, 420);
 }
@@ -266,6 +272,7 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   try {
     const {places, provider, localPlaces} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
     if (version !== suggestionVersion) return;
+    abcSearching = false;
     abcResults = localPlaces || [];
     showVenueResults();
     const fromGoogle = provider === 'google';
@@ -295,6 +302,10 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
     message.textContent = error.message;
   } finally {
     searchButton.disabled = false;
+    if (version === suggestionVersion && abcSearching) {
+      abcSearching = false;
+      showVenueResults();
+    }
   }
 };
 
@@ -344,7 +355,7 @@ function showVenueResults() {
     favorites: search.value.trim() ? 'No saved venues match that search.' : 'Tap the star beside a venue to save it here.',
     recent: search.value.trim() ? 'No recent venues match that search.' : 'Venue profiles you open will appear here.'
   };
-  element('venueResults').textContent = matches.length ? '' : empty[activeBrowse];
+  element('venueResults').textContent = matches.length ? '' : abcSearching ? 'Searching California venues…' : empty[activeBrowse];
   element('abcCredit').hidden = !matches.some(({venue}) => venue.abcTypes);
 }
 

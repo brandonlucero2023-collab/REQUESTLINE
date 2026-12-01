@@ -42,7 +42,7 @@ function findAbcVenue(id) {
   return index().byId.get(id);
 }
 
-function searchAbcVenues(term, musicOnly = false, limit = 30) {
+function searchAbcVenues(term, musicOnly = false, limit = musicOnly ? 200 : 30) {
   const words = normalizedWords(term).filter(word => !['the', 'in', 'near', 'ca', 'california', 'usa'].includes(word));
   if (!words.length && !musicOnly) return [];
   const query = words.join(' ');
