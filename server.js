@@ -104,7 +104,32 @@ if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.s
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d)})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
-if(method==='POST'&&p.startsWith('/api/request/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});if(d.requestsOpen===false)return send(res,403,{error:'Requests are closed'});let b=await body(req),song=String(b.song||'').trim().slice(0,120),artist=String(b.artist||'').trim().slice(0,120);if(!song||!artist)return send(res,400,{error:'Song and artist required'});let r={id:token(),djId:d.id,song,artist,guest:String(b.guest||'').slice(0,60),message:String(b.message||'').slice(0,250),status:'pending',created:Date.now()};db.requests.push(r);await save();return send(res,200,{ok:true,id:r.id})}
+if (method === 'POST' && p.startsWith('/api/request/')) {
+  const slug = p.split('/')[3];
+  const dj = db.djs.find(profile => profile.slug === slug);
+  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
+
+  const input = await body(req);
+  const message = String(input.message || '').trim().slice(0, 250);
+  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now()};
+  if (input.kind === 'birthday') {
+    const birthdayName = String(input.birthdayName || '').trim().slice(0, 80);
+    if (!birthdayName || !message) {
+      return send(res, 400, {error: 'Enter the birthday name and message'});
+    }
+    Object.assign(request, {kind: 'birthday', birthdayName});
+  } else {
+    const song = String(input.song || '').trim().slice(0, 120);
+    const artist = String(input.artist || '').trim().slice(0, 120);
+    if (!song || !artist) return send(res, 400, {error: 'Song and artist required'});
+    Object.assign(request, {song, artist, guest: String(input.guest || '').slice(0, 60)});
+  }
+  db.requests.push(request);
+  await save();
+  return send(res, 200, {ok: true, id: request.id});
+}
+
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
 if(method==='GET'&&p==='/api/me')return send(res,200,{dj:publicDJ(d),bridgeKey:d.bridgeKey||null});
 if (method === 'PATCH' && p === '/api/me') {

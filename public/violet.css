@@ -285,3 +285,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   text-align: center;
   font-size: 18px;
 }
+
+.guest-request-tabs { margin: 16px 0 12px; }
+.guest-request-tabs button { min-height: 44px; }
