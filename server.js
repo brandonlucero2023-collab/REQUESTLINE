@@ -27,6 +27,10 @@ if(method==='GET'&&p==='/api/plan-links'){
     event:stripeLink(process.env.REQUESTLINE_EVENT_PAYMENT_LINK)
   });
 }
+if(method==='GET' && p==='/requestline-wordmark.jpg'){
+  res.writeHead(200,{'Content-Type':'image/jpeg'});
+  return fs.createReadStream(path.join(__dirname,'public','requestline-wordmark.jpg')).pipe(res);
+}
 if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
 if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||password.length<8)return send(res,400,{error:'Name, 3+ character handle and 8+ character password required'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=hash(d.salt+password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.slug===String(b.slug||'').toLowerCase());if(!d||d.passwordHash!==hash(d.salt+String(b.password||'')))return send(res,401,{error:'Invalid credentials'});d.token=token();await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
