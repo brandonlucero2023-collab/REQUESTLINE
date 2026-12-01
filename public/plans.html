@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJ Plans | REQUESTLINE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b19;color:#f5f5ff;font:1rem/1.5 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:40px 20px}a{color:#b6a5ff}h1{font-size:clamp(2rem,6vw,3.7rem);line-height:1.1;margin:24px 0 12px}p,li{color:#cccce4}.plans{display:grid;gap:15px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px}article{display:flex;flex-direction:column;padding:23px;border:1px solid #414264;border-radius:16px;background:#151831}article.featured{border-color:#a994ff}h2{margin:0}strong{font-size:1.7rem}ul{padding-left:20px}article ul{flex:1}.cta{display:block;padding:12px 14px;border-radius:8px;background:#c9b9ff;color:#160d38;text-decoration:none;font-weight:700;text-align:center}.status{border:1px solid #414264;border-radius:8px;padding:11px;text-align:center}.cta[hidden],.status[hidden]{display:none}a:focus-visible{outline:2px solid white;outline-offset:4px}@media(max-width:760px){.plans{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<a href="/">REQUESTLINE</a>
+<h1>Choose your DJ plan</h1>
+<p>Guests scan your QR code and request songs for free.</p>
+<div class="plans">
+<article><h2>Free DJ</h2><p><strong>$0</strong></p><ul><li>DJ profile and personal QR code</li><li>Social links</li><li>Song request queue</li></ul><a class="cta" href="/">Create a free DJ account</a></article>
+<article class="featured"><h2>DJ Pro</h2><p><strong>$15</strong> / month</p><ul><li>For DJs who play regularly</li><li>Planned: custom branding, event history and analytics</li></ul><p class="status" id="pro-status">Checkout not available yet</p><a class="cta" id="pro" hidden>Subscribe to DJ Pro</a></article>
+<article><h2>Event Pass</h2><p><strong>$7</strong> / event</p><ul><li>One-time purchase for one event</li><li>Planned: Pro features for a single event</li></ul><p class="status" id="event-status">Checkout not available yet</p><a class="cta" id="event" hidden>Buy an Event Pass</a></article>
+</div>
+</main>
+<script>
+fetch('/api/plan-links').then(response=>{
+  if(!response.ok)throw new Error('Checkout links unavailable');
+  return response.json();
+}).then(links=>{
+  for(const id of ['pro','event']){
+    if(!links[id])continue;
+    const button=document.getElementById(id);
+    button.href=links[id];
+    button.hidden=false;
+    document.getElementById(id+'-status').hidden=true;
+  }
+}).catch(()=>{});
+</script>
+</body>
+</html>
