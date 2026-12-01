@@ -60,3 +60,21 @@ is ready, add the Stripe-hosted checkout URLs as Render environment variables
 ## California venue search
 
 For in-app Google Maps results, enable **Places API (New)** in the Google Cloud project and set a server-side `GOOGLE_PLACES_API_KEY` in the Render service. Restrict the key to Places API and configure a Google Cloud quota appropriate for the app. The venue search uses Text Search (New) and returns only places with California and U.S. address components. Google Maps search links work without a key. REQUESTLINE stores a linked Google place ID when a DJ registers it alongside venue details they supply.
+
+### Optional song request and birthday SMS alerts
+
+Add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_MESSAGING_SERVICE_SID`
+to the Render service environment. Use a Twilio Messaging Service with a sender
+approved for US SMS and STOP handling enabled. Keep these values in Render,
+never in the repository. Guests see the optional mobile number field once SMS is
+configured. REQUESTLINE submits one message when the DJ accepts an opted-in
+request within 24 hours. Twilio's API acceptance confirms submission, while the
+provider's message logs show delivery.
+
+### DJ account recovery
+
+For email recovery, set `RESEND_API_KEY` and `REQUESTLINE_RECOVERY_FROM` in
+Render. The From address must be on a domain verified with Resend. SMS recovery
+uses the Twilio service above. DJs verify their own private contact in **Account
+recovery** while signed in, then can request a one-time code from **Forgot
+password?**. Public booking contact details do not enroll a DJ in recovery.

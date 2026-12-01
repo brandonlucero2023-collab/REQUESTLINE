@@ -7,6 +7,7 @@ const preselectedVenue = pageParams.get('select');
 const guestActions = {
   book: ['Book the DJ', 'guestBooking'],
   request: ['Request a Song', 'songPanel'],
+  birthday: ['Send a birthday shout-out', 'birthdayPanel'],
   tip: ['Tip the DJ', 'guestTip']
 };
 const guestAction = Object.hasOwn(guestActions, pageParams.get('action')) ? pageParams.get('action') : null;

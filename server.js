@@ -2,12 +2,15 @@ const {searchAbcVenues, listingIdentity} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
 const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
+const {handleRecovery, makePasswordHash, verifyPassword} = require('./account-recovery');
+const {passReasons, guestOutcome} = require('./request-outcomes');
+const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText} = require('./request-sms');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
 const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true,ca:[...require('tls').rootCertificates,"-----BEGIN CERTIFICATE-----\nMIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL\nBQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l\ndyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh\nc2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow\nazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD\nYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug\nUm9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW\nQyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q\nDmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2\nGtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi\ncvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4\nO4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt\nNaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX\nuXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt\naUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU\ntVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b\nVW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6\njB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx\nCea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2\nCMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P\no/bKiIz+Fq8=\n-----END CERTIFICATE-----"]},max:2,connectionTimeoutMillis:10000}):null;
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
-const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex'),token=()=>crypto.randomBytes(24).toString('hex');
+const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
@@ -323,6 +326,8 @@ const brandAssets = {
   '/violet-vinyl.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
+  '/account-recovery.js': 'text/javascript; charset=utf-8',
+  '/home-slides.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',
   '/social/tiktok.svg': 'image/svg+xml',
@@ -334,11 +339,26 @@ if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
   return fs.createReadStream(path.join(__dirname, 'public', p.slice(1))).pipe(res);
 }
 if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||password.length<8)return send(res,400,{error:'Name, 3+ character handle and 8+ character password required'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=hash(d.salt+password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
-if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.slug===String(b.slug||'').toLowerCase());if(!d||d.passwordHash!==hash(d.salt+String(b.password||'')))return send(res,401,{error:'Invalid credentials'});d.token=token();await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d)})}
+if (p.startsWith('/api/recovery/')) {
+  return await handleRecovery(req, res, p, db, {
+    auth, send, body, token,
+    async saveState(state) {
+      await save(state);
+      db = state;
+    }
+  });
+}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name, a 3+ character handle and an 8–128 character password'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.slug===String(b.slug||'').toLowerCase());if(!verifyPassword(d,b.password))return send(res,401,{error:'Invalid credentials'});d.token=token();await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
+const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
+if (method === 'GET' && receiptId) {
+  const request = db.requests.find(item => item.id === receiptId);
+  if (!request) return send(res, 404, {error: 'Request not found'});
+  return send(res, 200, guestOutcome(request));
+}
 if (method === 'POST' && p.startsWith('/api/request/')) {
   const slug = p.split('/')[3];
   const dj = db.djs.find(profile => profile.slug === slug);
@@ -365,9 +385,20 @@ if (method === 'POST' && p.startsWith('/api/request/')) {
     if (!song || !artist) return send(res, 400, {error: 'Song and artist required'});
     Object.assign(request, {song, artist, guest: String(input.guest || '').slice(0, 60)});
   }
-  db.requests.push(request);
-  await save();
-  return send(res, 200, {ok: true, id: request.id});
+  if (input.smsOptIn === true) {
+    if (!smsAvailable) return send(res, 503, {error: 'Text alerts are unavailable. Uncheck the text option to send your request.'});
+    const phone = smsNumber(input.smsPhone);
+    if (!phone) return send(res, 400, {error: 'Enter a valid US mobile number.'});
+    const key = smsRateKey(phone);
+    const recent = db.requests.filter(item => item.smsKey === key && request.created - item.created < smsRateWindow);
+    if (recent.length >= 3) return send(res, 429, {error: 'This number has reached its text alert limit. Uncheck the text option to send your request.'});
+    Object.assign(request, {smsPhone: phone, smsKey: key, smsConsentAt: request.created});
+  }
+
+  const nextState = {...db, requests: [...db.requests, request]};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {ok: true, id: request.id, smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
@@ -449,8 +480,45 @@ if (method === 'PATCH' && p === '/api/me') {
 }
 if(method==='POST'&&p==='/api/me/bridge-key'){d.bridgeKey=token();await save();return send(res,200,{bridgeKey:d.bridgeKey})}
 if(method==='GET'&&p==='/api/bookings')return send(res,200,{bookings:db.bookings.filter(x=>x.djId===d.id).sort((a,b)=>b.created-a.created)});
-if(method==='GET'&&p==='/api/requests')return send(res,200,{requests:db.requests.filter(r=>r.djId===d.id).sort((a,b)=>b.created-a.created)});
-if(method==='PATCH'&&p.startsWith('/api/requests/')){let r=db.requests.find(x=>x.id===p.split('/')[3]&&x.djId===d.id);if(!r)return send(res,404,{error:'Request not found'});let b=await body(req);if(!['pending','accepted','played','skipped'].includes(b.status))return send(res,400,{error:'Invalid status'});r.status=b.status;await save();return send(res,200,{ok:true})}
+if (method === 'GET' && p === '/api/requests') {
+  const requests = db.requests.filter(request => request.djId === d.id)
+    .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
+  const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
+  return send(res, 200, {requests, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+}
+if (method === 'PATCH' && p.startsWith('/api/requests/')) {
+  const request = db.requests.find(item => item.id === p.split('/')[3] && item.djId === d.id);
+  if (!request) return send(res, 404, {error: 'Request not found'});
+  const {status, passReason} = await body(req);
+  if (!['pending', 'accepted', 'played', 'skipped'].includes(status)) return send(res, 400, {error: 'Invalid status'});
+  if (status === 'skipped' && (typeof passReason !== 'string' || !Object.hasOwn(passReasons(request.kind), passReason))) {
+    return send(res, 400, {error: 'Choose a reason for passing on this request.'});
+  }
+  const updated = {...request, status};
+  if (status === 'skipped') updated.passReason = passReason;
+  else delete updated.passReason;
+  const notify = status === 'accepted' && request.smsPhone && !request.smsStatus;
+  if (notify) {
+    delete updated.smsPhone;
+    updated.smsStatus = 'unconfirmed';
+  }
+  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  // Save the acceptance and consume the phone number before starting the one-time send.
+  await save(nextState);
+  db = nextState;
+  if (!notify) return send(res, 200, {ok: true});
+  if (smsAvailable && Date.now() - request.created < smsLifetime) {
+    const result = await sendAcceptedText(request.smsPhone, request.kind);
+    if (result === 'submitted') {
+      const notified = {...updated, smsStatus: result};
+      const confirmed = {...db, requests: db.requests.map(item => item === updated ? notified : item)};
+      await save(confirmed);
+      db = confirmed;
+      return send(res, 200, {ok: true, smsStatus: result});
+    }
+  }
+  return send(res, 200, {ok: true, smsStatus: updated.smsStatus});
+}
 if(method==='POST'&&p==='/api/now-playing'){let b=await body(req);d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion/manual'};await save();return send(res,200,{ok:true})}}
 if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   const secret = process.env.ADMIN_KEY;
@@ -467,5 +535,18 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
+// Expire stored phone numbers from requests the DJ has not accepted in time.
+async function expireRequestSms() {
+  const cutoff = Date.now() - smsLifetime;
+  if (!db.requests.some(request => request.created <= cutoff && (request.smsPhone || request.smsKey))) return;
+  const requests = db.requests.map(request => request.created <= cutoff && (request.smsPhone || request.smsKey)
+    ? excludeSmsDetails(request) : request);
+  const nextState = {...db, requests};
+  await save(nextState);
+  db = nextState;
+}
+setInterval(() => {
+  queue = queue.then(expireRequestSms).catch(() => console.error('Could not expire request SMS details'));
+}, smsRateWindow).unref();
 const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
