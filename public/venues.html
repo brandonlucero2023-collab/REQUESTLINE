@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#050306">
+  <title>Venues | REQUESTLINE</title>
+  <link rel="stylesheet" href="/violet.css?v=venues">
+  <script src="/venues.js?v=1" defer></script>
+</head>
+<body class="venue-page">
+<main>
+  <header><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" width="1536" height="512" alt="REQUESTLINE"></a></header>
+
+  <section id="guestVenue" class="panel venue-card" hidden>
+    <h1 id="venueTitle"></h1>
+    <p id="venueAddress"></p>
+    <div id="venueActive"></div>
+    <div id="venueUpcoming"></div>
+  </section>
+
+  <section id="directory" hidden>
+    <h1>Venue directory</h1>
+    <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
+    <section class="panel venue-card">
+      <label for="venueChooser">Find a venue</label>
+      <input id="venueFilter" type="search" placeholder="Search by name or address" aria-label="Search venues">
+      <select id="venueChooser" size="4" aria-label="Matching venues"></select>
+      <p id="venueResults" role="status"></p>
+      <div id="selectedVenue" hidden>
+        <h2 id="selectedName"></h2>
+        <p id="selectedAddress"></p>
+        <img id="venueQr" class="venue-qr" alt="Permanent venue QR code" width="148" height="148" loading="lazy">
+        <div class="venue-actions">
+          <a id="publicVenueLink" class="venue-action">Open venue page</a>
+          <a id="printVenue" class="venue-action" target="_blank" rel="noopener">Print venue QR</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="venueManage" hidden>
+      <section class="panel venue-card">
+        <h2>Register a set</h2>
+        <p id="chosenVenue">Choose a venue above.</p>
+        <p id="localZone"></p>
+        <form id="setForm">
+          <label for="setStart">Start</label>
+          <input id="setStart" type="datetime-local" required>
+          <label for="setEnd">End</label>
+          <input id="setEnd" type="datetime-local" required>
+          <div class="venue-actions">
+            <button id="registerSet" class="venue-action" disabled>Register set</button>
+            <button id="startNow" class="venue-action secondary" type="button">Set start to now</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel venue-card">
+        <h2>My venue sets</h2>
+        <div id="myVenueSets"></div>
+      </section>
+      <details class="panel venue-card">
+        <summary>Add a venue to the directory</summary>
+        <p>Use the venue’s public business name and address.</p>
+        <form id="addVenueForm">
+          <label for="venueName">Venue name</label>
+          <input id="venueName" maxlength="80" required>
+          <label for="venueStreet">Street address, city, and state</label>
+          <input id="venueStreet" maxlength="160" required>
+          <button class="venue-action">Add venue</button>
+        </form>
+      </details>
+    </section>
+  </section>
+  <p id="venueStatus" class="venue-status" role="status"></p>
+</main>
+</body>
+</html>

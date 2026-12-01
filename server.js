@@ -1,3 +1,4 @@
+const {handleVenues, venueForRequest} = require('./venues');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
@@ -80,13 +81,16 @@ if (method === 'GET' && contactRoute) {
 }
 if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
-  const dj = db.djs.find(profile => profile.slug === slug);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  const venueId = /^venue\/([a-f0-9]{48})$/.exec(slug)?.[1];
+  const subject = venueId
+    ? (db.venues || []).find(venue => venue.id === venueId)
+    : db.djs.find(profile => profile.slug === slug);
+  if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard} = require('./print-qr');
-  const requestUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
-  requestUrl.searchParams.set('dj', slug);
-  const pdf = await buildRequestCard(dj, requestUrl.href);
+  const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  requestUrl.searchParams.set(venueId ? 'venue' : 'dj', venueId || slug);
+  const pdf = await buildRequestCard(venueId ? {name: subject.name, slug: subject.name} : subject, requestUrl.href);
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
     'Content-Disposition': 'inline; filename="requestline-' + slug + '-qr.pdf"',
@@ -94,6 +98,28 @@ if (method === 'GET' && p.startsWith('/print/')) {
     'Cache-Control': 'no-store'
   });
   return res.end(pdf);
+}
+const venueQrId = /^\/venue-qr\/([a-f0-9]{48})\.png$/.exec(p)?.[1];
+if (method === 'GET' && venueQrId) {
+  if (!(db.venues || []).some(venue => venue.id === venueQrId)) return send(res, 404, {error: 'Venue not found'});
+  const url = new URL('/venues', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  url.searchParams.set('venue', venueQrId);
+  const image = await require('qrcode').toBuffer(url.href, {width: 300, margin: 4, errorCorrectionLevel: 'M'});
+  res.writeHead(200, {'Content-Type': 'image/png', 'Content-Length': image.length});
+  return res.end(image);
+}
+if (method === 'GET' && p === '/venues') {
+  res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+  return fs.createReadStream(path.join(__dirname, 'public', 'venues.html')).pipe(res);
+}
+if (p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
+  return handleVenues(req, res, p, db, {
+    auth, body, send, token,
+    async saveState(state) {
+      await save(state);
+      db = state;
+    }
+  });
 }
 if(method==='GET'&&p==='/plans'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
@@ -119,6 +145,7 @@ const brandAssets = {
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
+  '/venues.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',
   '/social/tiktok.svg': 'image/svg+xml',
   '/social/facebook.svg': 'image/svg+xml',
@@ -143,6 +170,11 @@ if (method === 'POST' && p.startsWith('/api/request/')) {
   const input = await body(req);
   const message = String(input.message || '').trim().slice(0, 250);
   const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now()};
+  if (input.venueSet !== undefined) {
+    const venue = venueForRequest(db, dj, input.venueSet, request.created);
+    if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
+    Object.assign(request, {venueId: venue.id, venueName: venue.name, venueSet: input.venueSet});
+  }
   if (input.kind === 'birthday') {
     const birthdayName = String(input.birthdayName || '').trim().slice(0, 80);
     if (!birthdayName || !message) {

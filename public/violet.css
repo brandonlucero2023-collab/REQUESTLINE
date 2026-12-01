@@ -360,3 +360,33 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
 #birthdayPanel > p, #tipHelp { text-align: center; margin: 0 0 16px; }
 #tipTitle { padding-inline: 40px; }
+
+.venue-page { margin: 0; font: 16px/1.45 system-ui, sans-serif; }
+.venue-page *, .venue-page *::before, .venue-page *::after { box-sizing: border-box; }
+.venue-page main { max-width: 700px; margin: auto; padding-inline: 16px; padding-bottom: 40px; }
+.venue-page header { display: flex; justify-content: center; margin-bottom: 12px; }
+.venue-page h1 { margin: 0 0 4px; font-size: clamp(27px, 7vw, 40px); line-height: 1.15; overflow-wrap: anywhere; }
+.venue-page h2 { margin: 0 0 6px; font-size: 19px; overflow-wrap: anywhere; }
+.venue-page p { margin: 4px 0 12px; overflow-wrap: anywhere; }
+.venue-card { margin: 14px 0; padding: clamp(16px, 4vw, 24px); border: 1px solid var(--edge); border-radius: 18px; }
+.venue-card label { display: block; font-weight: 700; margin-top: 9px; }
+.venue-card input, .venue-card select {
+  display: block; width: 100%; min-width: 0; margin: 4px 0 8px; padding: 9px;
+  color: var(--silver); background: #110915; border: 1px solid var(--edge); border-radius: 9px; font: inherit;
+}
+.venue-card select { height: 8rem; }
+.venue-card option { padding: 7px; }
+.venue-qr { display: block; margin: 12px 0; padding: 4px; background: #fff; border-radius: 10px; }
+.venue-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.venue-action {
+  display: inline-flex; min-height: 44px; align-items: center; justify-content: center;
+  padding: 8px 13px; border: 1px solid #b35ace; border-radius: 10px;
+  background: linear-gradient(180deg,#f9edff,#eeafff 42%,#ce69f4);
+  color: #19051e; font: inherit; font-weight: 750; text-decoration: none; cursor: pointer;
+}
+.venue-action.secondary { background: #24132b; color: var(--silver); }
+.venue-action:disabled { opacity: .55; cursor: default; }
+.venue-set-row, #venueUpcoming:not(:empty), #selectedVenue { border-top: 1px solid var(--edge); margin-top: 12px; padding-top: 12px; }
+.venue-set-row p { margin: 3px 0 8px; }
+.venue-card summary { cursor: pointer; font-weight: 750; }
+.venue-status:not(:empty) { padding: 10px; border-left: 3px solid var(--neon); }
