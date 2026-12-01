@@ -36,6 +36,68 @@ function addText(container, tag, text) {
   return node;
 }
 
+function showMapLinks(container, query) {
+  if (!container) return;
+  container.replaceChildren();
+  const links = [
+    ['Apple Maps', 'https://maps.apple.com/search?', {query}],
+    ['Google Maps', 'https://www.google.com/maps/search/?', {api: '1', query}]
+  ];
+  for (const [label, base, params] of links) {
+    const link = addText(container, 'a', label);
+    link.className = 'venue-action secondary';
+    link.href = base + new URLSearchParams(params);
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
+}
+
+const mapSearchForm = element('mapSearchForm');
+if (mapSearchForm) mapSearchForm.onsubmit = async event => {
+  event.preventDefault();
+  const term = search.value.trim();
+  const searchButton = event.currentTarget.querySelector('button');
+  const region = element('mapSearchResults');
+  const message = element('mapSearchStatus');
+  const matches = element('mapMatches');
+  const credit = element('mapCredit');
+  region.hidden = false;
+  credit.hidden = true;
+  matches.replaceChildren();
+  showMapLinks(element('mapAppLinks'), term);
+  message.textContent = 'Searching maps…';
+  searchButton.disabled = true;
+  try {
+    const {places} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
+    message.textContent = places.length ? 'Matching places' : 'No matching places. Try adding the city to the name.';
+    credit.hidden = !places.length;
+    for (const place of places) {
+      const row = document.createElement('div');
+      row.className = 'venue-set-row';
+      addText(row, 'strong', place.name);
+      addText(row, 'p', place.address);
+      if (!element('venueManage').hidden) {
+        const choose = addText(row, 'button', 'Use this venue');
+        choose.type = 'button';
+        choose.className = 'venue-action secondary';
+        choose.onclick = () => {
+          const details = element('addVenueDetails');
+          details.open = true;
+          element('venueName').value = place.name;
+          element('venueStreet').value = place.address;
+          element('venueStreet').focus();
+          details.scrollIntoView({block: 'start'});
+        };
+      }
+      matches.append(row);
+    }
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    searchButton.disabled = false;
+  }
+};
+
 function showVenueResults() {
   const query = search.value.trim().toLowerCase();
   const matches = venues.filter(venue => (venue.name + ' ' + venue.address).toLowerCase().includes(query));
@@ -54,6 +116,7 @@ function selectVenue(id) {
   const url = venueUrl(selected.id);
   element('selectedName').textContent = selected.name;
   element('selectedAddress').textContent = selected.address;
+  showMapLinks(element('selectedVenueMaps'), selected.name + ' ' + selected.address);
   element('publicVenueLink').href = url;
   element('printVenue').href = '/print/venue/' + selected.id;
   element('venueQr').src = '/venue-qr/' + selected.id + '.png';
@@ -158,6 +221,7 @@ async function loadGuestVenue() {
     element('guestVenue').hidden = false;
     element('venueTitle').textContent = venue.name;
     element('venueAddress').textContent = venue.address;
+    showMapLinks(element('guestVenueMaps'), venue.name + ' ' + venue.address);
     const live = element('venueActive');
     live.replaceChildren();
     if (active) {
