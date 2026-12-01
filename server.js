@@ -5,9 +5,9 @@ const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:p
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
 const hash=(s)=>crypto.createHash('sha256').update(s).digest('hex'),token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
-const body=async req=>{let s='';for await(const b of req){s+=b;if(s.length>20000)throw Error('Payload too large')}return JSON.parse(s||'{}')};
+const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:d.nowPlaying||null,tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,profile:{instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:d.nowPlaying||null,tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -24,6 +24,20 @@ function escapeContactField(value) {
 
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
+if (method === 'GET' && photoRoute) {
+  const [, slug, version] = photoRoute;
+  const dj = db.djs.find(profile => profile.slug === slug);
+  if (!dj?.photo || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
+  const image = Buffer.from(dj.photo, 'base64');
+  res.writeHead(200, {
+    'Content-Type': 'image/jpeg',
+    'Content-Length': image.length,
+    'Cache-Control': 'private, no-cache',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  return res.end(image);
+}
 const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
 if (method === 'GET' && contactRoute) {
   const slug = contactRoute[1];
@@ -133,7 +147,7 @@ if (method === 'POST' && p.startsWith('/api/request/')) {
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
 if(method==='GET'&&p==='/api/me')return send(res,200,{dj:publicDJ(d),bridgeKey:d.bridgeKey||null});
 if (method === 'PATCH' && p === '/api/me') {
-  const updates = await body(req);
+  const updates = await body(req, 220000);
   const nextDJ = {...d};
 
   if (updates.name !== undefined) {
@@ -168,13 +182,31 @@ if (method === 'PATCH' && p === '/api/me') {
     }
   }
 
+  if (updates.photo !== undefined) {
+    if (updates.photo === null) {
+      delete nextDJ.photo;
+      delete nextDJ.photoVersion;
+    } else {
+      const data = updates.photo;
+      if (typeof data !== 'string' || data.length > 200000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        return send(res, 400, {error: 'Choose a JPEG profile image up to 150 KB'});
+      }
+      const jpeg = Buffer.from(data, 'base64');
+      if (jpeg.length < 5 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg.at(-2) !== 0xff || jpeg.at(-1) !== 0xd9) {
+        return send(res, 400, {error: 'Invalid JPEG profile image'});
+      }
+      nextDJ.photo = data;
+      nextDJ.photoVersion = crypto.createHash('sha256').update(jpeg).digest('hex').slice(0, 24);
+    }
+  }
+
   if (updates.profile !== undefined) {
     if (!updates.profile || typeof updates.profile !== 'object' || Array.isArray(updates.profile)) {
       return send(res, 400, {error: 'Invalid contact card'});
     }
     nextDJ.profile = {...d.profile};
     const socialFields = {instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube', website: 'Website'};
-    for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio']) {
+    for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio', 'headline']) {
       if (!Object.hasOwn(updates.profile, key)) continue;
       const value = String(updates.profile[key] ?? '').trim();
       if (socialFields[key] && value && !isHttpsLink(value, 160)) {

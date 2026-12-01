@@ -288,3 +288,38 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
 .guest-request-tabs { margin: 16px 0 12px; }
 .guest-request-tabs button { min-height: 44px; }
+
+.guest-profile-card { padding: 0; overflow: hidden; }
+.guest-profile-photo {
+  display: block;
+  width: 100%;
+  max-height: 470px;
+  aspect-ratio: 1 / 0.86;
+  object-fit: contain;
+  background: #130919;
+}
+.guest-profile-body { padding: clamp(16px, 4vw, 26px); }
+.guest-profile-body h1 { overflow-wrap: anywhere; margin: 7px 0 4px; }
+.guest-headline { margin: 0; color: var(--neon); font-size: 17px; font-weight: 700; }
+.profile-photo-preview { display: block; width: 100%; max-width: 220px; max-height: 200px; object-fit: contain; border-radius: 12px; }
+.profile-image-editor { margin-bottom: 18px; }
+.profile-image-editor button[hidden] { display: none; }
+
+.guest-request-tabs #birthdayChoice,
+.guest-request-tabs #birthdayChoice.active {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+  padding: 9px;
+  text-align: center;
+  line-height: 1.15;
+  font-size: clamp(15px, 4vw, 18px);
+  color: #24102e !important;
+  border: 1px solid #f6c6ff !important;
+  background: linear-gradient(180deg, #fff3ff 5%, #e5c6ef 44%, #ca96df 48%, #efcaff 62%, #bf76de 100%) !important;
+  box-shadow: inset 0 1px #fff, 0 4px 16px #b831ed48;
+}
+
+.guest-request-tabs #birthdayChoice.active { box-shadow: inset 0 0 0 2px #fff9, 0 0 20px #d76bfb7a; }
+#birthdayPanel > h2 { text-align: center; font-size: clamp(23px, 6vw, 30px); margin-bottom: 8px; }
+#birthdayPanel > p { text-align: center; margin-top: 0; }
