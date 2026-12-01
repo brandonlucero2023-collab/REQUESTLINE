@@ -17,7 +17,7 @@
       !track.contains(document.activeElement) && !document.hidden;
     track.setAttribute('aria-live', auto ? 'off' : 'polite');
     if (auto) {
-      timer = setTimeout(() => showSlide(index + 1), 2000);
+      timer = setTimeout(() => showSlide(index + 1), 3750);
     }
   }
 
