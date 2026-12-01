@@ -27,9 +27,15 @@ if(method==='GET'&&p==='/api/plan-links'){
     event:stripeLink(process.env.REQUESTLINE_EVENT_PAYMENT_LINK)
   });
 }
-if(method==='GET' && p==='/requestline-wordmark.jpg'){
-  res.writeHead(200,{'Content-Type':'image/jpeg'});
-  return fs.createReadStream(path.join(__dirname,'public','requestline-wordmark.jpg')).pipe(res);
+const brandAssets = {
+  '/requestline-wordmark.jpg': 'image/jpeg',
+  '/wordmark-mask.png': 'image/png',
+  '/violet-vinyl.webp': 'image/webp',
+  '/violet.css': 'text/css; charset=utf-8'
+};
+if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
+  res.writeHead(200, {'Content-Type': brandAssets[p]});
+  return fs.createReadStream(path.join(__dirname, 'public', p.slice(1))).pipe(res);
 }
 if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
 if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||password.length<8)return send(res,400,{error:'Name, 3+ character handle and 8+ character password required'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=hash(d.salt+password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
