@@ -164,3 +164,36 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   margin-bottom: 2px;
   color: var(--neon);
 }
+
+.save-toast {
+  position: fixed;
+  z-index: 10;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 10px 10px;
+  border: 1px solid #b35ace;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #000a, 0 0 20px #cc23ff38;
+  background: #211127;
+  color: var(--silver);
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.save-toast[hidden] { display: none; }
+
+.save-toast-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--neon);
+  color: var(--ink);
+}
