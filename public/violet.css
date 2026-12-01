@@ -390,3 +390,34 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .venue-set-row p { margin: 3px 0 8px; }
 .venue-card summary { cursor: pointer; font-weight: 750; }
 .venue-status:not(:empty) { padding: 10px; border-left: 3px solid var(--neon); }
+
+.home-menu-header { position: relative; padding-inline: 47px; }
+.home-menu-trigger {
+  position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: 12px; border: 1px solid var(--edge); background: #1c0e23;
+  color: var(--silver); font-size: 22px;
+}
+.home-menu {
+  position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 87vw);
+  max-height: 100%; height: 100dvh; padding: 24px 18px;
+  border: 0; border-right: 1px solid var(--edge);
+  background: linear-gradient(150deg, #2b1534, #100815 70%);
+  color: var(--silver); box-shadow: 12px 0 70px #0009;
+}
+.home-menu::backdrop { background: #08050bbb; }
+.home-menu-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.home-menu-top h2 { margin: 0; }
+.home-menu-top button {
+  width: 44px; height: 44px; color: var(--silver); background: #211127;
+  border: 1px solid var(--edge); border-radius: 12px; font-size: 24px;
+}
+.home-menu nav { display: grid; gap: 9px; }
+.home-menu nav a {
+  display: flex; align-items: center; min-height: 48px; padding: 10px 13px;
+  background: #1b0e21; border: 1px solid var(--edge); border-radius: 11px;
+  color: var(--silver); font-weight: 700; text-decoration: none;
+}
+.google-result-group { padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: #1b0e21; }
+.venue-page .google-attribution { font-size: 14px; color: #fff; white-space: nowrap; }
+#googleMatches .venue-action { margin-top: 5px; }

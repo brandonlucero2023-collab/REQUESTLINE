@@ -39,9 +39,16 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
     const name = String(input.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);
     const address = String(input.address || '').trim().replace(/\s+/g, ' ').slice(0, 160);
     if (!name || !address) return send(res, 400, {error: 'Enter the venue name and street address'});
-    const existing = venues.find(item => item.name.toLowerCase() === name.toLowerCase() && item.address.toLowerCase() === address.toLowerCase());
+    const california = /(?:[ ,]CA|,\s*California)(?:\s+\d{5}(?:-\d{4})?)?(?:,?\s+(?:US|USA|United States(?: of America)?))?$/i;
+    if (!california.test(address)) return send(res, 400, {error: 'Enter a California street address and include CA as the state'});
+    const googlePlaceId = input.googlePlaceId;
+    if (googlePlaceId !== undefined && (typeof googlePlaceId !== 'string' || !/^[A-Za-z0-9_-]{1,250}$/.test(googlePlaceId))) {
+      return send(res, 400, {error: 'Choose the Google Maps listing again'});
+    }
+    const existing = venues.find(item => (googlePlaceId && item.googlePlaceId === googlePlaceId) ||
+      (item.name.toLowerCase() === name.toLowerCase() && item.address.toLowerCase() === address.toLowerCase()));
     if (existing) return send(res, 200, {venue: existing});
-    const venue = {id: token(), name, address};
+    const venue = {id: token(), name, address, ...(googlePlaceId ? {googlePlaceId} : {})};
     await saveState({...state, venues: [...venues, venue]});
     return send(res, 201, {venue});
   }

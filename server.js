@@ -47,24 +47,16 @@ const verifiedPlaces = [
   {name: 'The Glass House', address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
   {name: 'Whisky a Go Go', address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'}
 ];
-const placeSearchCache = new Map();
 let lastPlaceLookup = 0;
 
 function placeWords(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 }
 
-function formatMapPlace(place) {
-  if (!place) return null;
-  const road = place.street || place.road;
-  const street = [place.housenumber, road].filter(Boolean).join(' ');
-  const name = place.name || street;
-  if (!name) return null;
-  const locality = place.city || place.town || place.village || place.district || place.county;
-  const address = [...new Set([street, locality, place.state, place.postcode, place.country].filter(Boolean))].join(', ');
-  if (!address) return null;
-  const category = place.osm_value && place.osm_value.replace(/_/g, ' ');
-  return {name: name.slice(0, 80), address: address.slice(0, 160), category, source: 'openstreetmap'};
+function googlePlaceInCalifornia(place) {
+  const components = place.addressComponents || [];
+  const matches = (type, code) => components.some(part => part.types.includes(type) && part.shortText === code);
+  return matches('administrative_area_level_1', 'CA') && matches('country', 'US');
 }
 
 async function searchMapPlaces(query, res) {
@@ -72,46 +64,53 @@ async function searchMapPlaces(query, res) {
   if (term.length < 3 || term.length > 120) {
     return send(res, 400, {error: 'Enter a venue name or address between 3 and 120 characters.'});
   }
-
-  const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near'].includes(word));
-  const local = words.length ? verifiedPlaces.filter(place => {
+  const words = placeWords(term).filter(word => !['the', 'and', 'in', 'near', 'california', 'ca', 'usa'].includes(word));
+  const fallback = words.length ? verifiedPlaces.filter(place => {
     const searchable = placeWords([place.name, place.address, place.category].join(' '));
     return words.every(word => searchable.some(part => part.startsWith(word)));
   }) : [];
-  const key = placeWords(term).join(' ');
+  const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
+  if (!key) return send(res, 200, {places: fallback, provider: 'unconfigured'});
+
   const now = Date.now();
-  const cached = placeSearchCache.get(key);
-  if (cached && cached.until > now) return send(res, 200, cached.result);
-  if (now - lastPlaceLookup < 1000) {
-    return send(res, 200, {places: local, limited: true});
-  }
+  if (now - lastPlaceLookup < 1000) return send(res, 200, {places: fallback, provider: 'busy'});
   lastPlaceLookup = now;
 
   try {
-    const url = new URL(process.env.PHOTON_SEARCH_URL || 'https://photon.komoot.io/api');
-    url.searchParams.set('q', term);
-    url.searchParams.set('limit', '24');
-    const response = await fetch(url, {signal: AbortSignal.timeout(5500), headers: {'Accept': 'application/json'}});
-    if (!response.ok) throw new Error('Map provider request failed');
-    const result = await response.json();
-    if (!Array.isArray(result.features)) throw new Error('Invalid map results');
-    const places = [...local];
-    const seen = new Set(places.map(place => placeWords(place.name + ' ' + place.address).join(' ')));
-    for (const feature of result.features) {
-      const place = formatMapPlace(feature?.properties);
-      if (!place) continue;
-      const identity = placeWords(place.name + ' ' + place.address).join(' ');
-      if (seen.has(identity)) continue;
-      seen.add(identity);
-      places.push(place);
-      if (places.length >= 12) break;
+    const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      signal: AbortSignal.timeout(6500),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.primaryTypeDisplayName,places.attributions'
+      },
+      body: JSON.stringify({
+        textQuery: term + ', California, USA',
+        regionCode: 'US',
+        pageSize: 20,
+        locationBias: {rectangle: {
+          low: {latitude: 32.5, longitude: -124.5},
+          high: {latitude: 42.1, longitude: -114.0}
+        }}
+      })
+    });
+    if (!response.ok) {
+      console.error('Google Places search returned HTTP ' + response.status);
+      return send(res, 200, {places: fallback, provider: 'unavailable'});
     }
-    if (placeSearchCache.size >= 100) placeSearchCache.delete(placeSearchCache.keys().next().value);
-    const reply = {places};
-    placeSearchCache.set(key, {result: reply, until: now + (places.length ? 300000 : 30000)});
-    return send(res, 200, reply);
+    const {places = []} = await response.json();
+    const results = places.filter(place => googlePlaceInCalifornia(place) && place.id && place.displayName?.text && place.formattedAddress)
+      .map(place => ({
+        id: place.id,
+        name: place.displayName.text,
+        address: place.formattedAddress,
+        category: place.primaryTypeDisplayName?.text,
+        attributions: place.attributions || []
+      }));
+    return send(res, 200, {places: results, provider: 'google'});
   } catch {
-    return send(res, 200, {places: local, limited: true});
+    return send(res, 200, {places: fallback, provider: 'unavailable'});
   }
 }
 

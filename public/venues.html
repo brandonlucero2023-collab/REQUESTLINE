@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=venues">
-  <script src="/venues.js?v=place-results" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=ca-google">
+  <script src="/venues.js?v=ca-google" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -21,18 +21,27 @@
   </section>
 
   <section id="directory" hidden>
-    <h1>Venue directory</h1>
+    <h1>California venue directory</h1>
+    <form id="djLookupForm" class="panel venue-card" hidden>
+      <label for="djLookup">DJ username</label>
+      <input id="djLookup" maxlength="35" pattern="[A-Za-z0-9-]{3,35}" placeholder="DJ username" required>
+      <button class="venue-action" id="djLookupAction">Open DJ profile</button>
+      <p id="djLookupStatus" role="status"></p>
+    </form>
     <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
     <section class="panel venue-card">
       <form id="mapSearchForm">
         <label for="venueFilter">Find a venue</label>
-        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="Venue name, city, or street address" required>
-        <button type="submit" class="venue-action">Search maps</button>
+        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="California venue, city, or address" required>
+        <button type="submit" class="venue-action">Search Google Maps</button>
       </form>
       <div id="mapSearchResults" hidden>
         <p id="mapSearchStatus" role="status"></p>
+        <div id="googleResultGroup" class="google-result-group" hidden>
+          <p class="google-attribution" translate="no">Google Maps</p>
+          <div id="googleMatches"></div>
+        </div>
         <div id="mapMatches"></div>
-        <p id="mapCredit" hidden>Map results from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
         <div id="mapAppLinks" class="venue-actions"></div>
       </div>
       <label for="venueChooser">Registered REQUESTLINE venues</label>
@@ -72,11 +81,12 @@
       </section>
       <details class="panel venue-card" id="addVenueDetails">
         <summary>Add a venue to the directory</summary>
-        <p>Use the venue’s public business name and address.</p>
+        <p>Enter the public name and California address from the venue or your booking details.</p>
+        <p id="linkedGooglePlace" hidden></p>
         <form id="addVenueForm">
           <label for="venueName">Venue name</label>
           <input id="venueName" maxlength="80" required>
-          <label for="venueStreet">Street address, city, and state</label>
+          <label for="venueStreet">Street address, city, CA, and ZIP code</label>
           <input id="venueStreet" maxlength="160" required>
           <button class="venue-action">Add venue</button>
         </form>
@@ -84,6 +94,10 @@
     </section>
   </section>
   <p id="venueStatus" class="venue-status" role="status"></p>
+  <details class="panel venue-card" id="venueSearchTerms">
+    <summary>Venue search terms and privacy</summary>
+    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. REQUESTLINE sends the venue search text to Google when in-app results are available. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
+  </details>
 </main>
 </body>
 </html>

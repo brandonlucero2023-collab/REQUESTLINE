@@ -56,3 +56,7 @@ Payment Links alone do not activate plans or expire event access. When fulfillme
 is ready, add the Stripe-hosted checkout URLs as Render environment variables
 `REQUESTLINE_PRO_PAYMENT_LINK` (recurring price) and
 `REQUESTLINE_EVENT_PAYMENT_LINK` (one-time price). Never commit Stripe secrets.
+
+## California venue search
+
+For in-app Google Maps results, enable **Places API (New)** in the Google Cloud project and set a server-side `GOOGLE_PLACES_API_KEY` in the Render service. Restrict the key to Places API and configure a Google Cloud quota appropriate for the app. The venue search uses Text Search (New) and returns only places with California and U.S. address components. Google Maps search links work without a key. REQUESTLINE stores a linked Google place ID when a DJ registers it alongside venue details they supply.
