@@ -1,4 +1,6 @@
-const {handleVenues, venueForRequest, listVenues, featuredVenues} = require('./venues');
+const {searchAbcVenues, listingIdentity} = require('./abc-venues');
+const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
+const {handleDirections} = require('./venue-directions');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
@@ -57,16 +59,24 @@ function verifiedPlaceMatches(term) {
   }) : [];
 }
 
+function abcMatches(term, musicOnly) {
+  const known = new Set(listVenues(db).map(listingIdentity));
+  return searchAbcVenues(term, musicOnly).filter(venue => musicOnly || !known.has(listingIdentity(venue)));
+}
+
 async function suggestMapPlaces(req, res) {
   const input = await body(req, 2000);
   const term = typeof input?.query === 'string' ? input.query.trim() : '';
-  if (term.length < 3 || term.length > 120) return send(res, 400, {error: 'Enter a venue name or address.'});
+  const musicOnly = input?.musicOnly === true;
+  if ((!musicOnly && term.length < 3) || term.length > 120) return send(res, 400, {error: 'Enter a venue name or address.'});
+  const localPlaces = abcMatches(term, musicOnly);
+  if (musicOnly) return send(res, 200, {places: [], localPlaces, provider: 'local'});
   const fallback = verifiedPlaceMatches(term);
   const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
-  if (!key) return send(res, 200, {places: fallback, provider: 'unconfigured'});
+  if (!key) return send(res, 200, {places: fallback, localPlaces, provider: 'unconfigured'});
 
   const now = Date.now();
-  if (now - lastSuggestionLookup < 400) return send(res, 200, {places: fallback, provider: 'busy'});
+  if (now - lastSuggestionLookup < 400) return send(res, 200, {places: fallback, localPlaces, provider: 'busy'});
   lastSuggestionLookup = now;
   const {latitude, longitude} = input.origin || {};
   const origin = Number.isFinite(latitude) && Number.isFinite(longitude) &&
@@ -88,7 +98,7 @@ async function suggestMapPlaces(req, res) {
         origin
       })
     });
-    if (!result.ok) return send(res, 200, {places: fallback, provider: 'unavailable'});
+    if (!result.ok) return send(res, 200, {places: fallback, localPlaces, provider: 'unavailable'});
     const {suggestions = []} = await result.json();
     const places = [];
     for (const {placePrediction: place} of suggestions) {
@@ -99,9 +109,9 @@ async function suggestMapPlaces(req, res) {
       places.push({id: place.placeId, name, address, distance: place.distanceMeters});
     }
     if (origin) places.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
-    return send(res, 200, {places: places.length ? places : fallback, provider: places.length ? 'google' : 'local'});
+    return send(res, 200, {places: places.length ? places : fallback, localPlaces, provider: places.length ? 'google' : 'local'});
   } catch {
-    return send(res, 200, {places: fallback, provider: 'unavailable'});
+    return send(res, 200, {places: fallback, localPlaces, provider: 'unavailable'});
   }
 }
 
@@ -116,12 +126,13 @@ async function searchMapPlaces(query, res) {
   if (term.length < 3 || term.length > 120) {
     return send(res, 400, {error: 'Enter a venue name or address between 3 and 120 characters.'});
   }
+  const localPlaces = abcMatches(term, false);
   const fallback = verifiedPlaceMatches(term);
   const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
-  if (!key) return send(res, 200, {places: fallback, provider: 'unconfigured'});
+  if (!key) return send(res, 200, {places: fallback, localPlaces, provider: 'unconfigured'});
 
   const now = Date.now();
-  if (now - lastPlaceLookup < 1000) return send(res, 200, {places: fallback, provider: 'busy'});
+  if (now - lastPlaceLookup < 1000) return send(res, 200, {places: fallback, localPlaces, provider: 'busy'});
   lastPlaceLookup = now;
 
   try {
@@ -142,7 +153,7 @@ async function searchMapPlaces(query, res) {
     });
     if (!response.ok) {
       console.error('Google Places search returned HTTP ' + response.status);
-      return send(res, 200, {places: fallback, provider: 'unavailable'});
+      return send(res, 200, {places: fallback, localPlaces, provider: 'unavailable'});
     }
     const {places = []} = await response.json();
     const results = places.filter(place => googlePlaceInCalifornia(place) && place.id && place.displayName?.text && place.formattedAddress)
@@ -153,9 +164,9 @@ async function searchMapPlaces(query, res) {
         category: place.primaryTypeDisplayName?.text,
         attributions: place.attributions || []
       }));
-    return send(res, 200, {places: results, provider: 'google'});
+    return send(res, 200, {places: results, localPlaces, provider: 'google'});
   } catch {
-    return send(res, 200, {places: fallback, provider: 'unavailable'});
+    return send(res, 200, {places: fallback, localPlaces, provider: 'unavailable'});
   }
 }
 
@@ -235,7 +246,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
   const venueId = /^venue\/([a-f0-9]{48})$/.exec(slug)?.[1];
   const subject = venueId
-    ? listVenues(db).find(venue => venue.id === venueId)
+    ? findVenue(db, venueId)
     : db.djs.find(profile => profile.slug === slug);
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
@@ -253,7 +264,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
 }
 const venueQrId = /^\/venue-qr\/([a-f0-9]{48})\.png$/.exec(p)?.[1];
 if (method === 'GET' && venueQrId) {
-  if (!listVenues(db).some(venue => venue.id === venueQrId)) return send(res, 404, {error: 'Venue not found'});
+  if (!findVenue(db, venueQrId)) return send(res, 404, {error: 'Venue not found'});
   const url = new URL('/venues', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   url.searchParams.set('venue', venueQrId);
   const image = await require('qrcode').toBuffer(url.href, {width: 300, margin: 4, errorCorrectionLevel: 'M'});
@@ -268,7 +279,13 @@ const googleVenueId = /^\/api\/map-venue\/([A-Za-z0-9_-]{1,250})$/.exec(p)?.[1];
 if (method === 'GET' && googleVenueId) return showMapVenue(googleVenueId, res);
 if (method === 'POST' && p === '/api/place-suggestions') return suggestMapPlaces(req, res);
 if (method === 'GET' && p === '/api/place-search') return searchMapPlaces(url.searchParams.get('q'), res);
-if (p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
+const directionsVenueId = /^\/api\/venue-directions\/([a-f0-9]{48})$/.exec(p)?.[1];
+if (directionsVenueId && (method === 'GET' || method === 'POST')) {
+  const venue = findVenue(db, directionsVenueId);
+  if (!venue) return send(res, 404, {error: 'Venue not found'});
+  return handleDirections(req, res, venue, {send, body});
+}
+if (p === '/api/venue-history' || p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
   return handleVenues(req, res, p, db, {
     auth, body, send, token,
     async saveState(state) {
@@ -434,5 +451,5 @@ if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||r
 if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});

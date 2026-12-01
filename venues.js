@@ -1,26 +1,47 @@
 const {createHash} = require('node:crypto');
+const {findAbcVenue, listingIdentity, abcLicenseTypes} = require('./abc-venues');
 
-// Venue-published public business information. These profiles are independent of venue ownership.
+// Public venue addresses. Featured coordinates come from the U.S. Census address geocoder.
 const featuredVenues = [
-  {name: 'Broken Shaker', address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
-  {name: 'Stag Bar + Kitchen', address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
-  {name: 'Coco Palm Restaurant', address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
-  {name: 'Fox Theater Pomona', address: '301 South Garey Avenue, Pomona, CA 91766', category: 'Concert venue', source: 'https://www.foxpomona.com/directions-parking'},
-  {name: 'The Glass House', address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
-  {name: 'Whisky a Go Go', address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'},
-  {name: 'Rude Dog Bar & Grill', address: '114 N Citrus Ave, Covina, CA 91723', category: 'Sports bar', source: 'https://go2rudedogs.com/contact/', aliases: 'Rude Dogs'},
-  {name: 'Bodega Bar & Grill', address: '201 N Citrus Ave, Covina, CA 91723', category: 'Bar and restaurant', source: 'https://www.bodegabarandgrill.com/'},
-  {name: 'Buffalo Wild Wings', address: '2548 E Workman Ave, West Covina, CA 91791', category: 'Sports bar', source: 'https://www.buffalowildwings.com/locations/us/ca/west-covina/2548-east-workman-avenue/sports-bar-687/', aliases: 'B Dubs BDubs BWW'}
+  {name: 'Broken Shaker', latitude: 34.044508, longitude: -118.255961, address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
+  {name: 'Stag Bar + Kitchen', latitude: 33.60814, longitude: -117.928518, address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
+  {name: 'Coco Palm Restaurant', latitude: 34.075943, longitude: -117.784344, address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
+  {name: 'Fox Theater Pomona', latitude: 34.056872, longitude: -117.750181, address: '301 South Garey Avenue, Pomona, CA 91766', category: 'Concert venue', source: 'https://www.foxpomona.com/directions-parking'},
+  {name: 'The Glass House', latitude: 34.057753, longitude: -117.751303, address: '200 W. Second St., Pomona, CA 91766', category: 'Concert venue', source: 'https://theglasshouse.us/'},
+  {name: 'Whisky a Go Go', latitude: 34.090698, longitude: -118.38558, address: '8901 W. Sunset Blvd., West Hollywood, CA 90069', category: 'Live music venue', source: 'https://www.whiskyagogo.com/contact/'},
+  {name: 'Rude Dog Bar & Grill', latitude: 34.086623, longitude: -117.890067, address: '114 N Citrus Ave, Covina, CA 91723', category: 'Sports bar', source: 'https://go2rudedogs.com/contact/', aliases: 'Rude Dogs'},
+  {name: 'Bodega Bar & Grill', latitude: 34.087513, longitude: -117.890207, address: '201 N Citrus Ave, Covina, CA 91723', category: 'Bar and restaurant', source: 'https://www.bodegabarandgrill.com/'},
+  {name: 'Buffalo Wild Wings', latitude: 34.07532, longitude: -117.892476, address: '2548 E Workman Ave, West Covina, CA 91791', category: 'Sports bar', source: 'https://www.buffalowildwings.com/locations/us/ca/west-covina/2548-east-workman-avenue/sports-bar-687/', aliases: 'B Dubs BDubs BWW'},
+  {name: "Elvie's Inn", latitude: 34.078619, longitude: -117.888336, address: '610 Shoppers Ln, Covina, CA 91723', category: 'Bar', aliases: 'Elvies Inn'},
+  {name: '3.99 Pizza Company', latitude: 34.096309, longitude: -117.890121, address: '940 N Citrus Ave, Covina, CA 91722', category: 'Restaurant', source: 'https://www.399pizzaco.com/', aliases: '3.99 Pizza #3'},
+  {name: "Pep's Sub & Pizza Shack", latitude: 34.087156, longitude: -117.872667, address: '151 N Grand Ave, Covina, CA 91724', category: 'Restaurant', aliases: 'Peps Pizza'},
+  {name: 'American Legion Post 790', latitude: 34.076462, longitude: -117.907652, address: '330 N Azusa Ave, West Covina, CA 91791', category: 'Event venue', aliases: 'AL West Covina'},
+  {name: 'Boogies Cocktails', latitude: 34.09729, longitude: -117.907874, address: '961 N Azusa Ave, Covina, CA 91722', category: 'Bar', aliases: 'Boogies & Cocktails'},
+  {name: 'Mar Y Tierra Restaurant', address: '1118 W San Bernardino Rd, Covina, CA 91722', category: 'Restaurant'}
 ].map(venue => ({
   ...venue,
   id: createHash('sha256').update('requestline-venue:' + venue.name + '|' + venue.address).digest('hex').slice(0, 48)
 }));
-const venueIdentity = venue => (venue.name + ' ' + venue.address).toLowerCase().replace(/[^a-z0-9]/g, '');
+const venueIdentity = listingIdentity;
 
 function listVenues(state) {
   const saved = state.venues || [];
   const savedIdentities = new Set(saved.map(venueIdentity));
-  return [...saved, ...featuredVenues.filter(venue => !savedIdentities.has(venueIdentity(venue)))];
+  return [...saved, ...featuredVenues.filter(venue => !savedIdentities.has(venueIdentity(venue)))].map(venue => {
+    if (venue.abcTypes) return venue;
+    const abcTypes = abcLicenseTypes(venue);
+    return abcTypes ? {...venue, abcTypes} : venue;
+  });
+}
+
+function findVenue(state, id) {
+  return listVenues(state).find(venue => venue.id === id) || findAbcVenue(id);
+}
+
+function retainVenue(state, venue) {
+  const saved = state.venues || [];
+  if (!venue.abcTypes || saved.some(item => item.id === venue.id)) return state;
+  return {...state, venues: [...saved, venue]};
 }
 
 const listRoster = state => state.venueRoster || [];
@@ -28,7 +49,7 @@ const listSets = state => state.venueSets || [];
 
 function venueForRequest(state, dj, setId, now) {
   const set = listSets(state).find(item => item.id === setId && item.djId === dj.id && item.start <= now && now < item.end);
-  return set && listVenues(state).find(venue => venue.id === set.venueId);
+  return set && findVenue(state, set.venueId);
 }
 
 function venueSnapshot(state, venue, now) {
@@ -56,8 +77,15 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
   if (method === 'GET' && path === '/api/venues') {
     return send(res, 200, {venues: [...venues].sort((a, b) => a.name.localeCompare(b.name))});
   }
+  if (method === 'POST' && path === '/api/venue-history') {
+    const {ids} = await body(req, 14000);
+    if (!Array.isArray(ids) || ids.length > 230) return send(res, 400, {error: 'Invalid venue history'});
+    const requested = [...new Set(ids)].filter(id => typeof id === 'string' && /^[a-f0-9]{48}$/.test(id));
+    const byId = new Map(venues.map(venue => [venue.id, venue]));
+    return send(res, 200, {venues: requested.map(id => byId.get(id) || findAbcVenue(id)).filter(Boolean)});
+  }
   if (method === 'GET' && venueId) {
-    const venue = venues.find(item => item.id === venueId);
+    const venue = findVenue(state, venueId);
     if (!venue) return send(res, 404, {error: 'Venue not found'});
     const viewer = auth(req);
     return send(res, 200, {
@@ -70,13 +98,14 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
   const dj = auth(req);
   if (!dj) return send(res, 401, {error: 'Sign in as a DJ to join a venue roster or manage sets'});
   if (rosterVenueId && (method === 'POST' || method === 'DELETE')) {
-    if (!venues.some(venue => venue.id === rosterVenueId)) return send(res, 404, {error: 'Venue not found'});
+    const venue = findVenue(state, rosterVenueId);
+    if (!venue) return send(res, 404, {error: 'Venue not found'});
     const roster = listRoster(state);
     const isMember = entry => entry.venueId === rosterVenueId && entry.djId === dj.id;
     const joined = method === 'POST';
     if (roster.some(isMember) !== joined) {
       const next = joined ? [...roster, {venueId: rosterVenueId, djId: dj.id}] : roster.filter(entry => !isMember(entry));
-      await saveState({...state, venueRoster: next});
+      await saveState({...retainVenue(state, venue), venueRoster: next});
     }
     return send(res, 200, {joined});
   }
@@ -101,11 +130,12 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
 
   if (method === 'GET' && path === '/api/venue-sets') {
     const ownSets = sets.filter(set => set.djId === dj.id && set.end > now).sort((a, b) => a.start - b.start);
-    return send(res, 200, {sets: ownSets.map(set => ({...set, venue: venues.find(venue => venue.id === set.venueId)}))});
+    return send(res, 200, {sets: ownSets.map(set => ({...set, venue: findVenue(state, set.venueId)}))});
   }
   if (method === 'POST' && path === '/api/venue-sets') {
     const input = await body(req);
-    if (!venues.some(venue => venue.id === input.venueId)) return send(res, 404, {error: 'Choose a venue from the directory'});
+    const venue = typeof input.venueId === 'string' && findVenue(state, input.venueId);
+    if (!venue) return send(res, 404, {error: 'Choose a venue from the directory'});
     const {start, end} = input;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= now || end <= start ||
         end - start > 86400000 || start > now + 366 * 86400000) {
@@ -116,7 +146,7 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
     const overlap = sets.find(set => set.start < end && start < set.end && (set.venueId === input.venueId || set.djId === dj.id));
     if (overlap) return send(res, 409, {error: overlap.djId === dj.id ? 'You already have a set during that time' : 'Another DJ is registered at this venue during that time'});
     const set = {id: token(), venueId: input.venueId, djId: dj.id, start, end};
-    await saveState({...state, venueSets: [...sets, set]});
+    await saveState({...retainVenue(state, venue), venueSets: [...sets, set]});
     return send(res, 201, {set});
   }
   if (method === 'DELETE' && setId) {
@@ -127,4 +157,4 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
   return send(res, 404, {error: 'Venue action not found'});
 }
 
-module.exports = {handleVenues, venueForRequest, listVenues, featuredVenues};
+module.exports = {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues};

@@ -5,17 +5,38 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=venue-rosters">
-  <script src="/venues.js?v=venue-rosters" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=venue-guide">
+  <script src="/venues.js?v=venue-guide" defer></script>
 </head>
 <body class="venue-page">
 <main>
   <header><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" width="1536" height="512" alt="REQUESTLINE"></a></header>
 
   <section id="guestVenue" class="panel venue-card" hidden>
+    <div class="venue-profile-top">
+      <a href="/venues" class="venue-back">‹ All venues</a>
+      <button id="profileFavorite" class="venue-favorite" type="button" aria-label="Save venue to favorites" aria-pressed="false">☆</button>
+    </div>
     <h1 id="venueTitle"></h1>
     <p id="venueAddress"></p>
-    <div class="venue-actions" id="guestVenueMaps"></div>
+    <p id="venueLicense" class="venue-license" hidden></p>
+    <nav class="venue-switcher" id="profileSwitch" aria-label="Venue details">
+      <button type="button" data-section="lineup" aria-controls="venueLineup" aria-pressed="true">DJ Lineup</button>
+      <button type="button" data-section="directions" aria-controls="venueDirections" aria-pressed="false">Directions</button>
+    </nav>
+    <div id="venueDirections" hidden>
+      <h2>Directions</h2>
+      <p id="directionsAddress"></p>
+      <iframe id="venueMap" class="venue-map" title="Venue location map" loading="lazy" hidden></iframe>
+      <div class="venue-actions">
+        <button id="getDrivingRoute" type="button" class="venue-action" hidden>Get driving directions</button>
+        <button id="copyVenueAddress" type="button" class="venue-action secondary">Copy address</button>
+      </div>
+      <p id="directionsPrivacy" class="small" hidden>Driving directions send an approximate starting point to the routing service.</p>
+      <p id="directionsStatus" role="status"></p>
+      <div id="drivingRoute"></div>
+    </div>
+    <div id="venueLineup">
     <div id="venueActive"></div>
     <div id="venueUpcoming"></div>
     <section class="venue-roster" aria-labelledby="venueRosterTitle">
@@ -30,6 +51,7 @@
       </div>
       <p id="rosterStatus" role="status"></p>
     </section>
+    </div>
   </section>
 
   <section id="mapVenueProfile" class="panel venue-card" hidden>
@@ -48,7 +70,7 @@
     </section>
   </section>
   <section id="directory" hidden>
-    <h1>California venue directory</h1>
+    <h1 class="venue-guide-title">Find a venue</h1>
     <form id="djLookupForm" class="panel venue-card" hidden>
       <label for="djLookup">DJ username</label>
       <input id="djLookup" maxlength="35" pattern="[A-Za-z0-9-]{3,35}" placeholder="DJ username" required>
@@ -56,10 +78,15 @@
       <p id="djLookupStatus" role="status"></p>
     </form>
     <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
-    <section class="panel venue-card">
+    <section class="venue-guide">
+      <nav class="venue-switcher venue-browse-switcher" id="venueBrowseTabs" aria-label="Browse venues">
+        <button type="button" data-view="nearby" aria-pressed="true">Nearby</button>
+        <button type="button" data-view="recent" aria-pressed="false">Recent</button>
+        <button type="button" data-view="favorites" aria-pressed="false">Favorites</button>
+      </nav>
       <form id="mapSearchForm">
-        <label for="venueFilter">Find a venue</label>
-        <input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="California venue, city, or address" autocomplete="off" aria-controls="placeSuggestions" required>
+        <label for="venueFilter" class="venue-search-label">Venue, city, or address</label>
+        <div class="venue-search-field"><span aria-hidden="true">⌕</span><input id="venueFilter" type="search" minlength="3" maxlength="120" placeholder="California venue, city, or address" autocomplete="off" aria-controls="placeSuggestions" required></div>
         <div id="placeSuggestions" class="place-suggestions" role="group" aria-label="Matching venues" hidden>
           <p class="google-attribution" id="suggestionCredit" translate="no" hidden>Google Maps</p>
           <div id="suggestionRows"></div>
@@ -69,6 +96,7 @@
           <button type="button" id="nearbyPlaces" class="venue-action secondary" aria-pressed="false">Use my location</button>
         </div>
         <p id="locationStatus" role="status"></p>
+        <label class="venue-license-filter" id="musicFilterLabel"><input id="musicFilter" type="checkbox"> Music &amp; theater licenses</label>
       </form>
       <div id="mapSearchResults" hidden>
         <p id="mapSearchStatus" role="status"></p>
@@ -79,9 +107,9 @@
         <div id="mapMatches"></div>
         <div id="mapAppLinks" class="venue-actions"></div>
       </div>
-      <label for="venueChooser">Registered REQUESTLINE venues</label>
-      <select id="venueChooser" size="4" aria-label="Matching venues"></select>
+      <div id="venueBrowseRows" class="venue-browse-rows" aria-label="REQUESTLINE venue profiles"></div>
       <p id="venueResults" role="status"></p>
+      <p id="abcCredit" class="small" hidden>License listings from <a href="https://www.abc.ca.gov/licensing/licensing-reports/">California ABC</a> · December 1, 2026.</p>
       <div id="selectedVenue" hidden>
         <h2 id="selectedName"></h2>
         <p id="selectedAddress"></p>
@@ -131,7 +159,7 @@
   <p id="venueStatus" class="venue-status" role="status"></p>
   <details class="panel venue-card" id="venueSearchTerms">
     <summary>Venue search terms and privacy</summary>
-    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTLINE sends your search text to Google. If you choose Use my location, REQUESTLINE sends an approximate position to Google to rank matches and does not save that position. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
+    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTLINE sends your search text to Google. If you choose Use my location, your browser can sort mapped REQUESTLINE venues locally. When Google results are available, REQUESTLINE also sends an approximate position to Google to rank those matches. Recent venues and favorites are saved on this device. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
   </details>
 </main>
 </body>

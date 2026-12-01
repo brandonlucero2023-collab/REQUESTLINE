@@ -12,13 +12,54 @@ const guestActions = {
 const guestAction = Object.hasOwn(guestActions, pageParams.get('action')) ? pageParams.get('action') : null;
 const session = localStorage.getItem('rl_token') || sessionStorage.getItem('rl_token');
 const status = element('venueStatus');
-const selector = element('venueChooser');
 const search = element('venueFilter');
 const timeFormat = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 const showTimes = set => timeFormat.format(set.start) + ' – ' + timeFormat.format(set.end);
 let venues = [];
 let selected;
 let linkedGooglePlaceId;
+let activeBrowse = 'nearby';
+let abcResults = [];
+let historyVenues = [];
+const venueTimeZone = 'America/Los_Angeles';
+const lineupDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', timeZone: venueTimeZone});
+const lineupTime = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit', timeZone: venueTimeZone});
+let favorites = loadVenueHistory('rl_venue_favorites');
+let recentVenues = loadVenueHistory('rl_venue_recent');
+
+function loadVenueHistory(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(value) ? value.filter(id => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveVenueHistory(key, ids) {
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch {}
+}
+
+function listDistance(venue) {
+  if (!searchOrigin || !Number.isFinite(venue.latitude) || !Number.isFinite(venue.longitude)) return Infinity;
+  const rad = degrees => degrees * Math.PI / 180;
+  const dLat = rad(venue.latitude - searchOrigin.latitude);
+  const dLon = rad(venue.longitude - searchOrigin.longitude);
+  const sum = Math.sin(dLat / 2) ** 2 + Math.cos(rad(searchOrigin.latitude)) * Math.cos(rad(venue.latitude)) * Math.sin(dLon / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(sum)));
+}
+
+function setFavoriteLabel(button, venue) {
+  const saved = favorites.includes(venue.id);
+  button.textContent = saved ? '♥' : '☆';
+  button.setAttribute('aria-pressed', String(saved));
+  button.setAttribute('aria-label', (saved ? 'Remove from favorites: ' : 'Save to favorites: ') + venue.name);
+}
+
+function toggleFavorite(venue) {
+  favorites = favorites.includes(venue.id) ? favorites.filter(id => id !== venue.id) : [venue.id, ...favorites].slice(0, 200);
+  saveVenueHistory('rl_venue_favorites', favorites);
+}
 
 async function venueApi(path, method = 'GET', body) {
   const response = await fetch(path, {
@@ -72,7 +113,7 @@ function listingProfileUrl(place, fromGoogle) {
   const venue = fromGoogle
     ? venues.find(item => item.googlePlaceId === place.id)
     : venues.find(item => item.id === place.id || listingIdentity(item) === listingIdentity(place));
-  return venue ? venueUrl(venue.id).href : fromGoogle ? mapProfileUrl(place.id) : '/venues';
+  return venue || place.abcTypes ? venueUrl((venue || place).id).href : fromGoogle ? mapProfileUrl(place.id) : '/venues';
 }
 
 function googleCredits(container, credits) {
@@ -92,6 +133,7 @@ const suggestionBox = element('placeSuggestions');
 const suggestionRows = element('suggestionRows');
 const nearbyButton = element('nearbyPlaces');
 const locationStatus = element('locationStatus');
+const musicFilter = element('musicFilter');
 let suggestionTimer;
 let suggestionVersion = 0;
 let searchOrigin;
@@ -110,54 +152,49 @@ function registeredMatches(term) {
   });
 }
 
-function drawSuggestions(term, places = [], provider) {
-  const fromGoogle = provider === 'google';
-  const local = registeredMatches(term).slice(0, 5);
-  const googleIds = new Set(fromGoogle ? places.map(place => place.id) : []);
-  const available = local.filter(place => !googleIds.has(place.googlePlaceId)).map(registered => ({
-    name: registered.name, address: registered.address, registered
-  }));
-  const seen = new Set(available.map(place => listingIdentity(place)));
-  const matches = places.filter(place => !seen.has(listingIdentity(place)))
-    .map(place => ({...place, fromGoogle}));
-  const items = [...matches, ...available].slice(0, 8);
+function drawSuggestions(places, provider) {
+  const known = new Set(venues.map(place => listingIdentity(place)));
+  const remote = provider === 'google'
+    ? places.filter(place => !known.has(listingIdentity(place)) && !venues.some(venue => venue.googlePlaceId === place.id))
+    : [];
   suggestionRows.replaceChildren();
-  element('suggestionCredit').hidden = !items.some(place => place.fromGoogle);
-  for (const item of items) {
+  element('suggestionCredit').hidden = !remote.length;
+  for (const item of remote) {
     const link = addText(suggestionRows, 'a', '');
     link.className = 'place-suggestion';
-    link.href = item.registered ? venueUrl(item.registered.id) : listingProfileUrl(item, item.fromGoogle);
+    link.href = listingProfileUrl(item, true);
     addText(link, 'strong', item.name);
     addText(link, 'span', item.address);
-    if (Number.isFinite(item.distance)) {
-      addText(link, 'span', (item.distance / 1609.344).toFixed(1) + ' mi away');
-    }
+    if (Number.isFinite(item.distance)) addText(link, 'span', (item.distance / 1609.344).toFixed(1) + ' mi away');
   }
-  const directLink = provider && !fromGoogle;
-  if (directLink) {
-    const links = document.createElement('div');
-    links.className = 'venue-actions';
-    googleMapsLink(links, term + ', California, USA');
-    suggestionRows.append(links);
-  }
-  suggestionBox.hidden = !items.length && !directLink;
+  suggestionBox.hidden = !remote.length;
 }
 
 function scheduleSuggestions() {
   hideSuggestions();
+  abcResults = [];
+  showVenueResults();
   const term = search.value.trim();
-  if (term.length < 3) return;
+  if (activeBrowse !== 'nearby' || (!musicFilter.checked && term.length < 3)) return;
   const version = suggestionVersion;
-  drawSuggestions(term);
   suggestionTimer = setTimeout(async () => {
     try {
-      const result = await venueApi('/api/place-suggestions', 'POST', {query: term, origin: searchOrigin});
-      if (version === suggestionVersion) drawSuggestions(term, result.places, result.provider);
+      const result = await venueApi('/api/place-suggestions', 'POST', {
+        query: term,
+        origin: searchOrigin,
+        musicOnly: musicFilter.checked
+      });
+      if (version !== suggestionVersion) return;
+      abcResults = result.localPlaces || [];
+      showVenueResults();
+      drawSuggestions(result.places, result.provider);
     } catch {
       // Registered venue matches and the full search are still available.
     }
-  }, 500);
+  }, 420);
 }
+
+musicFilter.onchange = scheduleSuggestions;
 
 nearbyButton.onclick = () => {
   if (searchOrigin) {
@@ -165,6 +202,7 @@ nearbyButton.onclick = () => {
     nearbyButton.setAttribute('aria-pressed', 'false');
     nearbyButton.textContent = 'Use my location';
     locationStatus.textContent = 'Location turned off.';
+    showVenueResults();
     scheduleSuggestions();
     return;
   }
@@ -182,8 +220,8 @@ nearbyButton.onclick = () => {
     nearbyButton.disabled = false;
     nearbyButton.setAttribute('aria-pressed', 'true');
     nearbyButton.textContent = 'Turn off location';
-    locationStatus.textContent = 'Location enabled for Google Maps suggestions.';
-    scheduleSuggestions();
+    locationStatus.textContent = 'Sorting mapped venues by distance.';
+    changeBrowse('nearby');
   }, () => {
     nearbyButton.disabled = false;
     locationStatus.textContent = 'Location could not be accessed. Add a city to your search.';
@@ -192,16 +230,25 @@ nearbyButton.onclick = () => {
 
 search.addEventListener('keydown', event => {
   if (event.key === 'Escape') hideSuggestions();
-  if (event.key === 'ArrowDown' && !suggestionBox.hidden) {
-    event.preventDefault();
-    suggestionRows.querySelector('button, a')?.focus();
+  if (event.key === 'ArrowDown') {
+    const first = !suggestionBox.hidden ? suggestionRows.querySelector('a') : element('venueBrowseRows').querySelector('a');
+    if (first) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 });
 
 const mapSearchForm = element('mapSearchForm');
 if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   event.preventDefault();
+  if (activeBrowse !== 'nearby') changeBrowse('nearby');
+  if (musicFilter.checked) {
+    scheduleSuggestions();
+    return;
+  }
   hideSuggestions();
+  const version = suggestionVersion;
   const term = search.value.trim();
   const searchButton = event.currentTarget.querySelector('button');
   const region = element('mapSearchResults');
@@ -217,7 +264,10 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   message.textContent = 'Searching California venues…';
   searchButton.disabled = true;
   try {
-    const {places, provider} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
+    const {places, provider, localPlaces} = await venueApi('/api/place-search?' + new URLSearchParams({q: term}));
+    if (version !== suggestionVersion) return;
+    abcResults = localPlaces || [];
+    showVenueResults();
     const fromGoogle = provider === 'google';
     message.textContent = fromGoogle
       ? (places.length ? 'California matches' : 'No California match found. Try the full venue name and city.')
@@ -249,16 +299,71 @@ if (mapSearchForm) mapSearchForm.onsubmit = async event => {
 };
 
 function showVenueResults() {
-  const query = search.value.trim().toLowerCase();
-  const matches = registeredMatches(query);
-  selector.replaceChildren(...matches.map(venue => new Option(venue.name + ' • ' + venue.address, venue.id)));
-  selector.selectedIndex = -1;
-  if (selected && matches.some(venue => venue.id === selected.id)) selector.value = selected.id;
-  element('venueResults').textContent = matches.length ? '' : 'No matching venues.';
+  const query = search.value.trim();
+  const registered = registeredMatches(query);
+  const order = activeBrowse === 'favorites' ? favorites : recentVenues;
+  const byId = new Map([...historyVenues, ...abcResults, ...venues].map(venue => [venue.id, venue]));
+  const history = order.map(id => byId.get(id)).filter(venue => venue && (!query ||
+    [venue.name, venue.address, venue.category, venue.aliases].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())));
+  const found = musicFilter.checked ? abcResults : [...registered, ...abcResults];
+  const unique = [...new Map(found.map(venue => [venue.id, venue])).values()];
+  const matches = activeBrowse === 'nearby'
+    ? unique.map(venue => ({venue, distance: listDistance(venue)}))
+      .sort((a, b) => searchOrigin ? a.distance - b.distance || 0 : 0)
+    : history.map(venue => ({venue, distance: listDistance(venue)}));
+
+  const container = element('venueBrowseRows');
+  container.replaceChildren();
+  for (const {venue, distance} of matches) {
+    const row = document.createElement('article');
+    row.className = 'venue-browse-row';
+    const link = addText(row, 'a', '');
+    link.className = 'venue-row-profile';
+    link.href = venueUrl(venue.id);
+    addText(link, 'strong', venue.name);
+    addText(link, 'span', venue.address);
+    if (venue.abcTypes) addText(link, 'span', venue.abcTypes.includes(90) ? 'ABC Type 90 · Music venue' : venue.category);
+    const controls = document.createElement('div');
+    controls.className = 'venue-row-actions';
+    if (Number.isFinite(distance)) addText(controls, 'span', distance < 0.1 ? '<0.1 mi' : distance.toFixed(1) + ' mi');
+    const favorite = addText(controls, 'button', '');
+    favorite.type = 'button';
+    favorite.className = 'venue-favorite';
+    setFavoriteLabel(favorite, venue);
+    favorite.onclick = () => {
+      toggleFavorite(venue);
+      if (!historyVenues.some(item => item.id === venue.id)) historyVenues.push(venue);
+      if (activeBrowse === 'favorites') showVenueResults();
+      else setFavoriteLabel(favorite, venue);
+    };
+    row.append(controls);
+    container.append(row);
+  }
+  const empty = {
+    nearby: musicFilter.checked ? 'No music or theater license matches.' : 'No REQUESTLINE venues match that search.',
+    favorites: search.value.trim() ? 'No saved venues match that search.' : 'Tap the star beside a venue to save it here.',
+    recent: search.value.trim() ? 'No recent venues match that search.' : 'Venue profiles you open will appear here.'
+  };
+  element('venueResults').textContent = matches.length ? '' : empty[activeBrowse];
+  element('abcCredit').hidden = !matches.some(({venue}) => venue.abcTypes);
+}
+
+function changeBrowse(view) {
+  activeBrowse = view;
+  for (const button of element('venueBrowseTabs').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  element('mapSearchResults').hidden = true;
+  element('musicFilterLabel').hidden = view !== 'nearby';
+  scheduleSuggestions();
+}
+
+for (const button of element('venueBrowseTabs').querySelectorAll('button')) {
+  button.onclick = () => changeBrowse(button.dataset.view);
 }
 
 function selectVenue(id) {
-  selected = venues.find(venue => venue.id === id);
+  selected = [...venues, ...historyVenues, ...abcResults].find(venue => venue.id === id);
   element('selectedVenue').hidden = !selected;
   element('registerSet').disabled = !selected;
   element('chosenVenue').textContent = selected ? selected.name + ' · ' + selected.address : 'Choose a venue above.';
@@ -274,6 +379,13 @@ function selectVenue(id) {
 
 async function loadDirectory() {
   ({venues} = await venueApi('/api/venues'));
+  const missing = [...new Set([...recentVenues, ...favorites, preselectedVenue].filter(Boolean))]
+    .filter(id => !venues.some(venue => venue.id === id)).slice(0, 230);
+  if (missing.length) {
+    try {
+      ({venues: historyVenues} = await venueApi('/api/venue-history', 'POST', {ids: missing}));
+    } catch {}
+  }
   showVenueResults();
 }
 
@@ -321,10 +433,8 @@ function setStartToNow() {
   element('setEnd').value = dateInput(new Date(now.getTime() + 2 * 60 * 60000));
 }
 
-selector.onchange = () => selectVenue(selector.value);
 search.oninput = () => {
-  showVenueResults();
-  if (!selector.value) selectVenue(null);
+  element('mapSearchResults').hidden = true;
   scheduleSuggestions();
 };
 element('startNow').onclick = setStartToNow;
@@ -367,6 +477,148 @@ element('setForm').onsubmit = async event => {
   });
 };
 
+function setTimeRange(set) {
+  const sameDay = lineupDay.format(set.start) === lineupDay.format(set.end);
+  return lineupTime.format(set.start) + ' – ' + (sameDay ? '' : lineupDay.format(set.end) + ', ') + lineupTime.format(set.end) + ' PT';
+}
+
+function showLineup(upcoming) {
+  const next = element('venueUpcoming');
+  next.replaceChildren();
+  addText(next, 'h2', 'Upcoming DJ sets');
+  if (!upcoming.length) {
+    addText(next, 'p', 'No upcoming sets have been posted.');
+    return;
+  }
+  let activeDay;
+  let group;
+  for (const set of upcoming) {
+    const day = lineupDay.format(set.start);
+    if (day !== activeDay) {
+      activeDay = day;
+      group = document.createElement('section');
+      group.className = 'lineup-day';
+      addText(group, 'h3', day);
+      next.append(group);
+    }
+    const row = document.createElement('div');
+    row.className = 'venue-set-row';
+    const dj = addText(row, 'a', set.dj.name);
+    dj.href = '/?' + new URLSearchParams({dj: set.dj.slug});
+    addText(row, 'p', setTimeRange(set));
+    group.append(row);
+  }
+}
+
+let currentVenueProfile;
+let recentRecorded = false;
+let directionMapLoaded = false;
+
+async function openDirections() {
+  if (!currentVenueProfile || directionMapLoaded) return;
+  const feedback = element('directionsStatus');
+  feedback.textContent = 'Loading map…';
+  try {
+    const {destination} = await venueApi('/api/venue-directions/' + currentVenueProfile.id);
+    const {latitude: lat, longitude: lon} = destination;
+    const params = new URLSearchParams({
+      bbox: [lon - .009, lat - .006, lon + .009, lat + .006].join(','),
+      layer: 'mapnik',
+      marker: lat + ',' + lon
+    });
+    const map = element('venueMap');
+    map.src = 'https://www.openstreetmap.org/export/embed.html?' + params;
+    map.hidden = false;
+    element('getDrivingRoute').hidden = false;
+    element('directionsPrivacy').hidden = false;
+    feedback.textContent = '';
+    directionMapLoaded = true;
+  } catch (error) {
+    feedback.textContent = error.message;
+  }
+}
+
+for (const button of element('profileSwitch').querySelectorAll('button')) {
+  button.onclick = () => {
+    const directions = button.dataset.section === 'directions';
+    element('venueLineup').hidden = directions;
+    element('venueDirections').hidden = !directions;
+    for (const tab of element('profileSwitch').querySelectorAll('button')) {
+      tab.setAttribute('aria-pressed', String(tab === button));
+    }
+    if (directions) openDirections();
+  };
+}
+
+element('copyVenueAddress').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(currentVenueProfile.address);
+    element('directionsStatus').textContent = 'Address copied.';
+  } catch {
+    element('directionsStatus').textContent = 'Touch and hold the address to copy it.';
+  }
+};
+
+function routeInstruction(step) {
+  const onto = step.street ? ' onto ' + step.street : '';
+  const on = step.street ? ' on ' + step.street : '';
+  const modifier = step.modifier || '';
+  switch (step.type) {
+    case 'depart': return 'Start' + on;
+    case 'arrive': return 'Arrive at the venue';
+    case 'turn': return 'Turn ' + modifier + onto;
+    case 'roundabout':
+    case 'rotary': return 'Enter the roundabout' + (step.exit ? ' and take exit ' + step.exit : '') + onto;
+    case 'merge': return 'Merge' + onto;
+    case 'on ramp':
+    case 'off ramp': return 'Take the ramp' + (modifier ? ' ' + modifier : '') + onto;
+    case 'fork': return 'Keep ' + modifier + onto;
+    default: return 'Continue' + (modifier && modifier !== 'straight' ? ' ' + modifier : '') + (on || ' along the route');
+  }
+}
+
+function showDrivingRoute(route) {
+  const card = element('drivingRoute');
+  card.replaceChildren();
+  addText(card, 'h3', 'Driving route');
+  addText(card, 'p', (route.distance / 1609.344).toFixed(1) + ' mi · About ' + Math.max(1, Math.round(route.duration / 60)) + ' min');
+  const steps = document.createElement('ol');
+  for (const step of route.steps) {
+    const distance = step.distance > 0 ? ' · ' + (step.distance / 1609.344).toFixed(1) + ' mi' : '';
+    addText(steps, 'li', routeInstruction(step) + distance);
+  }
+  card.append(steps);
+  const credits = addText(card, 'p', 'Routing by FOSSGIS with OpenStreetMap data. ');
+  const help = addText(credits, 'a', 'Fix the map');
+  help.href = 'https://www.openstreetmap.org/fixthemap';
+}
+
+element('getDrivingRoute').onclick = async event => {
+  const feedback = element('directionsStatus');
+  if (!navigator.geolocation) {
+    feedback.textContent = 'This browser cannot access your location.';
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  feedback.textContent = 'Getting your starting location…';
+  try {
+    const {coords} = await new Promise((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, {timeout: 7000, maximumAge: 60000}));
+    feedback.textContent = 'Finding a driving route…';
+    const route = await venueApi('/api/venue-directions/' + currentVenueProfile.id, 'POST', {
+      latitude: Math.round(coords.latitude * 1000) / 1000,
+      longitude: Math.round(coords.longitude * 1000) / 1000
+    });
+    showDrivingRoute(route);
+    feedback.textContent = '';
+  } catch (error) {
+    feedback.textContent = error.code ? 'Location could not be accessed. You can copy the venue address instead.' : error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
+
 let lastVenueState;
 async function loadGuestVenue() {
   try {
@@ -380,28 +632,35 @@ async function loadGuestVenue() {
     element('guestVenue').hidden = false;
     element('venueTitle').textContent = venue.name;
     element('venueAddress').textContent = venue.address;
-    googleMapsLink(element('guestVenueMaps'), venue.name + ' ' + venue.address, venue.googlePlaceId);
+    const license = element('venueLicense');
+    license.hidden = !venue.abcTypes?.length;
+    if (venue.abcTypes?.length) {
+      license.textContent = 'California ABC · Type ' + venue.abcTypes.join(', ') + ' · ' + venue.category;
+    }
+    element('directionsAddress').textContent = venue.address;
+    currentVenueProfile = venue;
+    const favorite = element('profileFavorite');
+    setFavoriteLabel(favorite, venue);
+    favorite.onclick = () => { toggleFavorite(venue); setFavoriteLabel(favorite, venue); };
+    if (!recentRecorded) {
+      recentRecorded = true;
+      recentVenues = [venue.id, ...recentVenues.filter(id => id !== venue.id)].slice(0, 30);
+      saveVenueHistory('rl_venue_recent', recentVenues);
+    }
     const live = element('venueActive');
     live.replaceChildren();
     if (active) {
-      addText(live, 'h2', 'Playing now · ' + active.dj.name);
-      addText(live, 'p', showTimes(active));
+      addText(live, 'h2', 'Playing now');
+      addText(live, 'strong', active.dj.name);
+      addText(live, 'p', lineupDay.format(active.start) + ' · ' + setTimeRange(active));
       const request = addText(live, 'a', guestAction ? guestActions[guestAction][0] : 'Open DJ requests');
       request.className = 'venue-action';
       request.href = '/?' + new URLSearchParams({dj: active.dj.slug, set: active.id}) + (guestAction ? '#' + guestActions[guestAction][1] : '');
     } else {
+      addText(live, 'h2', 'Playing now');
       addText(live, 'p', 'No DJ is checked in right now.');
     }
-    const next = element('venueUpcoming');
-    next.replaceChildren();
-    if (upcoming.length) addText(next, 'h2', 'Upcoming sets');
-    for (const set of upcoming) {
-      const row = document.createElement('div');
-      row.className = 'venue-set-row';
-      addText(row, 'strong', set.dj.name);
-      addText(row, 'p', showTimes(set));
-      next.append(row);
-    }
+    showLineup(upcoming);
   } catch (error) {
     status.textContent = error.message;
   }
