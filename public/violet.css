@@ -596,3 +596,35 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 #recoverySettings summary { font-size: 18px; font-weight: 750; cursor: pointer; }
 .recovery-link { border: 0; padding: 10px 0 0; background: transparent; color: #ecb6ff; text-decoration: underline; }
+
+.tonight-search-row, .tonight-times {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.tonight-times { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.tonight-times input { min-width: 0; }
+.tonight-panel select {
+  width: 100%;
+  min-height: 44px;
+  color: #faf1ff;
+  background: #100917;
+  border: 1px solid #734681;
+  border-radius: 9px;
+  padding: 10px;
+  font: inherit;
+}
+.tonight-set { padding: 12px 0; border-top: 1px solid #52315d; }
+.tonight-set p { margin: 5px 0; }
+.tonight-set .actions { align-items: center; }
+.tonight-panel > a { display: inline-flex; align-items: center; min-height: 44px; }
+#venueTonight { margin-top: 12px; padding: 13px; border: 1px solid #78428a; border-radius: 13px; background: #281631; }
+#venueTonight h2 { margin: 0 0 10px; }
+.venue-dj-card { display: flex; align-items: flex-start; gap: 12px; margin: 8px 0 13px; }
+.venue-dj-photo { flex: 0 0 auto; width: 64px; height: 64px; object-fit: cover; border-radius: 12px; border: 1px solid #9253a4; }
+.venue-dj-details { min-width: 0; }
+.venue-dj-details a { font-size: 17px; font-weight: 750; }
+.venue-dj-details p { margin: 4px 0; white-space: pre-wrap; }
+@media (max-width: 430px) {
+  .tonight-times { grid-template-columns: minmax(0, 1fr); }
+}

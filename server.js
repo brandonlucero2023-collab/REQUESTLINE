@@ -294,7 +294,7 @@ if (directionsVenueId && (method === 'GET' || method === 'POST')) {
 }
 if (p === '/api/venue-history' || p === '/api/venues' || p.startsWith('/api/venues/') || p === '/api/venue-sets' || p.startsWith('/api/venue-sets/')) {
   return handleVenues(req, res, p, db, {
-    auth, body, send, token,
+    auth, body, send, token, publicDJ,
     async saveState(state) {
       await save(state);
       db = state;
@@ -327,6 +327,7 @@ const brandAssets = {
   '/violet.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
+  '/playing-tonight.js': 'text/javascript; charset=utf-8',
   '/home-slides.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',

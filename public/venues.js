@@ -475,6 +475,47 @@ function setTimeRange(set) {
   return lineupTime.format(set.start) + ' – ' + (sameDay ? '' : lineupDay.format(set.end) + ', ') + lineupTime.format(set.end) + ' PT';
 }
 
+const lineupClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: venueTimeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+function pacificClock(time) {
+  const parts = Object.fromEntries(lineupClock.formatToParts(time).map(part => [part.type, part.value]));
+  return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute;
+}
+function tonightWindow(now) {
+  const [day, clock] = pacificClock(now).split('T');
+  const serviceDay = new Date(day + 'T12:00:00Z');
+  if (clock < '06:00') serviceDay.setUTCDate(serviceDay.getUTCDate() - 1);
+  const evening = serviceDay.toISOString().slice(0, 10);
+  serviceDay.setUTCDate(serviceDay.getUTCDate() + 1);
+  return [evening + 'T18:00', serviceDay.toISOString().slice(0, 10) + 'T06:00'];
+}
+
+function venueDJCard(container, set, active = false) {
+  const card = document.createElement('div');
+  card.className = 'venue-dj-card';
+  if (set.dj.photoUrl) {
+    const image = document.createElement('img');
+    image.src = set.dj.photoUrl;
+    image.alt = '';
+    image.width = 64;
+    image.height = 64;
+    image.loading = 'lazy';
+    image.className = 'venue-dj-photo';
+    card.append(image);
+  }
+  const details = document.createElement('div');
+  details.className = 'venue-dj-details';
+  const name = addText(details, active ? 'strong' : 'a', set.dj.name);
+  if (!active) name.href = '/?' + new URLSearchParams({dj: set.dj.slug});
+  if (set.dj.headline) addText(details, 'p', set.dj.headline);
+  addText(details, 'p', setTimeRange(set)).className = 'small';
+  if (set.dj.bio) addText(details, 'p', set.dj.bio);
+  card.append(details);
+  container.append(card);
+}
+
 function showLineup(upcoming) {
   const next = element('venueUpcoming');
   next.replaceChildren();
@@ -617,10 +658,12 @@ async function loadGuestVenue() {
   try {
     const schedule = await venueApi('/api/venues/' + encodeURIComponent(pageVenue));
     status.textContent = '';
-    const fingerprint = JSON.stringify(schedule);
+    const [evening, morning] = tonightWindow(Date.now());
+    const fingerprint = JSON.stringify([schedule, evening]);
     if (fingerprint === lastVenueState) return;
     lastVenueState = fingerprint;
     const {venue, active, upcoming} = schedule;
+    const playsTonight = set => pacificClock(set.start) < morning && pacificClock(set.end) > evening;
     renderVenueRoster(schedule);
     element('guestVenue').hidden = false;
     element('venueTitle').textContent = venue.name;
@@ -643,8 +686,8 @@ async function loadGuestVenue() {
     live.replaceChildren();
     if (active) {
       addText(live, 'h2', 'Playing now');
-      addText(live, 'strong', active.dj.name);
-      addText(live, 'p', lineupDay.format(active.start) + ' · ' + setTimeRange(active));
+      if (playsTonight(active)) addText(live, 'p', 'This DJ is playing tonight').className = 'eyebrow';
+      venueDJCard(live, active, true);
       const request = addText(live, 'a', guestAction ? guestActions[guestAction][0] : 'Open DJ requests');
       request.className = 'venue-action';
       request.href = '/?' + new URLSearchParams({dj: active.dj.slug, set: active.id}) + (guestAction ? '#' + guestActions[guestAction][1] : '');
@@ -652,7 +695,17 @@ async function loadGuestVenue() {
       addText(live, 'h2', 'Playing now');
       addText(live, 'p', 'No DJ is checked in right now.');
     }
-    showLineup(upcoming);
+    const tonight = element('venueTonight');
+    const tonightSets = upcoming.filter(playsTonight);
+    tonight.replaceChildren();
+    tonight.hidden = !tonightSets.length;
+    if (tonightSets.length) {
+      addText(tonight, 'h2', tonightSets.length === 1 ? 'This DJ is playing tonight' : 'DJs playing tonight');
+      for (const set of tonightSets) venueDJCard(tonight, set);
+    }
+    const laterSets = upcoming.filter(set => !playsTonight(set));
+    element('venueUpcoming').hidden = tonightSets.length > 0 && !laterSets.length;
+    showLineup(laterSets);
   } catch (error) {
     status.textContent = error.message;
   }

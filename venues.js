@@ -54,11 +54,13 @@ function venueForRequest(state, dj, setId, now) {
   return set && findVenue(state, set.venueId);
 }
 
-function venueSnapshot(state, venue, now) {
+function venueSnapshot(state, venue, now, publicDJ) {
   const sets = listSets(state).filter(set => set.venueId === venue.id && set.end > now)
     .sort((a, b) => a.start - b.start).flatMap(set => {
       const dj = state.djs.find(profile => profile.id === set.djId);
-      return dj ? [{id: set.id, start: set.start, end: set.end, dj: {name: dj.name, slug: dj.slug}}] : [];
+      if (!dj) return [];
+      const {name, slug, photoUrl, profile} = publicDJ(dj);
+      return [{id: set.id, start: set.start, end: set.end, dj: {name, slug, photoUrl, headline: profile.headline, bio: profile.bio}}];
     });
   const roster = listRoster(state).filter(entry => entry.venueId === venue.id).flatMap(entry => {
     const dj = state.djs.find(profile => profile.id === entry.djId);
@@ -67,7 +69,7 @@ function venueSnapshot(state, venue, now) {
   return {venue, roster, active: sets.find(set => set.start <= now) || null, upcoming: sets.filter(set => set.start > now).slice(0, 12)};
 }
 
-async function handleVenues(req, res, path, state, {auth, body, send, saveState, token}) {
+async function handleVenues(req, res, path, state, {auth, body, send, saveState, token, publicDJ}) {
   const method = req.method;
   const venueId = /^\/api\/venues\/([a-f0-9]{48})$/.exec(path)?.[1];
   const rosterVenueId = /^\/api\/venues\/([a-f0-9]{48})\/roster$/.exec(path)?.[1];
@@ -91,7 +93,7 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
     if (!venue) return send(res, 404, {error: 'Venue not found'});
     const viewer = auth(req);
     return send(res, 200, {
-      ...venueSnapshot(state, venue, now),
+      ...venueSnapshot(state, venue, now, publicDJ),
       signedIn: Boolean(viewer),
       joined: Boolean(viewer && listRoster(state).some(entry => entry.venueId === venue.id && entry.djId === viewer.id))
     });
