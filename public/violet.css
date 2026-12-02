@@ -996,3 +996,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   color: #fceaff;
   background: transparent;
 }
+
+.guest-home-tabs { margin-top: 1rem; }
+#landingStage[hidden] + .guest-home-tabs { display: none; }
