@@ -629,7 +629,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   .tonight-times { grid-template-columns: minmax(0, 1fr); }
 }
 
-.desktop-dj-bar, .desktop-dj-tabs, .desktop-dj-card { display: none; }
+.desktop-dj-bar, .desktop-dj-tabs, .desktop-dj-card, .desktop-dj-motto { display: none; }
 
 @media (min-width: 960px) {
   body.home.signed-in-dj {
@@ -643,12 +643,26 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
   .signed-in-dj #landingStage { display: none; }
   body.home.signed-in-dj .home-menu-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: center;
+    gap: clamp(12px, 3vw, 36px);
     margin: 0 0 16px;
     padding-inline: 54px;
   }
 
   .signed-in-dj .home-menu-header .brand-lockup {
     width: clamp(232px, 23vw, 280px);
+  }
+
+  .signed-in-dj .desktop-dj-motto {
+    display: block;
+    color: var(--silver);
+    font-size: clamp(14px, 1.5vw, 20px);
+    font-weight: 750;
+    letter-spacing: .14em;
+    text-align: center;
+    text-shadow: 0 0 12px #eb96ff9c;
   }
 
   .signed-in-dj .desktop-dj-bar {
