@@ -18,6 +18,16 @@ Open http://localhost:3000. Create separate DJ profiles, each with a unique hand
 - Now-playing display with authenticated bridge updates and cross-platform Node companion
 
 ## Bridge setup
+
+Open **Now playing → Companion setup** from the signed-in DJ dashboard.
+Publish a song and artist manually, or choose a live text file in Chrome or Edge.
+For automatic sync, configure a Serato-compatible exporter to overwrite the file
+with each track and keep the companion tab open. Browser sync accepts UTF-8
+text with song title on line 1 and artist on line 2, or a single line formatted
+as `Artist - Song title`.
+
+### Command-line bridge
+
 After signing in, generate a bridge key:
 
 ```bash
