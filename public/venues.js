@@ -23,6 +23,9 @@ let linkedGooglePlaceId;
 let activeBrowse = 'nearby';
 let abcResults = [];
 let abcSearching = false;
+let californiaTotal = 0;
+let californiaOffset = null;
+let californiaError = '';
 let historyVenues = [];
 const venueTimeZone = 'America/Los_Angeles';
 const lineupDay = new Intl.DateTimeFormat('en-US', {weekday: 'long', month: 'long', day: 'numeric', timeZone: venueTimeZone});
@@ -178,10 +181,47 @@ function drawSuggestions(places, provider) {
   suggestionBox.hidden = !remote.length;
 }
 
+async function loadCaliforniaVenues(offset = 0) {
+  if (activeBrowse !== 'california') return;
+  const version = suggestionVersion;
+  abcSearching = true;
+  californiaError = '';
+  showVenueResults();
+  try {
+    const query = new URLSearchParams({
+      q: search.value.trim(), category: element('californiaCategory').value, offset
+    });
+    const result = await venueApi('/api/california-venues?' + query);
+    if (version !== suggestionVersion) return;
+    abcResults = offset ? [...abcResults, ...result.venues] : result.venues;
+    californiaTotal = result.total;
+    californiaOffset = result.nextOffset;
+  } catch (error) {
+    if (version === suggestionVersion) californiaError = error.message;
+  } finally {
+    if (version === suggestionVersion) {
+      abcSearching = false;
+      showVenueResults();
+    }
+  }
+}
+
+element('californiaCategory').onchange = scheduleSuggestions;
+element('moreCaliforniaVenues').onclick = () => loadCaliforniaVenues(californiaOffset);
+
 function scheduleSuggestions() {
   hideSuggestions();
   abcResults = [];
   const term = search.value.trim();
+  if (activeBrowse === 'california') {
+    californiaTotal = 0;
+    californiaOffset = null;
+    californiaError = '';
+    abcSearching = true;
+    showVenueResults();
+    suggestionTimer = setTimeout(() => loadCaliforniaVenues(), 260);
+    return;
+  }
   abcSearching = activeBrowse === 'nearby' && term.length >= 3;
   showVenueResults();
   if (!abcSearching) return;
@@ -242,6 +282,10 @@ search.addEventListener('keydown', event => {
 const mapSearchForm = element('mapSearchForm');
 if (mapSearchForm) mapSearchForm.onsubmit = async event => {
   event.preventDefault();
+  if (activeBrowse === 'california') {
+    scheduleSuggestions();
+    return;
+  }
   if (activeBrowse !== 'nearby') changeBrowse('nearby');
   hideSuggestions();
   const version = suggestionVersion;
@@ -308,7 +352,9 @@ function showVenueResults() {
     [venue.name, venue.address, venue.category, venue.aliases].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())));
   const found = [...registered, ...abcResults];
   const unique = [...new Map(found.map(venue => [venue.id, venue])).values()];
-  const matches = activeBrowse === 'nearby'
+  const matches = activeBrowse === 'california'
+    ? abcResults.map(venue => ({venue, distance: listDistance(venue)}))
+    : activeBrowse === 'nearby'
     ? unique.map(venue => ({venue, distance: listDistance(venue)}))
       .sort((a, b) => searchOrigin ? a.distance - b.distance || 0 : 0)
     : history.map(venue => ({venue, distance: listDistance(venue)}));
@@ -323,7 +369,7 @@ function showVenueResults() {
     link.href = venueUrl(venue.id);
     addText(link, 'strong', venue.name);
     addText(link, 'span', venue.address);
-    if (venue.abcTypes) addText(link, 'span', venue.category);
+    if (venue.abcTypes?.length || venue.sfPermits?.length) addText(link, 'span', venue.category);
     const controls = document.createElement('div');
     controls.className = 'venue-row-actions';
     if (Number.isFinite(distance)) addText(controls, 'span', distance < 0.1 ? '<0.1 mi' : distance.toFixed(1) + ' mi');
@@ -346,11 +392,20 @@ function showVenueResults() {
     recent: search.value.trim() ? 'No recent venues match that search.' : 'Venue profiles you open will appear here.'
   };
   element('venueResults').textContent = matches.length ? '' : abcSearching ? 'Searching California venues…' : empty[activeBrowse];
-  element('abcCredit').hidden = !matches.some(({venue}) => venue.abcTypes);
+  if (activeBrowse === 'california') {
+    element('venueResults').textContent = californiaError || (abcSearching ? 'Searching California venues…' :
+      californiaTotal ? matches.length.toLocaleString() + ' of ' + californiaTotal.toLocaleString() + ' locations' : 'No California locations match those filters.');
+  }
+  element('abcCredit').hidden = !matches.some(({venue}) => venue.abcTypes?.length);
+  element('sfCredit').hidden = !matches.some(({venue}) => venue.sfPermits?.length);
+  element('moreCaliforniaVenues').hidden = activeBrowse !== 'california' || californiaOffset === null;
+  element('moreCaliforniaVenues').disabled = abcSearching;
 }
 
 function changeBrowse(view) {
   activeBrowse = view;
+  element('californiaFilters').hidden = view !== 'california';
+  element('mapSearchForm').querySelector('button[type=submit]').hidden = view === 'california';
   for (const button of element('venueBrowseTabs').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.view === view));
   }
@@ -677,8 +732,12 @@ async function loadGuestVenue() {
     element('venueAddress').textContent = venue.address;
     const license = element('venueLicense');
     const licenseTypes = venue.abcTypes || [];
-    license.hidden = !licenseTypes.length || licenseTypes.some(type => [64, 69, 71, 72, 90].includes(type));
-    license.textContent = license.hidden ? '' : 'California ABC · Type ' + licenseTypes.join(', ') + ' · ' + venue.category;
+    const permits = venue.sfPermits || [];
+    license.hidden = !licenseTypes.length && !permits.length;
+    license.textContent = [
+      licenseTypes.length ? 'California ABC alcohol license · Type ' + licenseTypes.join(', ') : '',
+      permits.length ? 'San Francisco entertainment permit · ' + permits.join(', ') : ''
+    ].filter(Boolean).join(' | ');
     element('directionsAddress').textContent = venue.address;
     currentVenueProfile = venue;
     const favorite = element('profileFavorite');

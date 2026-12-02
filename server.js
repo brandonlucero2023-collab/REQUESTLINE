@@ -1,4 +1,4 @@
-const {searchAbcVenues, listingIdentity} = require('./abc-venues');
+const {searchAbcVenues, listingIdentity, browseCaliforniaVenues} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
 const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
@@ -284,6 +284,14 @@ if (method === 'GET' && p === '/venues') {
 }
 const googleVenueId = /^\/api\/map-venue\/([A-Za-z0-9_-]{1,250})$/.exec(p)?.[1];
 if (method === 'GET' && googleVenueId) return showMapVenue(googleVenueId, res);
+if (method === 'GET' && p === '/api/california-venues') {
+  const term = (url.searchParams.get('q') || '').trim();
+  const category = url.searchParams.get('category') || 'all';
+  const offset = Number(url.searchParams.get('offset') || 0);
+  if (term.length > 120 || !['all', 'nightlife', 'entertainment'].includes(category) ||
+      !Number.isSafeInteger(offset) || offset < 0) return send(res, 400, {error: 'Invalid venue filters.'});
+  return send(res, 200, browseCaliforniaVenues(term, category, offset, listVenues(db)));
+}
 if (method === 'POST' && p === '/api/place-suggestions') return suggestMapPlaces(req, res);
 if (method === 'GET' && p === '/api/place-search') return searchMapPlaces(url.searchParams.get('q'), res);
 const directionsVenueId = /^\/api\/venue-directions\/([a-f0-9]{48})$/.exec(p)?.[1];

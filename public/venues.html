@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
   <link rel="stylesheet" href="/violet.css?v=guest-dj-picker">
-  <script src="/venues.js?v=guest-dj-picker" defer></script>
+  <script src="/venues.js?v=california-directory" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -82,6 +82,7 @@
     <section class="venue-guide">
       <nav class="venue-switcher venue-browse-switcher" id="venueBrowseTabs" aria-label="Browse venues">
         <button type="button" data-view="nearby" aria-pressed="true">Nearby</button>
+        <button type="button" data-view="california" aria-pressed="false">California</button>
         <button type="button" data-view="recent" aria-pressed="false">Recent</button>
         <button type="button" data-view="favorites" aria-pressed="false">Favorites</button>
       </nav>
@@ -98,6 +99,14 @@
         </div>
         <p id="locationStatus" role="status"></p>
       </form>
+      <div id="californiaFilters" hidden>
+        <label for="californiaCategory">Venue type</label>
+        <select id="californiaCategory">
+          <option value="all">All licensed locations</option>
+          <option value="nightlife">Bars and clubs</option>
+          <option value="entertainment">Entertainment permits and music venues</option>
+        </select>
+      </div>
       <div id="mapSearchResults" hidden>
         <p id="mapSearchStatus" role="status"></p>
         <div id="googleResultGroup" class="google-result-group" hidden>
@@ -109,6 +118,8 @@
       </div>
       <div id="venueBrowseRows" class="venue-browse-rows" aria-label="REQUESTLINE venue profiles"></div>
       <p id="venueResults" role="status"></p>
+      <div class="venue-actions"><button type="button" id="moreCaliforniaVenues" class="venue-action secondary" hidden>Load more venues</button></div>
+      <p id="sfCredit" class="small" hidden>Local entertainment permits from <a href="https://data.sf.gov/Culture-and-Recreation/Active-Entertainment-Permits/86e8-rfem">DataSF</a>.</p>
       <p id="abcCredit" class="small" hidden>License listings from <a href="https://www.abc.ca.gov/licensing/licensing-reports/">California ABC</a> · December 1, 2026.</p>
       <div id="selectedVenue" hidden>
         <h2 id="selectedName"></h2>

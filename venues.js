@@ -1,5 +1,5 @@
 const {createHash} = require('node:crypto');
-const {findAbcVenue, listingIdentity, abcLicenseTypes} = require('./abc-venues');
+const {findAbcVenue, listingIdentity, directoryMetadata} = require('./abc-venues');
 
 // Public venue addresses. Featured coordinates come from the U.S. Census address geocoder.
 const featuredVenues = [
@@ -31,9 +31,7 @@ function listVenues(state) {
   const saved = state.venues || [];
   const savedIdentities = new Set(saved.map(venueIdentity));
   return [...saved, ...featuredVenues.filter(venue => !savedIdentities.has(venueIdentity(venue)))].map(venue => {
-    if (venue.abcTypes) return venue;
-    const abcTypes = abcLicenseTypes(venue);
-    return abcTypes ? {...venue, abcTypes} : venue;
+    return {...venue, ...directoryMetadata(venue)};
   });
 }
 

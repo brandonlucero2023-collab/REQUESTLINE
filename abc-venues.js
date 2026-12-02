@@ -6,10 +6,11 @@ const {gunzipSync} = require('node:zlib');
 const categoryTypes = {
   'Music venue': [90],
   Theater: [64, 69, 71, 72],
-  'Bar or nightclub': [42, 48],
+  'Bar or nightclub': [40, 42, 48],
   'Club premises': [50, 51, 52],
   'Restaurant or brewpub': [41, 47, 75]
 };
+const barTypes = new Set([40, 42, 48, 50, 51, 52]);
 const entertainmentTypes = new Set([90, 64, 69, 71, 72]);
 
 function normalizedWords(value) {
@@ -30,6 +31,24 @@ function index() {
     const venue = {id, name, address, category, abcTypes: types};
     return {venue, name: normalizedWords(name).join(' '), tokens: normalizedWords(name + ' ' + address + ' ' + category)};
   });
+  const sfKey = (name, street) => normalizedWords(name + ' ' + street).join('');
+  const sfRecords = new Map(records.filter(({venue}) => /, SAN FRANCISCO, CA /i.test(venue.address))
+    .map(record => [sfKey(record.venue.name, record.venue.address.split(',')[0]), record]));
+  const permits = JSON.parse(readFileSync(join(path, 'sf-entertainment.json'), 'utf8'));
+  for (const [name, street, types] of permits) {
+    const key = sfKey(name, street);
+    let record = sfRecords.get(key);
+    if (!record) {
+      const address = street + ', San Francisco, CA';
+      const id = createHash('sha256').update('sf-entertainment:' + key).digest('hex').slice(0, 48);
+      const venue = {id, name, address, category: 'Entertainment permit premises', abcTypes: []};
+      record = {venue, name: normalizedWords(name).join(' '), tokens: normalizedWords(name + ' ' + address + ' entertainment')};
+      records.push(record);
+      sfRecords.set(key, record);
+    }
+    record.venue.sfPermits = [...new Set([...(record.venue.sfPermits || []), ...types])];
+  }
+  records.sort((a, b) => a.venue.name.localeCompare(b.venue.name) || a.venue.id.localeCompare(b.venue.id));
   loadedIndex = {
     records,
     byId: new Map(records.map(({venue}) => [venue.id, venue])),
@@ -59,8 +78,28 @@ function searchAbcVenues(term, musicOnly = false, limit = musicOnly ? 200 : 30) 
     .slice(0, limit).map(item => item.venue);
 }
 
-function abcLicenseTypes(venue) {
-  return index().byListing.get(listingIdentity(venue))?.abcTypes;
+function directoryMetadata(venue) {
+  const record = index().byId.get(venue.id) || index().byListing.get(listingIdentity(venue));
+  return record ? {abcTypes: record.abcTypes, sfPermits: record.sfPermits} : {};
 }
 
-module.exports = {findAbcVenue, searchAbcVenues, listingIdentity, abcLicenseTypes};
+function browseCaliforniaVenues(term, category, offset, registered) {
+  const words = normalizedWords(term).filter(word => !['the', 'in', 'near', 'ca', 'california', 'usa'].includes(word));
+  const registeredByListing = new Map(registered.map(venue => [listingIdentity(venue), venue]));
+  const results = index().records.filter(({venue, tokens}) => {
+    if (category === 'nightlife' && !venue.abcTypes.some(type => barTypes.has(type))) return false;
+    if (category === 'entertainment' && !venue.sfPermits?.length && !venue.abcTypes.includes(90)) return false;
+    return words.every(word => tokens.some(token => token.startsWith(word)));
+  });
+  const limit = 30;
+  return {
+    venues: results.slice(offset, offset + limit).map(({venue}) => {
+      const saved = registeredByListing.get(listingIdentity(venue));
+      return saved ? {...venue, ...saved} : venue;
+    }),
+    total: results.length,
+    nextOffset: offset + limit < results.length ? offset + limit : null
+  };
+}
+
+module.exports = {findAbcVenue, searchAbcVenues, listingIdentity, directoryMetadata, browseCaliforniaVenues};
