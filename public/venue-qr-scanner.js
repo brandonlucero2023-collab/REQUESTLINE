@@ -1,17 +1,17 @@
 (() => {
-  const button = document.getElementById('openVenueScanner');
+  const triggers = document.querySelectorAll('#openVenueScanner, [data-scan-action]');
   const dialog = document.getElementById('venueQrScanner');
   const video = document.getElementById('venueQrVideo');
   const status = document.getElementById('venueQrStatus');
-  const action = button?.dataset.scanAction || new URLSearchParams(location.search).get('action');
-  if (!button || !dialog || !video || !status || !['request', 'birthday'].includes(action)) return;
+  if (!triggers.length || !dialog || !video || !status) return;
+  const pageAction = new URLSearchParams(location.search).get('action');
 
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', {willReadFrequently: true});
   let camera, timer, decoder;
   let attempt = 0;
 
-  function destination(value) {
+  function destination(value, action) {
     let url;
     try { url = new URL(value); } catch { return null; }
     if (!['http:', 'https:'].includes(url.protocol) ||
@@ -50,7 +50,7 @@
     return decoder;
   }
 
-  function scan(readQr, version) {
+  function scan(readQr, version, action) {
     if (version !== attempt || !dialog.open) return;
     if (video.readyState >= 2 && video.videoWidth) {
       const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
@@ -60,7 +60,7 @@
       const frame = context.getImageData(0, 0, canvas.width, canvas.height);
       const code = readQr(frame.data, frame.width, frame.height);
       if (code) {
-        const target = destination(code.data);
+        const target = destination(code.data, action);
         if (target) {
           stopCamera();
           dialog.close();
@@ -70,11 +70,12 @@
         status.textContent = 'Point at a REQUESTLINE QR code, or close the camera and find your location.';
       }
     }
-    timer = setTimeout(() => scan(readQr, version), 180);
+    timer = setTimeout(() => scan(readQr, version, action), 180);
   }
 
-  button.addEventListener('click', async event => {
-    if (typeof dialog.showModal !== 'function') return;
+  async function openScanner(event) {
+    const action = event.currentTarget.dataset.scanAction || pageAction;
+    if (!['request', 'birthday'].includes(action) || typeof dialog.showModal !== 'function') return;
     event.preventDefault();
     const version = ++attempt;
     dialog.showModal();
@@ -93,13 +94,14 @@
       const readQr = await loadDecoder();
       if (version !== attempt || !dialog.open) return;
       status.textContent = 'Point your camera at the REQUESTLINE QR code.';
-      scan(readQr, version);
+      scan(readQr, version, action);
     } catch {
       if (version !== attempt || !dialog.open) return;
       stopCamera();
       status.textContent = 'Camera unavailable here. Scan with your phone’s Camera app or close this to find your location.';
     }
-  });
+  }
+  for (const trigger of triggers) trigger.addEventListener('click', openScanner);
   dialog.addEventListener('close', stopCamera);
   window.addEventListener('pagehide', stopCamera);
 })();
