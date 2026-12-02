@@ -22,6 +22,17 @@ const tradeNames = new Map([
   }]
 ]);
 
+// Public business listings without a matching record in the license snapshot.
+const verifiedVenues = [
+  {
+    name: 'Amor y Tequila',
+    address: '224 E 3rd St, Santa Ana, CA 92701',
+    category: 'Bar and restaurant',
+    aliases: 'Amor y Tequilla Amor Tequila Amor Tequilla Amore Tequila 224 East Third Street',
+    source: 'https://www.travelsantaana.com/listing/amor-y-tequila/298/'
+  }
+];
+
 function normalizedWords(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 }
@@ -62,6 +73,15 @@ function index() {
       sfRecords.set(key, record);
     }
     record.venue.sfPermits = [...new Set([...(record.venue.sfPermits || []), ...types])];
+  }
+  for (const listing of verifiedVenues) {
+    const id = createHash('sha256').update('requestline-verified:' + listingIdentity(listing)).digest('hex').slice(0, 48);
+    const venue = {...listing, id, abcTypes: []};
+    records.push({
+      venue,
+      name: normalizedWords(venue.name).join(' '),
+      tokens: normalizedWords([venue.name, venue.address, venue.category, venue.aliases].join(' '))
+    });
   }
   records.sort((a, b) => a.venue.name.localeCompare(b.venue.name) || a.venue.id.localeCompare(b.venue.id));
   loadedIndex = {
@@ -104,7 +124,7 @@ function browseCaliforniaVenues(term, category, offset, registered) {
   const words = normalizedWords(term).filter(word => !['the', 'in', 'near', 'ca', 'california', 'usa'].includes(word));
   const registeredByListing = new Map(registered.map(venue => [listingIdentity(venue), venue]));
   const results = index().records.filter(({venue, tokens}) => {
-    if (category === 'nightlife' && venue.category !== 'Bar or nightclub' && !venue.abcTypes.some(type => barTypes.has(type))) return false;
+    if (category === 'nightlife' && !['Bar or nightclub', 'Bar and restaurant'].includes(venue.category) && !venue.abcTypes.some(type => barTypes.has(type))) return false;
     if (category === 'entertainment' && !venue.sfPermits?.length && !venue.abcTypes.includes(90)) return false;
     return words.every(word => tokens.some(token => token.startsWith(word)));
   });
