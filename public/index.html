@@ -233,6 +233,7 @@ $('authForm').onsubmit = async event => {
     }
     $('password').value = '';
     if (signup) {
+      if (location.hash === '#signupTab') history.replaceState(null, '', location.pathname + location.search);
       await loadDJ();
       await window.enrollSignInEmail(identifier, password);
     } else if (!returnToVenue()) {
