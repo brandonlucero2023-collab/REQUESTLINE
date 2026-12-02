@@ -1,5 +1,6 @@
 const element = id => document.getElementById(id);
 const pageParams = new URLSearchParams(location.search);
+const djCatalog = location.pathname === '/djs';
 const pageVenue = pageParams.get('venue');
 const mapPlace = pageParams.get('place');
 const mapPlaceToRegister = pageParams.get('linkPlace');
@@ -838,23 +839,40 @@ async function loadGuestDJs() {
   const feedback = element('guestDJStatus');
   const list = element('guestDJList');
   element('guestDJDirectory').hidden = false;
-  element('venueDirectoryTitle').hidden = true;
-  element('guestVenueDirectoryTitle').hidden = false;
+  if (djCatalog) {
+    document.title = 'Find a DJ | REQUESTLINE';
+    element('guestDJTitle').textContent = 'Find a DJ';
+  } else {
+    element('venueDirectoryTitle').hidden = true;
+    element('guestVenueDirectoryTitle').hidden = false;
+  }
   feedback.textContent = 'Loading DJs…';
   try {
     const {djs} = await venueApi('/api/djs');
-    for (const dj of djs) {
-      const row = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = guestDJUrl(dj.slug);
-      addText(link, 'strong', dj.name);
-      addText(link, 'span', '@' + dj.slug);
-      if (!dj.requestsOpen) addText(link, 'span', 'Requests closed');
-      row.append(link);
-      list.append(row);
+    const filter = element('djCatalogFilter');
+    const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    function render() {
+      const terms = djCatalog ? fold(filter.value).trim().replace(/^@/, '').split(/\s+/).filter(Boolean) : [];
+      const matches = djs.filter(dj => terms.every(term => fold(dj.name + ' ' + dj.slug).includes(term)));
+      list.replaceChildren();
+      for (const dj of matches) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = guestDJUrl(dj.slug);
+        addText(link, 'strong', dj.name);
+        addText(link, 'span', '@' + dj.slug);
+        if (!dj.requestsOpen) addText(link, 'span', 'Requests closed');
+        row.append(link);
+        list.append(row);
+      }
+      list.hidden = !matches.length;
+      feedback.textContent = matches.length ? '' : djs.length ? 'No DJs match your search.' : 'No DJs have signed up yet.';
     }
-    list.hidden = !djs.length;
-    feedback.textContent = djs.length ? '' : 'No DJs have signed up yet.';
+    if (djCatalog) {
+      element('djCatalogSearch').hidden = false;
+      filter.addEventListener('input', render);
+    }
+    render();
   } catch {
     feedback.textContent = 'Could not load DJs. Refresh to try again.';
   }
@@ -894,7 +912,9 @@ if (guestAction) {
   element('mapVenueBack').href = backUrl;
 }
 
-if (pageVenue) {
+if (djCatalog) {
+  loadGuestDJs();
+} else if (pageVenue) {
   loadGuestVenue();
   setInterval(loadGuestVenue, 15000);
 } else if (mapPlace) {

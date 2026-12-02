@@ -280,7 +280,7 @@ if (method === 'GET' && venueQrId) {
   res.writeHead(200, {'Content-Type': 'image/png', 'Content-Length': image.length});
   return res.end(image);
 }
-if (method === 'GET' && p === '/venues') {
+if (method === 'GET' && (p === '/venues' || p === '/djs')) {
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
   return fs.createReadStream(path.join(__dirname, 'public', 'venues.html')).pipe(res);
 }
@@ -361,7 +361,7 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name, a 3+ character handle and an 8–128 character password'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name, a 3+ character handle and an 8–128 character password'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -375,7 +375,7 @@ if (method === 'POST' && p === '/api/login') {
   return send(res, 200, {token: nextDJ.token, dj: publicDJ(nextDJ)});
 }
 if (method === 'GET' && p === '/api/djs') {
-  const djs = db.djs.map(dj => ({
+  const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj').map(dj => ({
     name: dj.name,
     slug: dj.slug,
     requestsOpen: dj.requestsOpen !== false

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
   <link rel="stylesheet" href="/violet.css?v=guest-dj-picker">
-  <script src="/venues.js?v=california-directory" defer></script>
+  <script src="/venues.js?v=find-a-dj" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -70,12 +70,16 @@
       <a id="registerMapVenue" class="venue-action">Register this venue</a>
     </section>
   </section>
-  <section id="directory" hidden>
-    <section id="guestDJDirectory" class="panel venue-card" aria-labelledby="guestDJTitle" hidden>
+  <section id="guestDJDirectory" class="panel venue-card" aria-labelledby="guestDJTitle" hidden>
       <h1 id="guestDJTitle">Choose a DJ</h1>
+      <div id="djCatalogSearch" hidden>
+        <label for="djCatalogFilter" class="venue-search-label">DJ name or handle</label>
+        <div class="venue-search-field"><span aria-hidden="true">⌕</span><input id="djCatalogFilter" type="search" placeholder="Search DJs" maxlength="100" aria-controls="guestDJList"></div>
+      </div>
       <p id="guestDJStatus" role="status"></p>
       <ul id="guestDJList" class="guest-dj-list" aria-labelledby="guestDJTitle" hidden></ul>
-    </section>
+  </section>
+  <section id="directory" hidden>
     <h1 class="venue-guide-title" id="venueDirectoryTitle">Find a venue</h1>
     <h2 class="venue-guide-title" id="guestVenueDirectoryTitle" hidden>Find a venue</h2>
     <p id="venueSignIn" hidden><a href="/">Sign in to register a DJ set.</a></p>
