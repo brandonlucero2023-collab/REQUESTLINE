@@ -5,7 +5,7 @@
     <form method="dialog"><button type="submit" aria-label="Close menu" autofocus>×</button></form>
   </div>
   <nav aria-label="REQUESTLINE actions">
-    <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">QR Code Scanner</a>
+    <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan Venue / DJ</a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
     <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
@@ -45,7 +45,7 @@
   </div>
 </section>
 <nav class="guest-home-actions guest-home-tabs" aria-label="Guest actions">
-    <a id="openVenueScanner" class="guest-home-scan" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner"><span aria-hidden="true">📷</span> Scan Venue QR Code</a>
+    <a id="openVenueScanner" class="guest-home-scan" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner"><span aria-hidden="true">📷</span> Scan Venue / DJ</a>
     <a class="guest-home-primary" href="/venues?action=request">Request a Song / Birthday Shout-Out <span aria-hidden="true">→</span></a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
@@ -56,7 +56,7 @@
   <form method="dialog" class="tip-close-form">
     <button type="submit" aria-label="Close camera" autofocus>×</button>
   </form>
-  <h2 id="venueQrTitle">Scan Venue QR Code</h2>
+  <h2 id="venueQrTitle">Scan Venue / DJ</h2>
   <video id="venueQrVideo" muted playsinline hidden></video>
   <p id="venueQrStatus" role="status"></p>
 </dialog>
