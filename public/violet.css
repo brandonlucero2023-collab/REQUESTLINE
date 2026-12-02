@@ -976,3 +976,23 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .venue-qr-prompt p { margin: 0 0 .75rem; }
 #venueQrVideo { display: block; width: 100%; max-height: 48vh; margin: .75rem 0; border-radius: .65rem; object-fit: cover; }
 #venueQrVideo[hidden] { display: none; }
+
+.guest-home-hero .home-slides { min-height: clamp(215px, 45vw, 260px); }
+.guest-home-hero .home-slide { text-transform: none; }
+.guest-home-hero .home-slide h2 {
+  max-width: 11em;
+  margin: 0;
+  font-size: clamp(2.15rem, 7vw, 3.8rem);
+  line-height: 1.02;
+  letter-spacing: -1.5px;
+}
+.guest-home-hero .home-slide-controls { display: flex; align-items: center; justify-content: space-between; margin: .45rem 0 -.45rem; }
+.guest-home-hero .home-slide-controls[hidden], .home-slide-pause[hidden] { display: none; }
+.home-slide-pause {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  color: #fceaff;
+  background: transparent;
+}

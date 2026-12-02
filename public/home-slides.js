@@ -5,6 +5,8 @@
   const slides = Array.from(stage.querySelectorAll('.home-slide'));
   const dots = Array.from(stage.querySelectorAll('.home-slide-dots button'));
   const track = document.getElementById('homeSlides');
+  const pause = document.getElementById('homeSlidePause');
+  let paused = false;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0;
   let hovering = false;
@@ -13,7 +15,7 @@
 
   function schedule() {
     clearTimeout(timer);
-    const auto = !motion.matches && !hovering && !startTouch &&
+    const auto = !stage.hidden && !paused && !motion.matches && !hovering && !startTouch &&
       !track.contains(document.activeElement) && !document.hidden;
     track.setAttribute('aria-live', auto ? 'off' : 'polite');
     if (auto) {
@@ -68,8 +70,18 @@
     startTouch = null;
     schedule();
   });
-  motion.addEventListener('change', schedule);
+  function updateMotionPreference() {
+    pause.hidden = motion.matches;
+    schedule();
+  }
+  pause.addEventListener('click', () => {
+    paused = !paused;
+    pause.textContent = paused ? '▶' : 'Ⅱ';
+    pause.setAttribute('aria-label', paused ? 'Resume slideshow' : 'Pause slideshow');
+    schedule();
+  });
+  motion.addEventListener('change', updateMotionPreference);
   document.addEventListener('visibilitychange', schedule);
   document.getElementById('homeSlideControls').hidden = false;
-  schedule();
+  updateMotionPreference();
 })();
