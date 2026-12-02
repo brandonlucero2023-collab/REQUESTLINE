@@ -878,7 +878,9 @@ async function loadGuestDJs() {
 async function openDirectory() {
   element('directory').hidden = false;
   if (isRequestAction) {
-    element('venueDirectoryTitle').textContent = guestActions[guestAction][0];
+    element('venueDirectoryTitle').textContent = guestAction === 'request'
+      ? 'Request a Song / Birthday Shout-Out'
+      : guestActions[guestAction][0];
     element('venueQrPrompt').hidden = false;
   }
   await loadDirectory();

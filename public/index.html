@@ -7,8 +7,7 @@
   <nav aria-label="REQUESTLINE actions">
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
-    <a href="/venues?action=request">Request a Song</a>
-    <a href="/venues?action=birthday">Birthday Shout-Out</a>
+    <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
   </nav>
 </dialog>
 
@@ -32,10 +31,9 @@
     </div>
   </div>
   <nav class="guest-home-actions" aria-label="Guest actions">
-    <a class="guest-home-primary" href="/venues?action=request">Request a Song <span aria-hidden="true">→</span></a>
+    <a class="guest-home-primary" href="/venues?action=request">Request a Song / Birthday Shout-Out <span aria-hidden="true">→</span></a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
-    <a href="/venues?action=birthday">Birthday Shout-Out</a>
   </nav>
   <div class="home-slide-controls" id="homeSlideControls" hidden>
     <div class="home-slide-dots" role="group" aria-label="Choose a slide">
@@ -152,7 +150,7 @@
   <p id="tipHelp">Checking for payment options…</p>
   <div id="paymentButtons" class="payment-buttons"></div>
 </dialog>
-<div class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
+<div id="guestRequestOptions" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
   <button type="button" id="songChoice" class="active" aria-pressed="true" aria-controls="songPanel">Request a song</button>
   <button type="button" id="birthdayChoice" aria-pressed="false" aria-controls="birthdayPanel">BIRTHDAY SHOUT-OUT</button>
 </div>
@@ -494,7 +492,8 @@ function alignGuestAction() {
   guestActionAligned = true;
   const id = location.hash.slice(1);
   if (id === 'birthdayPanel') showGuestRequest(true);
-  if (['guestBooking', 'songPanel', 'birthdayPanel'].includes(id)) $(id).scrollIntoView();
+  if (id === 'songPanel' || id === 'birthdayPanel') $('guestRequestOptions').scrollIntoView();
+  if (id === 'guestBooking') $('guestBooking').scrollIntoView();
 }
 
 function showGuestRequest(birthday) {
