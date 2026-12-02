@@ -1007,7 +1007,43 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .guest-home-tabs { margin-top: 1rem; }
 #landingStage[hidden] + .guest-home-tabs { display: none; }
 
-.home-nightlife-photo { display: none; }
+.home-nightlife-photo {
+  border: 1px solid #81508b;
+  background-size: cover;
+  pointer-events: none;
+}
+.home-nightlife-bar { background-image: url('/home-bar-cheers.webp'); }
+.home-nightlife-booth { background-image: url('/home-dj-booth.webp'); }
+#landingStage[hidden] ~ .home-nightlife-photo { display: none; }
+
+@media not all and (min-width: 960px) {
+  .home-landing {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+  }
+  .home-landing .guest-home-hero {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 8px;
+  }
+  .home-landing .guest-home-tabs { grid-area: 3 / 1 / 4 / -1; }
+  .home-nightlife-photo {
+    height: clamp(82px, 23vw, 124px);
+    border-radius: 14px;
+  }
+  .home-nightlife-bar {
+    grid-area: 1 / 1;
+    background-position: center 51%;
+  }
+  .home-nightlife-booth {
+    grid-area: 1 / 2;
+    background-position: center 61%;
+  }
+}
+
+@media (max-width: 540px) {
+  .home-landing .guest-home-hero { padding-top: clamp(50px, 15vw, 78px); }
+}
 
 @media (min-width: 960px) {
   .home-landing {
@@ -1020,22 +1056,16 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
     display: block;
     grid-area: 1 / 1;
     width: min(calc((100vw - 720px) / 2 - 24px), 304px);
-    border: 1px solid #81508b;
     border-radius: 24px;
     background-position: center 57%;
-    background-size: cover;
     box-shadow: 0 0 26px #c341ea26;
-    pointer-events: none;
   }
   .home-nightlife-bar {
     justify-self: start;
     transform: translateX(calc(-100% - 16px));
-    background-image: url('/home-bar-cheers.webp');
   }
   .home-nightlife-booth {
     justify-self: end;
     transform: translateX(calc(100% + 16px));
-    background-image: url('/home-dj-booth.webp');
   }
-  #landingStage[hidden] ~ .home-nightlife-photo { display: none; }
 }
