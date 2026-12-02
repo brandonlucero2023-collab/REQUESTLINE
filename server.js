@@ -338,6 +338,8 @@ const brandAssets = {
   '/requestline-wordmark.png': 'image/png',
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
+  '/home-bar-cheers.webp': 'image/webp',
+  '/home-dj-booth.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',

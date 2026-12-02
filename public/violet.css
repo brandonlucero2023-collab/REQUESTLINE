@@ -1006,3 +1006,36 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
 .guest-home-tabs { margin-top: 1rem; }
 #landingStage[hidden] + .guest-home-tabs { display: none; }
+
+.home-nightlife-photo { display: none; }
+
+@media (min-width: 960px) {
+  .home-landing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-landing .guest-home-hero { grid-area: 1 / 1; }
+  .home-landing .guest-home-tabs { grid-area: 2 / 1; }
+  .home-nightlife-photo {
+    display: block;
+    grid-area: 1 / 1;
+    width: min(calc((100vw - 720px) / 2 - 24px), 304px);
+    border: 1px solid #81508b;
+    border-radius: 24px;
+    background-position: center 57%;
+    background-size: cover;
+    box-shadow: 0 0 26px #c341ea26;
+    pointer-events: none;
+  }
+  .home-nightlife-bar {
+    justify-self: start;
+    transform: translateX(calc(-100% - 16px));
+    background-image: url('/home-bar-cheers.webp');
+  }
+  .home-nightlife-booth {
+    justify-self: end;
+    transform: translateX(calc(100% + 16px));
+    background-image: url('/home-dj-booth.webp');
+  }
+  #landingStage[hidden] ~ .home-nightlife-photo { display: none; }
+}
