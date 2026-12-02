@@ -123,6 +123,7 @@
 
   window.enrollSignInEmail = async (email, password) => {
     newAccount = true;
+    window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: 'settings'}));
     settings.open = true;
     settings.scrollIntoView({block: 'start'});
     try {

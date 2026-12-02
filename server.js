@@ -327,6 +327,7 @@ const brandAssets = {
   '/violet.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
+  '/dj-workspace.js': 'text/javascript; charset=utf-8',
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
   '/home-slides.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
