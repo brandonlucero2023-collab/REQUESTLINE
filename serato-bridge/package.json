@@ -1,0 +1,7 @@
+{
+  "name": "requestline-serato-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {"node": ">=22"},
+  "dependencies": {"serato-connect": "1.4.6"}
+}

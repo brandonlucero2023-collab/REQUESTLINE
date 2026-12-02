@@ -148,6 +148,34 @@
     }
   });
 
+  const download = element('downloadSerato');
+  const downloadStatus = element('downloadStatus');
+  download.addEventListener('click', async () => {
+    const token = session();
+    if (!token) {
+      downloadStatus.textContent = 'Sign in to download a companion paired with your DJ profile.';
+      return;
+    }
+    download.disabled = true;
+    downloadStatus.textContent = 'Preparing your companion…';
+    try {
+      const response = await fetch('/api/me/serato-companion', {method: 'POST', headers: {Authorization: 'Bearer ' + token}});
+      if (response.status === 401) throw new Error('Open the DJ dashboard and sign in again.');
+      if (!response.ok) throw new Error('Could not prepare the companion. Please try again.');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'REQUESTLINE-Serato-Companion.zip';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      downloadStatus.textContent = 'Unzip the download and open the launcher for your computer. Keep your paired ZIP private.';
+    } catch (error) {
+      downloadStatus.textContent = error.message;
+    } finally {
+      download.disabled = false;
+    }
+  });
+
   stop.addEventListener('click', () => stopWatching('Sync stopped.'));
   updateButtons();
 })();

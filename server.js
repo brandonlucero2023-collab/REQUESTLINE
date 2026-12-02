@@ -492,6 +492,30 @@ if (method === 'PATCH' && p === '/api/me') {
   db = nextState;
   return send(res, 200, {dj: publicDJ(nextDJ)});
 }
+if (method === 'POST' && p === '/api/me/serato-companion') {
+  const {zipSync, strToU8} = require('fflate');
+  const directory = path.join(__dirname, 'serato-bridge');
+  const files = Object.fromEntries(
+    ['bridge.cjs', 'package.json', 'package-lock.json', 'Start-REQUESTLINE.command', 'Start-REQUESTLINE.cmd']
+      .map(name => {
+        const mode = name.endsWith('.command') ? 0o100755 : 0o100644;
+        return [name, [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];
+      })
+  );
+  const bridgeKey = d.bridgeKey || token();
+  files['connection.json'] = [strToU8(JSON.stringify({bridgeKey})), {os: 3, attrs: 0o100600 << 16}];
+  const archive = zipSync(files);
+  if (!d.bridgeKey) {
+    d.bridgeKey = bridgeKey;
+    await save();
+  }
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': 'attachment; filename="REQUESTLINE-Serato-Companion.zip"',
+    'Cache-Control': 'private, no-store'
+  });
+  return res.end(archive);
+}
 if(method==='POST'&&p==='/api/me/bridge-key'){d.bridgeKey=token();await save();return send(res,200,{bridgeKey:d.bridgeKey})}
 if(method==='GET'&&p==='/api/bookings')return send(res,200,{bookings:db.bookings.filter(x=>x.djId===d.id).sort((a,b)=>b.created-a.created)});
 if (method === 'GET' && p === '/api/requests') {
