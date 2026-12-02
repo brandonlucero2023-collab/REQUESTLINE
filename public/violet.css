@@ -940,7 +940,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: .6rem;
 }
-.guest-home-actions a {
+.guest-home-actions :is(a, .guest-home-share) {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -969,7 +969,15 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: #efd1ff;
   border-color: #efd1ff;
 }
-.dj-sign-in:focus-visible, .guest-home-actions a:focus-visible {
+.guest-home-share, .guest-home-share-status { grid-column: 1 / -1; }
+.guest-home-share:hover { background: #341740; }
+.guest-home-share-status {
+  margin: 0;
+  text-align: center;
+  font-size: .875rem;
+}
+.guest-home-share-status:empty { position: absolute; }
+.dj-sign-in:focus-visible, .guest-home-actions :is(a, .guest-home-share):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
