@@ -3,6 +3,7 @@ const {findAbcVenue, listingIdentity, abcLicenseTypes} = require('./abc-venues')
 
 // Public venue addresses. Featured coordinates come from the U.S. Census address geocoder.
 const featuredVenues = [
+  {name: 'Sunsets Bar & Grill', address: '34700 Pacific Coast Hwy, Capistrano Beach, CA 92624', category: 'Bar and restaurant', aliases: 'Sunset Beach Bar Sunsets Beach Bar Sunset Bar and Grill Sunsets Bar and Grill Capo Beach Dana Point'},
   {name: 'Broken Shaker', latitude: 34.044508, longitude: -118.255961, address: '416 W. 8th St., Los Angeles, CA 90014', category: 'Rooftop bar', source: 'https://freehandhotels.com/los-angeles/broken-shaker/'},
   {name: 'Stag Bar + Kitchen', latitude: 33.60814, longitude: -117.928518, address: '121 McFadden Place, Newport Beach, CA 92663', category: 'Bar and restaurant', source: 'https://www.stagbar.com/'},
   {name: 'Coco Palm Restaurant', latitude: 34.075943, longitude: -117.784344, address: '1600 Fairplex Dr., Pomona, CA 91768', category: 'Restaurant and event venue', source: 'https://www.cocopalmrestaurant.com/location/pomona-ca'},
