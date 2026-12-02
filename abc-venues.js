@@ -13,6 +13,15 @@ const categoryTypes = {
 const barTypes = new Set([40, 42, 48, 50, 51, 52]);
 const entertainmentTypes = new Set([90, 64, 69, 71, 72]);
 
+// Public-facing trade names for records filed under a different DBA.
+const tradeNames = new Map([
+  ['6773d495bf0b5d318da5e313dfc37b9d2e022b75ca5244c8', {
+    name: "Iguana's Sports Club",
+    aliases: 'Iguanas Iguanas Bar Iguanas Sports Bar and Grill Iguanas Sports Bar and Night Club Chateau Briand',
+    category: 'Bar or nightclub'
+  }]
+]);
+
 function normalizedWords(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 }
@@ -28,8 +37,14 @@ function index() {
   const records = raw.venues.map(([name, address, types]) => {
     const id = createHash('sha256').update('california-abc:' + name + '|' + address).digest('hex').slice(0, 48);
     const category = Object.entries(categoryTypes).find(([, codes]) => types.some(type => codes.includes(type)))?.[0] || 'Licensed on-sale premises';
-    const venue = {id, name, address, category, abcTypes: types};
-    return {venue, name: normalizedWords(name).join(' '), tokens: normalizedWords(name + ' ' + address + ' ' + category)};
+    const tradeName = tradeNames.get(id);
+    const venue = {id, name, address, category, abcTypes: types, ...tradeName};
+    return {
+      venue,
+      originalIdentity: listingIdentity({name, address}),
+      name: normalizedWords(venue.name).join(' '),
+      tokens: normalizedWords([venue.name, address, venue.category, venue.aliases].filter(Boolean).join(' '))
+    };
   });
   const sfKey = (name, street) => normalizedWords(name + ' ' + street).join('');
   const sfRecords = new Map(records.filter(({venue}) => /, SAN FRANCISCO, CA /i.test(venue.address))
@@ -52,7 +67,9 @@ function index() {
   loadedIndex = {
     records,
     byId: new Map(records.map(({venue}) => [venue.id, venue])),
-    byListing: new Map(records.map(({venue}) => [listingIdentity(venue), venue]))
+    byListing: new Map(records.flatMap(({venue, originalIdentity}) => [
+      [originalIdentity || listingIdentity(venue), venue], [listingIdentity(venue), venue]
+    ]))
   };
   return loadedIndex;
 }
@@ -80,14 +97,14 @@ function searchAbcVenues(term, musicOnly = false, limit = musicOnly ? 200 : 30) 
 
 function directoryMetadata(venue) {
   const record = index().byId.get(venue.id) || index().byListing.get(listingIdentity(venue));
-  return record ? {abcTypes: record.abcTypes, sfPermits: record.sfPermits} : {};
+  return record ? {abcTypes: record.abcTypes, sfPermits: record.sfPermits, ...tradeNames.get(record.id)} : {};
 }
 
 function browseCaliforniaVenues(term, category, offset, registered) {
   const words = normalizedWords(term).filter(word => !['the', 'in', 'near', 'ca', 'california', 'usa'].includes(word));
   const registeredByListing = new Map(registered.map(venue => [listingIdentity(venue), venue]));
   const results = index().records.filter(({venue, tokens}) => {
-    if (category === 'nightlife' && !venue.abcTypes.some(type => barTypes.has(type))) return false;
+    if (category === 'nightlife' && venue.category !== 'Bar or nightclub' && !venue.abcTypes.some(type => barTypes.has(type))) return false;
     if (category === 'entertainment' && !venue.sfPermits?.length && !venue.abcTypes.includes(90)) return false;
     return words.every(word => tokens.some(token => token.startsWith(word)));
   });
