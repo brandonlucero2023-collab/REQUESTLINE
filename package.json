@@ -12,6 +12,7 @@
   "description": "",
   "dependencies": {
     "fflate": "0.8.2",
+    "jsqr": "1.4.0",
     "pdfkit": "0.17.2",
     "pg": "^8.16.3",
     "pngjs": "5.0.0",

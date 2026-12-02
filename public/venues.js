@@ -12,7 +12,7 @@ const guestActions = {
   tip: ['Tip the DJ', 'guestTip']
 };
 const guestAction = Object.hasOwn(guestActions, pageParams.get('action')) ? pageParams.get('action') : null;
-const showDJPicker = guestAction === 'request' || guestAction === 'birthday';
+const isRequestAction = guestAction === 'request' || guestAction === 'birthday';
 const session = localStorage.getItem('rl_token') || sessionStorage.getItem('rl_token');
 const status = element('venueStatus');
 const search = element('venueFilter');
@@ -571,7 +571,7 @@ function venueDJCard(container, set, active = false) {
   const details = document.createElement('div');
   details.className = 'venue-dj-details';
   const name = addText(details, active ? 'strong' : 'a', set.dj.name);
-  if (!active) name.href = guestDJUrl(set.dj.slug, null, showDJPicker ? guestAction : null);
+  if (!active) name.href = guestDJUrl(set.dj.slug, null, isRequestAction ? guestAction : null);
   if (set.dj.headline) addText(details, 'p', set.dj.headline);
   addText(details, 'p', setTimeRange(set)).className = 'small';
   if (set.dj.bio) addText(details, 'p', set.dj.bio);
@@ -786,7 +786,7 @@ function renderVenueRoster({venue, roster, signedIn, joined}) {
     const row = document.createElement('div');
     row.className = 'venue-set-row';
     const profile = addText(row, 'a', dj.name);
-    profile.href = guestDJUrl(dj.slug, null, showDJPicker ? guestAction : null);
+    profile.href = guestDJUrl(dj.slug, null, isRequestAction ? guestAction : null);
     if (dj.headline) addText(row, 'p', dj.headline);
     members.append(row);
   }
@@ -842,9 +842,6 @@ async function loadGuestDJs() {
   if (djCatalog) {
     document.title = 'Find a DJ | REQUESTLINE';
     element('guestDJTitle').textContent = 'Find a DJ';
-  } else {
-    element('venueDirectoryTitle').hidden = true;
-    element('guestVenueDirectoryTitle').hidden = false;
   }
   feedback.textContent = 'Loading DJs…';
   try {
@@ -880,7 +877,10 @@ async function loadGuestDJs() {
 
 async function openDirectory() {
   element('directory').hidden = false;
-  if (showDJPicker) loadGuestDJs();
+  if (isRequestAction) {
+    element('venueDirectoryTitle').textContent = guestActions[guestAction][0];
+    element('venueQrPrompt').hidden = false;
+  }
   await loadDirectory();
   if (preselectedVenue) selectVenue(preselectedVenue);
   if (session) {

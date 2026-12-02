@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=guest-dj-picker">
-  <script src="/venues.js?v=find-a-dj" defer></script>
+  <link rel="stylesheet" href="/violet.css?v=qr-first">
+  <script src="/venues.js?v=qr-first" defer></script>
+  <script src="/venue-qr-scanner.js?v=1" defer></script>
 </head>
 <body class="venue-page">
 <main>
@@ -71,7 +72,7 @@
     </section>
   </section>
   <section id="guestDJDirectory" class="panel venue-card" aria-labelledby="guestDJTitle" hidden>
-      <h1 id="guestDJTitle">Choose a DJ</h1>
+      <h1 id="guestDJTitle">Find a DJ</h1>
       <div id="djCatalogSearch" hidden>
         <label for="djCatalogFilter" class="venue-search-label">DJ name or handle</label>
         <div class="venue-search-field"><span aria-hidden="true">⌕</span><input id="djCatalogFilter" type="search" placeholder="Search DJs" maxlength="100" aria-controls="guestDJList"></div>
@@ -81,7 +82,18 @@
   </section>
   <section id="directory" hidden>
     <h1 class="venue-guide-title" id="venueDirectoryTitle">Find a venue</h1>
-    <h2 class="venue-guide-title" id="guestVenueDirectoryTitle" hidden>Find a venue</h2>
+    <div id="venueQrPrompt" class="venue-qr-prompt" hidden>
+      <p>Scan the REQUESTLINE QR code in front of you, or search for your location below.</p>
+      <button id="openVenueScanner" type="button" class="venue-action">Scan QR Code</button>
+    </div>
+    <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
+      <form method="dialog" class="tip-close-form">
+        <button type="submit" aria-label="Close camera" autofocus>×</button>
+      </form>
+      <h2 id="venueQrTitle">Scan QR Code</h2>
+      <video id="venueQrVideo" muted playsinline hidden></video>
+      <p id="venueQrStatus" role="status"></p>
+    </dialog>
     <p id="venueSignIn" hidden><a href="/?view=dj">Sign in to register a DJ set.</a></p>
     <section class="venue-guide">
       <nav class="venue-switcher venue-browse-switcher" id="venueBrowseTabs" aria-label="Browse venues">

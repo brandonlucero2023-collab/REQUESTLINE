@@ -970,3 +970,9 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 
 .guest-profile-request { margin: .9rem 0 1rem; }
+
+.dj-sign-in { line-height: 1.2; text-align: center; }
+.venue-qr-prompt { margin-bottom: 1.2rem; }
+.venue-qr-prompt p { margin: 0 0 .75rem; }
+#venueQrVideo { display: block; width: 100%; max-height: 48vh; margin: .75rem 0; border-radius: .65rem; object-fit: cover; }
+#venueQrVideo[hidden] { display: none; }

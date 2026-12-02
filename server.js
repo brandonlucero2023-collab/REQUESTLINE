@@ -328,6 +328,10 @@ if(method==='GET'&&p==='/api/plan-links'){
     event:stripeLink(process.env.REQUESTLINE_EVENT_PAYMENT_LINK)
   });
 }
+if (method === 'GET' && p === '/qr-decoder.js') {
+  res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=86400'});
+  return fs.createReadStream(require.resolve('jsqr')).pipe(res);
+}
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
@@ -342,6 +346,7 @@ const brandAssets = {
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
   '/home-slides.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
+  '/venue-qr-scanner.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',
   '/social/tiktok.svg': 'image/svg+xml',
   '/social/facebook.svg': 'image/svg+xml',
