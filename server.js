@@ -1,3 +1,4 @@
+const {trackPreview} = require('./track-preview');
 const {formatNowPlaying} = require('./track-display');
 const {searchAbcVenues, listingIdentity, browseCaliforniaVenues} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
@@ -381,6 +382,12 @@ if (method === 'GET' && p === '/api/djs') {
   })).sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
   return send(res, 200, {djs});
 }
+if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
+  const dj = db.djs.find(item => item.slug === p.split('/')[3]);
+  const track = formatNowPlaying(dj?.nowPlaying);
+  const preview = await trackPreview(track);
+  return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
+}
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
@@ -607,5 +614,5 @@ async function expireRequestSms() {
 setInterval(() => {
   queue = queue.then(expireRequestSms).catch(() => console.error('Could not expire request SMS details'));
 }, smsRateWindow).unref();
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url.startsWith('/api/track-preview/') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});

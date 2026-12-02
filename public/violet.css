@@ -851,3 +851,20 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .track-meter i:nth-child(3) { height: 50%; animation-delay: -.2s; }
 @keyframes track-meter { from { transform: scaleY(.4); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .track-meter i { animation: none; } }
+
+.track-preview { grid-column: 1 / -1; }
+.track-preview summary {
+  width: fit-content;
+  padding: .5rem .75rem;
+  border: 1px solid #925aa1;
+  border-radius: .65rem;
+  color: #ffe7ff;
+  background: #28142e;
+  cursor: pointer;
+  font-size: .8rem;
+  font-weight: 700;
+  list-style: none;
+}
+.track-preview summary::-webkit-details-marker { display: none; }
+.track-preview summary:focus-visible { outline: 2px solid #f1a1ff; outline-offset: 3px; }
+.track-preview iframe { color-scheme: normal; display: block; width: 100%; height: 175px; margin-top: .65rem; border: 0; border-radius: .65rem; }
