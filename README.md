@@ -20,8 +20,10 @@ Open http://localhost:3000. Create separate DJ profiles, each with a unique hand
 ## Bridge setup
 
 The signed-in **Now playing → Companion setup** page downloads an account-paired
-Serato Remote companion. Unzip it, install Node.js 22 if needed and open the
-Mac or Windows launcher before Serato DJ Pro. The companion listens for local
+Serato Remote companion. Unzip it and open the Mac or Windows launcher
+before Serato DJ Pro. The Mac launcher can download and verify a portable
+Node.js 22 runtime. Windows requires an existing Node.js 22 installation.
+The companion listens for local
 playhead and channel fader updates. It sends only the selected track title and
 artist to REQUESTLINE. The ZIP contains a DJ-specific bridge credential and
 must stay private.
