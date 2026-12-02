@@ -9,7 +9,7 @@ const useBrevo = Boolean(brevoKey && brevoSender);
 const emailKey = useBrevo ? brevoKey : resendKey;
 const channels = {email: useBrevo || Boolean(resendKey && resendSender), sms: smsAvailable};
 const tenMinutes = 600000;
-const resetNotice = 'If that username has a verified recovery contact for this option, we’ll send a code.';
+const resetNotice = 'If that sign-in has a verified recovery contact for this option, we’ll send a code.';
 const codeError = 'That code is invalid or expired. Request a new code and try again.';
 const limits = new Map();
 
@@ -26,11 +26,19 @@ function verifyPassword(dj, password) {
   return hash.length === expected.length && timingSafeEqual(Buffer.from(hash), Buffer.from(expected));
 }
 
-function normalizeContact(channel, value) {
-  if (channel === 'sms') return smsNumber(value);
+function normalizeAccountEmail(value) {
   if (typeof value !== 'string') return null;
-  const email = value.trim();
+  const email = value.trim().toLowerCase();
   return email.length <= 254 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) ? email : null;
+}
+
+function findEmailAccount(djs, email) {
+  const matches = djs.filter(dj => normalizeAccountEmail(dj.recoveryContacts?.email) === email);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function normalizeContact(channel, value) {
+  return channel === 'sms' ? smsNumber(value) : normalizeAccountEmail(value);
 }
 
 function maskContact(channel, value) {
@@ -85,6 +93,7 @@ async function deliver(channel, contact, code, purpose) {
       redirect: 'error'
     });
     await response.body?.cancel();
+    if (!response.ok) console.error('Recovery email provider returned HTTP ' + response.status);
     return response.ok;
   } catch {
     return false;
@@ -109,7 +118,10 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   if (!input || typeof input !== 'object' || Array.isArray(input)) return send(res, 400, {error: 'Invalid request'});
   const channel = typeof input?.channel === 'string' && Object.hasOwn(channels, input.channel) ? input.channel : '';
   const source = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',').pop().trim().slice(0, 64);
-  const username = typeof input?.username === 'string' ? input.username.trim().toLowerCase() : '';
+  const identifier = typeof input.identifier === 'string' ? input.identifier.trim().toLowerCase()
+    : typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
+  const email = normalizeAccountEmail(identifier);
+  const validHandle = /^[a-z0-9-]{3,35}$/.test(identifier);
   const replace = async (dj, next) => saveState({...state, djs: state.djs.map(item => item === dj ? next : item)});
 
   if (route === 'setup') {
@@ -136,19 +148,27 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
       }
       return send(res, 400, {error: codeError});
     }
+    if (record.channel === 'email' && state.djs.some(dj => dj !== viewer &&
+      normalizeAccountEmail(dj.recoveryContacts?.email) === normalizeAccountEmail(record.contact))) {
+      return send(res, 409, {error: 'That email is already linked to a DJ account. Use another email.'});
+    }
     const next = {...viewer, recoveryContacts: {...viewer.recoveryContacts, [record.channel]: record.contact}};
     delete next.recoverySetup;
     delete next.recoveryReset;
     await replace(viewer, next);
-    return send(res, 200, {message: 'Recovery contact verified and saved.'});
+    return send(res, 200, {message: record.channel === 'email'
+      ? 'Email verified. You can now use it to sign in and reset your password.'
+      : 'Recovery contact verified and saved.'});
   }
 
-  const validUsername = /^[a-z0-9-]{3,35}$/.test(username);
+  const findAccount = () => email ? findEmailAccount(state.djs, email)
+    : state.djs.find(item => item.slug === identifier);
   if (route === 'start') {
-    if (limited('start:' + source, 10, tenMinutes) || limited('start-name:' + username.slice(0, 35), 4, tenMinutes) ||
-        !validUsername || !channels[channel]) return send(res, 200, {message: resetNotice});
+    if (limited('start:' + source, 10, tenMinutes) || (!email && !validHandle) ||
+        limited('start-account:' + createHash('sha256').update(identifier).digest('hex'), 4, tenMinutes) ||
+        (channel === 'email' && !email && input.identifier !== undefined) || !channels[channel]) return send(res, 200, {message: resetNotice});
     send(res, 200, {message: resetNotice});
-    const dj = state.djs.find(item => item.slug === username);
+    const dj = findAccount();
     const contact = dj?.recoveryContacts?.[channel];
     if (contact && (!dj.recoveryReset || Date.now() - dj.recoveryReset.created >= 60000)) {
       const {code, record} = challenge(dj, 'reset', channel);
@@ -163,12 +183,12 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   }
 
   if (route === 'finish') {
-    if (limited('finish:' + source, 30, tenMinutes) || !validUsername) return send(res, 400, {error: codeError});
+    if (limited('finish:' + source, 30, tenMinutes) || (!email && !validHandle)) return send(res, 400, {error: codeError});
     const password = input?.password;
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
       return send(res, 400, {error: 'Choose a password between 8 and 128 characters.'});
     }
-    const dj = state.djs.find(item => item.slug === username);
+    const dj = findAccount();
     const record = dj?.recoveryReset;
     if (!dj || !validCode(dj, 'reset', record, input.code)) {
       if (record && record.expires > Date.now() && record.tries < 5) {
@@ -187,4 +207,4 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   return send(res, 404, {error: 'Not found'});
 }
 
-module.exports = {handleRecovery, makePasswordHash, verifyPassword};
+module.exports = {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount};

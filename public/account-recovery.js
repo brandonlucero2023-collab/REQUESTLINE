@@ -9,7 +9,9 @@
   const verify = $('recoveryVerifyForm');
   const labels = {email: 'Email', sms: 'Text message'};
   const unavailable = 'Account recovery messaging is temporarily unavailable.';
-  let resetUsername;
+  let resetIdentifier;
+  let newAccount = false;
+  let pendingEmail;
 
   function setChannels(select, channels) {
     const methods = Object.keys(labels).filter(channel => channels[channel]);
@@ -22,9 +24,22 @@
     const isEmail = $('setupChannel').value === 'email';
     input.type = isEmail ? 'email' : 'tel';
     input.autocomplete = isEmail ? 'email' : 'tel';
-    $('setupContactLabel').textContent = isEmail ? 'Private recovery email' : 'Your US mobile number';
+    $('setupContactLabel').textContent = isEmail ? 'Private sign-in email' : 'Your US mobile number';
     input.value = '';
   }
+
+  function setResetIdentifier() {
+    const email = $('resetChannel').value === 'email';
+    const input = $('resetUsername');
+    input.type = email ? 'email' : 'text';
+    input.autocomplete = email ? 'email' : 'username';
+    input.maxLength = email ? 254 : 35;
+    $('resetIdentifierLabel').textContent = email ? 'Sign-in email' : 'DJ handle';
+    const login = $('loginId').value.trim();
+    input.value = login.includes('@') === email ? login : '';
+    resetFinish.hidden = true;
+  }
+  $('resetChannel').onchange = setResetIdentifier;
 
   async function submit(event, message, action) {
     event.preventDefault();
@@ -50,16 +65,16 @@
     try {
       const {channels} = await api('/api/recovery/options');
       resetStart.hidden = !setChannels($('resetChannel'), channels);
-      $('resetUsername').value = $('slug').value;
-      status.textContent = resetStart.hidden ? unavailable : 'Use the recovery email or number you verified in your DJ settings.';
+      setResetIdentifier();
+      status.textContent = resetStart.hidden ? unavailable : 'Enter the email you use to sign in, or use your verified text recovery option.';
     } catch (error) {
       status.textContent = error.message;
     }
   };
 
   resetStart.onsubmit = event => submit(event, status, async () => {
-    resetUsername = $('resetUsername').value.trim();
-    const result = await api('/api/recovery/start', 'POST', {username: resetUsername, channel: $('resetChannel').value});
+    resetIdentifier = $('resetUsername').value.trim();
+    const result = await api('/api/recovery/start', 'POST', {identifier: resetIdentifier, channel: $('resetChannel').value});
     status.textContent = result.message;
     resetFinish.hidden = false;
     $('resetCode').focus();
@@ -67,12 +82,12 @@
 
   resetFinish.onsubmit = event => submit(event, status, async () => {
     const result = await api('/api/recovery/finish', 'POST', {
-      username: resetUsername, code: $('resetCode').value, password: $('resetPassword').value
+      identifier: resetIdentifier, code: $('resetCode').value, password: $('resetPassword').value
     });
     resetStart.hidden = true;
     resetFinish.hidden = true;
     resetFinish.reset();
-    $('slug').value = resetUsername;
+    $('loginId').value = resetIdentifier;
     $('password').value = '';
     authMode('login');
     status.textContent = result.message;
@@ -83,32 +98,54 @@
     const saved = Object.keys(labels).filter(channel => contacts[channel]).map(channel => labels[channel] + ' · ' + contacts[channel]);
     $('recoveryContacts').textContent = saved.length
       ? saved.join('  /  ')
-      : 'Add a private recovery contact while you’re signed in.';
+      : 'Verify your email to use it for sign-in and password reset.';
     setup.hidden = !setChannels($('setupChannel'), channels);
     if (setup.hidden) setupStatus.textContent = unavailable;
     else setContactInput();
   }
 
   settings.addEventListener('toggle', async () => {
-    if (!settings.open) return;
+    if (!settings.open || newAccount) return;
     setupStatus.textContent = '';
     try { await loadSettings(); }
     catch (error) { setupStatus.textContent = error.message; }
   });
   $('setupChannel').onchange = setContactInput;
 
-  setup.onsubmit = event => submit(event, setupStatus, async () => {
-    const result = await api('/api/recovery/setup', 'POST', {
-      channel: $('setupChannel').value, contact: $('setupContact').value, password: $('setupPassword').value
-    });
+  async function sendVerification(channel, contact, password) {
+    const result = await api('/api/recovery/setup', 'POST', {channel, contact, password});
+    pendingEmail = channel === 'email' ? contact.trim() : undefined;
     $('setupPassword').value = '';
     setupStatus.textContent = result.message;
     verify.hidden = false;
     $('setupCode').focus();
-  });
+  }
+
+  window.enrollSignInEmail = async (email, password) => {
+    newAccount = true;
+    settings.open = true;
+    settings.scrollIntoView({block: 'start'});
+    try {
+      await loadSettings();
+      if (setup.hidden || ![...$('setupChannel').options].some(option => option.value === 'email')) return;
+      $('setupChannel').value = 'email';
+      setContactInput();
+      $('setupContact').value = email;
+      await sendVerification('email', email, password);
+    } catch (error) {
+      setupStatus.textContent = error.message;
+    }
+  };
+
+  setup.onsubmit = event => submit(event, setupStatus, () =>
+    sendVerification($('setupChannel').value, $('setupContact').value, $('setupPassword').value));
 
   verify.onsubmit = event => submit(event, setupStatus, async () => {
     const result = await api('/api/recovery/verify-contact', 'POST', {code: $('setupCode').value});
+    if (pendingEmail && localStorage.getItem('rl_token')) localStorage.setItem('rl_login', pendingEmail);
+    pendingEmail = undefined;
+    if (newAccount && returnToVenue()) return;
+    newAccount = false;
     verify.hidden = true;
     verify.reset();
     await loadSettings();

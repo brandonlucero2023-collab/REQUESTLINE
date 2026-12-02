@@ -2,7 +2,7 @@ const {searchAbcVenues, listingIdentity} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
 const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
-const {handleRecovery, makePasswordHash, verifyPassword} = require('./account-recovery');
+const {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount} = require('./account-recovery');
 const {passReasons, guestOutcome} = require('./request-outcomes');
 const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText} = require('./request-sms');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
@@ -350,7 +350,18 @@ if (p.startsWith('/api/recovery/')) {
   });
 }
 if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name, a 3+ character handle and an 8–128 character password'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
-if(method==='POST'&&p==='/api/login'){let b=await body(req),d=db.djs.find(x=>x.slug===String(b.slug||'').toLowerCase());if(!verifyPassword(d,b.password))return send(res,401,{error:'Invalid credentials'});d.token=token();await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if (method === 'POST' && p === '/api/login') {
+  const input = await body(req);
+  const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
+  const email = normalizeAccountEmail(identifier);
+  const dj = email ? findEmailAccount(db.djs, email) : db.djs.find(item => item.slug === identifier);
+  if (!verifyPassword(dj, input?.password)) return send(res, 401, {error: 'Invalid email or password'});
+  const nextDJ = {...dj, token: token()};
+  const nextState = {...db, djs: db.djs.map(item => item === dj ? nextDJ : item)};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {token: nextDJ.token, dj: publicDJ(nextDJ)});
+}
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
