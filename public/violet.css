@@ -642,13 +642,14 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   }
 
   .signed-in-dj #landingStage { display: none; }
-  body.home.signed-in-dj header {
-    justify-content: flex-start;
-    min-height: 48px;
+  body.home.signed-in-dj .home-menu-header {
     margin: 0 0 16px;
-    padding-inline-start: 54px;
+    padding-inline: 54px;
   }
-  .signed-in-dj header .brand-lockup { width: 182px; }
+
+  .signed-in-dj .home-menu-header .brand-lockup {
+    width: clamp(232px, 23vw, 280px);
+  }
 
   .signed-in-dj .desktop-dj-bar {
     display: flex;
