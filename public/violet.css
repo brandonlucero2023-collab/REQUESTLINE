@@ -730,10 +730,13 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
   .dj-workspace[data-desktop-current="overview"] {
     grid-template-columns: minmax(0, 1fr) minmax(250px, .52fr);
-    grid-template-areas: 'counts track' 'queue track' 'queue quick' 'queue news';
-    grid-template-rows: 100px auto auto 1fr;
+    grid-template-areas: 'counts qr' 'queue qr' 'queue track' 'queue quick' 'queue news';
+    grid-template-rows: 100px auto auto auto 1fr;
   }
   [data-desktop-current="overview"] .dj-workspace-counts { grid-area: counts; }
+  [data-desktop-current="overview"] .dj-workspace-qr { grid-area: qr; }
+  [data-desktop-current="overview"] .dj-workspace-qr .qr { width: 152px; }
+  [data-desktop-current="overview"] .dj-workspace-qr .link { overflow-wrap: anywhere; }
   [data-desktop-current="overview"] .dj-workspace-track { grid-area: track; }
   [data-desktop-current="overview"] .desktop-quick-actions { grid-area: quick; }
   [data-desktop-current="overview"] .dj-workspace-announcements { grid-area: news; }
