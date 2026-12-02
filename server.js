@@ -496,7 +496,11 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
   const {zipSync, strToU8} = require('fflate');
   const directory = path.join(__dirname, 'serato-bridge');
   const files = Object.fromEntries(
-    ['bridge.cjs', 'package.json', 'package-lock.json', 'Start-REQUESTLINE.command', 'Start-REQUESTLINE.cmd']
+    [
+      'bridge.cjs', 'package.json', 'package-lock.json',
+      'Start-REQUESTLINE.command', 'Start-REQUESTLINE.cmd',
+      'Enable-REQUESTLINE-Background.command', 'Disable-REQUESTLINE-Background.command'
+    ]
       .map(name => {
         const mode = name.endsWith('.command') ? 0o100755 : 0o100644;
         return [name, [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];

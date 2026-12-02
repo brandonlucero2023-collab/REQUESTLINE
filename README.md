@@ -28,6 +28,13 @@ playhead and channel fader updates. It sends only the selected track title and
 artist to REQUESTLINE. The ZIP contains a DJ-specific bridge credential and
 must stay private.
 
+On Mac, close the manual bridge window and run
+`Enable-REQUESTLINE-Background.command` once. The companion runs under your Mac
+account at login. Open Serato after setup. Run
+`Disable-REQUESTLINE-Background.command` to stop the agent and remove its login
+entry. Background output is in
+`~/Library/Application Support/REQUESTLINE/Serato Companion/companion.log`.
+
 ### Manual publishing and exporter files
 
 Open **Now playing → Companion setup** from the signed-in DJ dashboard.

@@ -44,11 +44,16 @@
       <p>The desktop companion sends the song and artist when a Serato deck is playing with its channel fader up.</p>
       <ol>
         <li>Download and unzip your paired companion.</li>
-        <li>On Mac, open <strong>Start-REQUESTLINE.command</strong>. First launch can download Node.js automatically. On Windows, install <a href="https://nodejs.org/dist/latest-v22.x/">Node.js 22</a> if needed, then open <strong>Start-REQUESTLINE.cmd</strong>.</li>
-        <li>Open or restart Serato DJ Pro on the same computer. Keep the companion window open while you play.</li>
+        <li>On Mac, close any old companion window and open <strong>Enable-REQUESTLINE-Background.command</strong> once. REQUESTLINE starts at Mac login and runs without a Terminal window.</li>
+        <li>On Windows, install <a href="https://nodejs.org/dist/latest-v22.x/">Node.js 22</a> if needed, then open <strong>Start-REQUESTLINE.cmd</strong> and leave it running.</li>
+        <li>Open or restart Serato DJ Pro on the same computer.</li>
       </ol>
       <button type="button" id="downloadSerato">Download paired companion</button>
       <p id="downloadStatus" class="status" role="status"></p>
+      <details>
+        <summary>Mac startup options</summary>
+        <p>Use <strong>Disable-REQUESTLINE-Background.command</strong> to turn off automatic startup, or <strong>Start-REQUESTLINE.command</strong> to run the bridge in Terminal with background startup off.</p>
+      </details>
     </section>
 
     <section aria-labelledby="manualHeading">

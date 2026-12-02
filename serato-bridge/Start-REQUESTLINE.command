@@ -35,6 +35,8 @@ install_portable_node() {
   fi
   tar -xzf "$temp_dir/$archive" -C "$temp_dir" || return 1
   mv -- "$temp_dir/${archive%.tar.gz}" "$runtime_dir" || return 1
+  rm -rf -- "$temp_dir"
+  trap - EXIT
 }
 
 runtime_version=v22.23.5
@@ -54,4 +56,5 @@ export PATH="$(dirname -- "$node_bin"):$PATH"
 if [ ! -f node_modules/serato-connect/dist/remote/client.js ] || [ ! -d node_modules/bonjour-service ]; then
   "$node_bin" "$npm_cli" ci --ignore-scripts --no-audit --no-fund || exit 1
 fi
-"$node_bin" bridge.cjs
+if [ "${1:-}" = --prepare ]; then exit 0; fi
+exec "$node_bin" bridge.cjs
