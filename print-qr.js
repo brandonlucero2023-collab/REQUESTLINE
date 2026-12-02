@@ -1,6 +1,7 @@
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
+const {listingIdentity} = require('./abc-venues');
 
 const assets = path.join(__dirname, 'assets');
 const pizzaLogo = {file: 'pizza.png', background: '#111111'};
@@ -21,6 +22,40 @@ const venueLogos = new Map([
   ['$3.99 pizza co. #3', pizzaLogo],
   ['$3.99 pizza co #5', pizzaLogo]
 ]);
+
+// Local businesses are tied to a location so a similarly named venue cannot inherit their artwork.
+const locationLogos = new Map([
+  // https://amorytequila.com/
+  [{name: 'Amor y Tequila', address: '224 E 3rd St, Santa Ana, CA 92701'}, {file: 'amor-y-tequila.png', background: '#111111'}],
+  // https://sunsetsbar.com/sunsets-capistrano-beach/contact.php
+  [{name: 'Sunsets Bar & Grill', address: '34700 Pacific Coast Hwy, Capistrano Beach, CA 92624'}, {file: 'sunsets.png', background: '#111111'}]
+].map(([venue, logo]) => [listingIdentity(venue), logo]));
+
+// Match directory DBA variants for brands that use the same artwork at multiple locations.
+const chainLogos = [
+  // https://commons.wikimedia.org/wiki/File:AB_Brand_Refresh_Logo_R.png
+  [/^applebee'?s(?: (?:neighborhood )?(?:grill (?:& |and )?bar|bar (?:& |and )?grill|restaurant(?: & bar)?))?(?: #?\d+(?: inc)?)?$/i, 'applebees.png'],
+  // https://commons.wikimedia.org/wiki/File:BJ%27s_Restaurants_logo.svg
+  [/^bj'?s (?:restaurant (?:& |and )?brewhouse|brewhouse & restaurant)$/i, 'bjs.png'],
+  // https://commons.wikimedia.org/wiki/File:Chili%27s_Logo.svg
+  [/^chili'?s(?: (?:hamburger )?(?:grill (?:& |and )?bar|bar (?:& |and )?grill))?(?: #?\d+)?$/i, 'chilis.png'],
+  // https://commons.wikimedia.org/wiki/File:Dave_%26_Buster%27s_2020.svg
+  [/^dave (?:&|and) buster'?s$/i, 'dave-busters.png'],
+  // https://commons.wikimedia.org/wiki/File:Yard_House_logo.png
+  [/^yard house(?: (?:restaurant|irvine spectrum|pasadena|rancho cucamonga|rancho mirage|san diego))?(?: #?\d+)?$/i, 'yard-house.png']
+];
+
+function findVenueCardLogo(venue) {
+  const locationLogo = locationLogos.get(listingIdentity(venue));
+  if (locationLogo) return locationLogo;
+
+  const name = venue.name.trim().replaceAll('’', "'").replace(/\s+/g, ' ');
+  const existingLogo = venueLogos.get(name.toLowerCase());
+  if (existingLogo) return existingLogo;
+
+  const chain = chainLogos.find(([pattern]) => pattern.test(name));
+  if (chain) return {file: chain[1], background: '#FFFFFF'};
+}
 
 function createPdf(title) {
   const doc = new PDFDocument({
@@ -100,7 +135,7 @@ function buildVenueCard(venue, requestUrl, uploadedLogo) {
   });
   doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
-  const logo = uploadedLogo || venueLogos.get(venue.name.toLowerCase());
+  const logo = uploadedLogo || findVenueCardLogo(venue);
   const identityWidth = logo ? 320 : 492;
   const identity = {width: identityWidth, align: logo ? 'left' : 'center'};
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
