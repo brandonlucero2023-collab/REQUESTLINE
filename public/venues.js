@@ -11,6 +11,7 @@ const guestActions = {
   tip: ['Tip the DJ', 'guestTip']
 };
 const guestAction = Object.hasOwn(guestActions, pageParams.get('action')) ? pageParams.get('action') : null;
+const showDJPicker = guestAction === 'request' || guestAction === 'birthday';
 const session = localStorage.getItem('rl_token') || sessionStorage.getItem('rl_token');
 const status = element('venueStatus');
 const search = element('venueFilter');
@@ -82,6 +83,12 @@ function venueUrl(id) {
   url.searchParams.set('venue', id);
   if (guestAction) url.searchParams.set('action', guestAction);
   return url;
+}
+
+function guestDJUrl(slug, setId, action = guestAction) {
+  const params = new URLSearchParams({dj: slug});
+  if (setId) params.set('set', setId);
+  return '/?' + params + (action ? '#' + guestActions[action][1] : '');
 }
 
 function addText(container, tag, text) {
@@ -508,7 +515,7 @@ function venueDJCard(container, set, active = false) {
   const details = document.createElement('div');
   details.className = 'venue-dj-details';
   const name = addText(details, active ? 'strong' : 'a', set.dj.name);
-  if (!active) name.href = '/?' + new URLSearchParams({dj: set.dj.slug});
+  if (!active) name.href = guestDJUrl(set.dj.slug, null, showDJPicker ? guestAction : null);
   if (set.dj.headline) addText(details, 'p', set.dj.headline);
   addText(details, 'p', setTimeRange(set)).className = 'small';
   if (set.dj.bio) addText(details, 'p', set.dj.bio);
@@ -690,7 +697,7 @@ async function loadGuestVenue() {
       venueDJCard(live, active, true);
       const request = addText(live, 'a', guestAction ? guestActions[guestAction][0] : 'Open DJ requests');
       request.className = 'venue-action';
-      request.href = '/?' + new URLSearchParams({dj: active.dj.slug, set: active.id}) + (guestAction ? '#' + guestActions[guestAction][1] : '');
+      request.href = guestDJUrl(active.dj.slug, active.id);
     } else {
       addText(live, 'h2', 'Playing now');
       addText(live, 'p', 'No DJ is checked in right now.');
@@ -719,7 +726,7 @@ function renderVenueRoster({venue, roster, signedIn, joined}) {
     const row = document.createElement('div');
     row.className = 'venue-set-row';
     const profile = addText(row, 'a', dj.name);
-    profile.href = '/?' + new URLSearchParams({dj: dj.slug});
+    profile.href = guestDJUrl(dj.slug, null, showDJPicker ? guestAction : null);
     if (dj.headline) addText(row, 'p', dj.headline);
     members.append(row);
   }
@@ -768,8 +775,35 @@ async function openMapVenue() {
   element('mapVenueProfile').hidden = false;
 }
 
+async function loadGuestDJs() {
+  const feedback = element('guestDJStatus');
+  const list = element('guestDJList');
+  element('guestDJDirectory').hidden = false;
+  element('venueDirectoryTitle').hidden = true;
+  element('guestVenueDirectoryTitle').hidden = false;
+  feedback.textContent = 'Loading DJs…';
+  try {
+    const {djs} = await venueApi('/api/djs');
+    for (const dj of djs) {
+      const row = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = guestDJUrl(dj.slug);
+      addText(link, 'strong', dj.name);
+      addText(link, 'span', '@' + dj.slug);
+      if (!dj.requestsOpen) addText(link, 'span', 'Requests closed');
+      row.append(link);
+      list.append(row);
+    }
+    list.hidden = !djs.length;
+    feedback.textContent = djs.length ? '' : 'No DJs have signed up yet.';
+  } catch {
+    feedback.textContent = 'Could not load DJs. Refresh to try again.';
+  }
+}
+
 async function openDirectory() {
   element('directory').hidden = false;
+  if (showDJPicker) loadGuestDJs();
   await loadDirectory();
   if (preselectedVenue) selectVenue(preselectedVenue);
   if (session) {
@@ -793,6 +827,12 @@ async function openDirectory() {
     }
   }
   element('venueSignIn').hidden = false;
+}
+
+if (guestAction) {
+  const backUrl = '/venues?' + new URLSearchParams({action: guestAction});
+  element('venueBack').href = backUrl;
+  element('mapVenueBack').href = backUrl;
 }
 
 if (pageVenue) {

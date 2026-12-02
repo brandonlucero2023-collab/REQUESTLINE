@@ -456,6 +456,20 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .venue-actions [hidden] { display: none; }
 .venue-roster a:not(.venue-action) { font-weight: 750; }
 
+#guestDJStatus:empty { display: none; }
+.guest-dj-list {
+  max-height: min(15rem, 40vh); overflow-y: auto; list-style: none;
+  margin: 12px 0 0; padding: 4px; border: 1px solid var(--edge); border-radius: 12px;
+}
+.guest-dj-list li + li { border-top: 1px solid var(--edge); }
+.guest-dj-list a {
+  display: grid; gap: 3px; min-height: 50px; padding: 9px 10px; border-radius: 8px;
+  color: var(--silver); text-decoration: none; overflow-wrap: anywhere;
+}
+.guest-dj-list a:hover, .guest-dj-list a:focus-visible { background: #36203f; }
+.guest-dj-list a:focus-visible { outline: 2px solid var(--neon); outline-offset: -2px; }
+.guest-dj-list span { color: #d4bede; font-size: 13px; }
+
 .venue-guide-title { margin-bottom: 16px !important; }
 .venue-guide { padding: 14px clamp(12px, 3.5vw, 22px); border: 1px solid #533263; border-radius: 22px; background: linear-gradient(145deg, #221229, #0d0912 65%); }
 .venue-switcher { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 12px 0 16px; border-radius: 14px; background: #130c19; border: 1px solid #533263; }

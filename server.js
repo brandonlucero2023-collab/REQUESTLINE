@@ -364,6 +364,14 @@ if (method === 'POST' && p === '/api/login') {
   db = nextState;
   return send(res, 200, {token: nextDJ.token, dj: publicDJ(nextDJ)});
 }
+if (method === 'GET' && p === '/api/djs') {
+  const djs = db.djs.map(dj => ({
+    name: dj.name,
+    slug: dj.slug,
+    requestsOpen: dj.requestsOpen !== false
+  })).sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  return send(res, 200, {djs});
+}
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
