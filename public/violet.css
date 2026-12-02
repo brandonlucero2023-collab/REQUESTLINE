@@ -903,28 +903,26 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .guest-support-action:hover { background: #ffe9fb; }
 .guest-support-action:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
-.home-menu-header:has(.dj-sign-in:not([hidden])) {
-  padding-inline: 88px;
-  min-height: 48px;
-}
 .dj-sign-in {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 50%;
-  translate: 0 -50%;
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
+  justify-content: center;
+  gap: .6rem;
   min-height: 44px;
-  padding: 0 .65rem;
+  margin: 0 auto .95rem;
+  padding: .6rem .9rem;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: 12px;
   color: var(--silver);
-  background: #1c0e23;
-  font-size: .78rem;
+  background: linear-gradient(140deg, #30163c, #1a0e23);
+  font-size: .86rem;
   font-weight: 750;
   text-decoration: none;
-  white-space: nowrap;
 }
+.dj-sign-in:hover { border-color: var(--neon); }
+.dj-sign-in span { color: #e9aaf8; }
 .dj-sign-in[hidden], .guest-home-hero[hidden] { display: none; }
 .guest-home-hero::before {
   background: linear-gradient(90deg, #100818f2 12%, #100818c9 65%, #10081877),
@@ -971,7 +969,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
 .guest-profile-request { margin: .9rem 0 1rem; }
 
-.dj-sign-in { line-height: 1.2; text-align: center; }
 .venue-qr-prompt { margin-bottom: 1.2rem; }
 .venue-qr-prompt p { margin: .65rem 0 0; }
 .venue-qr-prompt .venue-qr-primary {
