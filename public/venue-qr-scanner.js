@@ -3,8 +3,8 @@
   const dialog = document.getElementById('venueQrScanner');
   const video = document.getElementById('venueQrVideo');
   const status = document.getElementById('venueQrStatus');
-  const action = new URLSearchParams(location.search).get('action');
-  if (!['request', 'birthday'].includes(action)) return;
+  const action = button?.dataset.scanAction || new URLSearchParams(location.search).get('action');
+  if (!button || !dialog || !video || !status || !['request', 'birthday'].includes(action)) return;
 
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', {willReadFrequently: true});
@@ -73,7 +73,9 @@
     timer = setTimeout(() => scan(readQr, version), 180);
   }
 
-  button.addEventListener('click', async () => {
+  button.addEventListener('click', async event => {
+    if (typeof dialog.showModal !== 'function') return;
+    event.preventDefault();
     const version = ++attempt;
     dialog.showModal();
     status.textContent = 'Allow camera access to scan the code.';

@@ -955,6 +955,13 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   text-align: center;
   text-decoration: none;
 }
+.guest-home-actions .guest-home-scan {
+  grid-column: 1 / -1;
+  min-height: 50px;
+  border-color: #d998e9;
+  background: #341740;
+}
+.guest-home-actions .guest-home-scan:hover { background: #4b235c; }
 .guest-home-actions .guest-home-primary {
   grid-column: 1 / -1;
   justify-content: space-between;
