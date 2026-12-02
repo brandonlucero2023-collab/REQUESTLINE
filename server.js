@@ -1,3 +1,4 @@
+const {formatNowPlaying} = require('./track-display');
 const {searchAbcVenues, listingIdentity, browseCaliforniaVenues} = require('./abc-venues');
 const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = require('./venues');
 const {handleDirections} = require('./venue-directions');
@@ -14,7 +15,7 @@ const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:d.nowPlaying||null,tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -577,7 +578,7 @@ if (method === 'PATCH' && p.startsWith('/api/requests/')) {
   }
   return send(res, 200, {ok: true, smsStatus: updated.smsStatus});
 }
-if(method==='POST'&&p==='/api/now-playing'){let b=await body(req);d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion/manual'};await save();return send(res,200,{ok:true})}}
+if(method==='POST'&&p==='/api/now-playing'){let b=await body(req);d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion/manual'};await save();return send(res,200,{ok:true})}}
 if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   const secret = process.env.ADMIN_KEY;
   if (!secret || req.headers['x-admin-key'] !== secret) return send(res, 401, {error: 'Admin key required'});
@@ -590,7 +591,7 @@ if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   });
 }
 if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});if(method==='GET'&&p==='/api/admin/overview')return send(res,200,{djs:db.djs.map(publicDJ),bookings:db.bookings,announcements:db.announcements});if(method==='POST'&&p==='/api/admin/announcements'){let b=await body(req),title=String(b.title||'').trim().slice(0,120),message=String(b.message||'').trim().slice(0,1000);if(!title||!message)return send(res,400,{error:'Title and message required'});let a={id:token(),title,message,published:true,created:Date.now()};db.announcements.push(a);await save();return send(res,200,{announcement:a})}if(method==='DELETE'&&p.startsWith('/api/admin/announcements/')){db.announcements=db.announcements.filter(a=>a.id!==p.split('/')[4]);await save();return send(res,200,{ok:true})}}
-if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,120),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
 // Expire stored phone numbers from requests the DJ has not accepted in time.
