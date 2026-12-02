@@ -973,7 +973,17 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 
 .dj-sign-in { line-height: 1.2; text-align: center; }
 .venue-qr-prompt { margin-bottom: 1.2rem; }
-.venue-qr-prompt p { margin: 0 0 .75rem; }
+.venue-qr-prompt p { margin: .65rem 0 0; }
+.venue-qr-prompt .venue-qr-primary {
+  display: flex;
+  width: 100%;
+  gap: .6rem;
+  min-height: 48px;
+  border-color: #efd1ff;
+  background: #efd1ff;
+  color: #200d2a;
+  font-weight: 800;
+}
 #venueQrVideo { display: block; width: 100%; max-height: 48vh; margin: .75rem 0; border-radius: .65rem; object-fit: cover; }
 #venueQrVideo[hidden] { display: none; }
 

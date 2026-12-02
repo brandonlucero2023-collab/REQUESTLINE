@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTLINE</title>
-  <link rel="stylesheet" href="/violet.css?v=qr-first">
+  <link rel="stylesheet" href="/violet.css?v=scan-at-location">
   <script src="/venues.js?v=guest-requests" defer></script>
   <script src="/venue-qr-scanner.js?v=1" defer></script>
 </head>
@@ -83,8 +83,10 @@
   <section id="directory" hidden>
     <h1 class="venue-guide-title" id="venueDirectoryTitle">Find a venue</h1>
     <div id="venueQrPrompt" class="venue-qr-prompt" hidden>
-      <p>Scan the REQUESTLINE QR code in front of you, or search for your location below.</p>
-      <button id="openVenueScanner" type="button" class="venue-action">Scan QR Code</button>
+      <button id="openVenueScanner" type="button" class="venue-action venue-qr-primary" aria-haspopup="dialog">
+        <span aria-hidden="true">📷</span> Scan QR Code at Your Location
+      </button>
+      <p>Tap to open your camera and point it at the REQUESTLINE code. You can also search for your venue below.</p>
     </div>
     <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
       <form method="dialog" class="tip-close-form">
