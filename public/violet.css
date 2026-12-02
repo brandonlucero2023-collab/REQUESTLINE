@@ -970,7 +970,22 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   border-color: #efd1ff;
 }
 .guest-home-share, .guest-home-share-status { grid-column: 1 / -1; }
-.guest-home-share:hover { background: #341740; }
+.guest-home-actions .guest-home-share {
+  justify-self: center;
+  min-height: 44px;
+  padding: .4rem .85rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.guest-home-actions .guest-home-share:hover {
+  color: var(--silver);
+  background: #21102d;
+}
 .guest-home-share-status {
   margin: 0;
   text-align: center;
