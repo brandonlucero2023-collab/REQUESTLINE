@@ -244,7 +244,7 @@
   <form id="usernameForm">
     <label for="editUsername">Public DJ username</label>
     <input id="editUsername" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="officialwillied" required>
-    <p class="small">3–35 letters, numbers or hyphens. No website links. Previous QR codes and links will continue to work.</p>
+    <p class="small">3–35 letters, numbers or hyphens. Paste an Instagram profile link to extract its username. Previous QR codes and links will continue to work.</p>
     <button type="submit" class="primary">Save username</button>
     <p class="small" id="usernameSaveStatus" role="status" hidden></p>
   </form>
@@ -425,7 +425,7 @@ const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),
   $('forgotPassword').hidden = signup;
   $('authButton').textContent = signup ? 'Create my DJ profile' : 'Sign in';
   $('authHelp').textContent = signup
-    ? 'Choose a unique public username (3–35 letters, numbers or hyphens), not an Instagram URL. Your sign-in email stays private.'
+    ? 'Choose a unique public username (3–35 letters, numbers or hyphens) or paste an Instagram profile link. Your sign-in email stays private.'
     : 'Use your email and password. Existing DJs can use their DJ handle to sign in and verify an email.';
 }
 $('authForm').onsubmit = async event => {
@@ -532,6 +532,27 @@ function updateDJHandleLinks() {
   $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' +
     encodeURIComponent(location.origin + '/q/' + encodeURIComponent(current.slug));
   $('profilePhotoGuestLink').href = url();
+}
+
+function normalizeHandle(value) {
+  if (typeof value !== 'string') return null;
+  let handle = value.trim().toLowerCase();
+  // Match only a single Instagram profile path, never a post or external URL.
+  const profile = /^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([a-z0-9-]+)\/?(?:[?#][^\s]*)?$/.exec(handle);
+  if (profile) {
+    handle = profile[1];
+    if (['p','reel','reels','stories','explore','accounts','direct','about','developer','tv'].includes(handle)) return null;
+  } else {
+    handle = handle.replace(/^@/, '').replace(/^https?wwwinstagramcom(?=[a-z0-9-]{3,35}$)/, '');
+  }
+  return /^[a-z0-9-]{3,35}$/.test(handle) && !/^https?www/.test(handle) ? handle : null;
+}
+
+for (const id of ['slug', 'editUsername']) {
+  $(id).addEventListener('blur', () => {
+    const normalized = normalizeHandle($(id).value);
+    if (normalized) $(id).value = normalized;
+  });
 }
 
 $('usernameForm').addEventListener('submit', async event => {
