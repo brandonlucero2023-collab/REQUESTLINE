@@ -1306,7 +1306,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: linear-gradient(145deg, #512266, #281235);
   font-weight: 750;
 }
-#profilePhotoChange > span:first-child, .profile-social-emoji { margin-inline-end: .4em; }
+#profilePhotoChange > span:first-child { margin-inline-end: .4em; }
 
 .dj-alert-settings { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: .65rem 0; }
 .dj-alert-settings .btn, .dj-request-alert .btn { min-height: 44px; }
@@ -1334,3 +1334,12 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   .dj-request-alert { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
 }
 .guest-request-alert { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+
+.profile-edit-cards summary.guest-social { cursor: pointer; list-style: none; }
+.profile-edit-cards summary::-webkit-details-marker { display: none; }
+.profile-edit-cards summary .guest-social-details { flex: 1; }
+.profile-card-edit { color: #dda9f1; font-size: .8rem; font-weight: 700; }
+.profile-card-editor { padding: .1rem .75rem .7rem; }
+.profile-card-editor .btn { margin-top: .55rem; min-height: 44px; }
+.dj-alert-hint { color: var(--muted); }
+.dj-alert-settings [role="status"]:empty { display: none; }
