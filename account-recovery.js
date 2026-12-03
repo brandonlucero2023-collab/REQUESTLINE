@@ -162,7 +162,7 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   }
 
   const findAccount = () => email ? findEmailAccount(state.djs, email)
-    : state.djs.find(item => item.slug === identifier);
+    : require('./dj-handles').findByHandle(state.djs, identifier);
   if (route === 'start') {
     if (limited('start:' + source, 10, tenMinutes) || (!email && !validHandle) ||
         limited('start-account:' + createHash('sha256').update(identifier).digest('hex'), 4, tenMinutes) ||

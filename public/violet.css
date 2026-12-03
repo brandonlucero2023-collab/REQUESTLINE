@@ -1217,7 +1217,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   #dashboard .desktop-dj-actions { display: flex; flex-wrap: wrap; gap: 6px; }
   #dashboard .desktop-dj-actions .btn { min-height: 36px; padding: 7px 10px; font-size: 12px; }
   .signed-in-dj #dashboard .dj-mobile-tools {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px; margin: 16px 0 20px;
   }
   #dashboard .dj-mobile-tools button {

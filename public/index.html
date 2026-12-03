@@ -122,7 +122,7 @@
 <div id="auth" class="hidden">
 
 
-<div class="tabs"><button id="signupTab" class="active" onclick="authMode('signup')">Create DJ profile</button><button id="loginTab" onclick="authMode('login')">DJ sign in</button></div><div class="panel"><form id="authForm"><div id="nameWrap"><label>DJ name</label><input id="name" placeholder="Enter your DJ or stage name"></div><div id="handleWrap" hidden><label for="slug">Public DJ handle</label><input id="slug" autocapitalize="none" placeholder="your-unique-handle" pattern="[a-zA-Z0-9-]{3,35}" disabled></div><label id="loginIdLabel" for="loginId">Email address</label><input id="loginId" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="you@example.com" maxlength="254" required><label>Password (8+ characters)</label><input id="password" name="password" autocomplete="current-password" type="password" minlength="8" required><label style="display:flex;align-items:center;gap:9px"><input id="rememberMe" type="checkbox" checked style="width:auto"> Remember me on this device</label><button class="primary" id="authButton">Create my DJ profile</button><p class="small" id="authHelp">Already have an account? Select DJ sign in above.</p></form><button type="button" class="recovery-link" id="forgotPassword">Forgot password?</button></div></div><section id="dashboard" class="hidden"><div class="desktop-dj-bar">
+<div class="tabs"><button id="signupTab" class="active" onclick="authMode('signup')">Create DJ profile</button><button id="loginTab" onclick="authMode('login')">DJ sign in</button></div><div class="panel"><form id="authForm"><div id="nameWrap"><label>DJ name</label><input id="name" placeholder="Enter your DJ or stage name"></div><div id="handleWrap" hidden><label for="slug">Public DJ handle</label><input id="slug" autocapitalize="none" placeholder="your-unique-handle" spellcheck="false" disabled></div><label id="loginIdLabel" for="loginId">Email address</label><input id="loginId" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="you@example.com" maxlength="254" required><label>Password (8+ characters)</label><input id="password" name="password" autocomplete="current-password" type="password" minlength="8" required><label style="display:flex;align-items:center;gap:9px"><input id="rememberMe" type="checkbox" checked style="width:auto"> Remember me on this device</label><button class="primary" id="authButton">Create my DJ profile</button><p class="small" id="authHelp">Already have an account? Select DJ sign in above.</p></form><button type="button" class="recovery-link" id="forgotPassword">Forgot password?</button></div></div><section id="dashboard" class="hidden"><div class="desktop-dj-bar">
   <div class="desktop-dj-title">
     <h1>YOUR DJ DASHBOARD</h1>
     <p><span class="dj-avatar" aria-hidden="true">♫</span> <span id="desktopDJName"></span></p>
@@ -145,6 +145,7 @@
   <button type="button" data-desktop-tab="sets" aria-pressed="false">Venue sets</button>
   <button type="button" data-desktop-tab="profile" aria-pressed="false">Profile &amp; QR</button>
   <button type="button" data-desktop-tab="bookings" aria-pressed="false">Bookings</button>
+  <button type="button" data-desktop-tab="username" aria-pressed="false">Username</button>
   <button type="button" data-desktop-tab="settings" aria-pressed="false">Settings</button>
 </nav>
 
@@ -156,6 +157,10 @@
   <button type="button" data-desktop-open="bookings" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4"/></svg>
     <span>Bookings</span>
+  </button>
+  <button type="button" data-desktop-open="username" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>
+    <span>Username</span>
   </button>
   <button type="button" data-desktop-open="settings" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
@@ -232,7 +237,18 @@
   <p id="tonightStatus" role="status" hidden></p>
   <div id="tonightSets"></div>
   <a href="/venues#addVenueDetails">Open the venue directory</a>
-</section><div class="panel dj-workspace-qr" data-desktop-view="overview profile"><div class="dj-qr-hero"><img id="djQrCover" class="dj-qr-cover hidden" alt="" aria-hidden="true"><div class="dj-qr-hero-shade"></div><div class="dj-qr-hero-content"><div class="eyebrow">YOUR DJ PROFILE</div><h2 id="djTitle"></h2><img id="qr" class="qr" alt="Your unique request QR code"><div class="dj-qr-caption">SCAN • REQUEST • CONNECT</div></div></div><div class="link" id="guestLink"></div><div class="dj-connect-card"><div class="dj-connect-heading"><span class="dj-connect-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg></span><div><div class="eyebrow">REQUESTLINE CONNECT</div><h2>DIGITAL BUSINESS CARD</h2></div></div><p>One QR. All your socials, bookings, requests and contact details.</p><div class="dj-connect-actions"><a id="connectPreview" class="dj-connect-preview" target="_blank" rel="noopener"><span aria-hidden="true">◉</span> Preview card</a><button type="button" onclick="shareConnectCard()"><span aria-hidden="true">↗</span> Share my card</button></div><details class="dj-connect-phone"><summary style="cursor:pointer;color:#e3c7ff">Add to your phone</summary><p>Open your public card in Safari on iPhone, then Share → Add to Home Screen. On Android, open it in Chrome and choose Add to Home screen or Install app. These are web shortcuts, not native widgets.</p><p>Native iPhone and Android widgets and wallet passes require the future mobile app and issuer setup.</p></details></div><p><a href="/venues">Venue directory &amp; check-in</a></p><div class="actions"><button onclick="copyLink()">Copy request link</button><a class="print-qr" id="printQr" target="_blank" rel="noopener">Print QR PDF</a><button onclick="logout()">Sign out</button></div></div><div class="stats dj-workspace-counts" data-desktop-view="overview requests"><div><b id="pending">0</b><small>Pending requests</small></div><div><b id="total">0</b><small>Total requests</small></div></div><div class="panel dj-workspace-track" data-desktop-view="overview"><h2>Now playing <span class="status">●</span></h2><div id="nowPlaying" class="track-card" aria-live="polite">No track connected yet</div><div class="notice">Connect directly to Serato DJ Pro on Mac or Windows for automatic track updates.</div><div class="actions"><a href="/companion.html" target="_blank" rel="opener">Companion setup</a></div></div><div class="panel" data-desktop-view="settings"><h2>DJ settings</h2><label>DJ name</label><input id="editName"><button class="primary" onclick="saveSettings(this)">Save settings</button><p class="small" id="settingsSaveStatus" role="status" hidden></p></div><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Your tipping section</h2><p>Add your payment link to display a prominent tip button on your public QR page.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
+</section><div class="panel dj-workspace-qr" data-desktop-view="overview profile"><div class="dj-qr-hero"><img id="djQrCover" class="dj-qr-cover hidden" alt="" aria-hidden="true"><div class="dj-qr-hero-shade"></div><div class="dj-qr-hero-content"><div class="eyebrow">YOUR DJ PROFILE</div><h2 id="djTitle"></h2><img id="qr" class="qr" alt="Your unique request QR code"><div class="dj-qr-caption">SCAN • REQUEST • CONNECT</div></div></div><div class="link" id="guestLink"></div><div class="dj-connect-card"><div class="dj-connect-heading"><span class="dj-connect-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg></span><div><div class="eyebrow">REQUESTLINE CONNECT</div><h2>DIGITAL BUSINESS CARD</h2></div></div><p>One QR. All your socials, bookings, requests and contact details.</p><div class="dj-connect-actions"><a id="connectPreview" class="dj-connect-preview" target="_blank" rel="noopener"><span aria-hidden="true">◉</span> Preview card</a><button type="button" onclick="shareConnectCard()"><span aria-hidden="true">↗</span> Share my card</button></div><details class="dj-connect-phone"><summary style="cursor:pointer;color:#e3c7ff">Add to your phone</summary><p>Open your public card in Safari on iPhone, then Share → Add to Home Screen. On Android, open it in Chrome and choose Add to Home screen or Install app. These are web shortcuts, not native widgets.</p><p>Native iPhone and Android widgets and wallet passes require the future mobile app and issuer setup.</p></details></div><p><a href="/venues">Venue directory &amp; check-in</a></p><div class="actions"><button onclick="copyLink()">Copy request link</button><a class="print-qr" id="printQr" target="_blank" rel="noopener">Print QR PDF</a><button onclick="logout()">Sign out</button></div></div><div class="stats dj-workspace-counts" data-desktop-view="overview requests"><div><b id="pending">0</b><small>Pending requests</small></div><div><b id="total">0</b><small>Total requests</small></div></div><div class="panel dj-workspace-track" data-desktop-view="overview"><h2>Now playing <span class="status">●</span></h2><div id="nowPlaying" class="track-card" aria-live="polite">No track connected yet</div><div class="notice">Connect directly to Serato DJ Pro on Mac or Windows for automatic track updates.</div><div class="actions"><a href="/companion.html" target="_blank" rel="opener">Companion setup</a></div></div><section class="panel" data-desktop-view="username" aria-labelledby="usernameTitle">
+  <div class="eyebrow">YOUR PUBLIC IDENTITY</div>
+  <h2 id="usernameTitle">Edit username</h2>
+  <p class="small">Your unique @handle appears in Find a DJ and on your request link. Your sign-in email is unchanged.</p>
+  <form id="usernameForm">
+    <label for="editUsername">Public DJ username</label>
+    <input id="editUsername" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="officialwillied" required>
+    <p class="small">3–35 letters, numbers or hyphens. No website links. Previous QR codes and links will continue to work.</p>
+    <button type="submit" class="primary">Save username</button>
+    <p class="small" id="usernameSaveStatus" role="status" hidden></p>
+  </form>
+</section><div class="panel" data-desktop-view="settings"><h2>DJ settings</h2><button type="button" class="btn" data-desktop-open="username">Edit username ›</button><label>DJ name</label><input id="editName"><button class="primary" onclick="saveSettings(this)">Save settings</button><p class="small" id="settingsSaveStatus" role="status" hidden></p></div><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Your tipping section</h2><p>Add your payment link to display a prominent tip button on your public QR page.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2><button type="button" class="btn" data-desktop-open="username">Edit username ›</button>
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <h3>Profile photo or logo</h3>
@@ -409,7 +425,7 @@ const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),
   $('forgotPassword').hidden = signup;
   $('authButton').textContent = signup ? 'Create my DJ profile' : 'Sign in';
   $('authHelp').textContent = signup
-    ? 'Your DJ handle is public. Your sign-in email stays private.'
+    ? 'Choose a unique public username (3–35 letters, numbers or hyphens), not an Instagram URL. Your sign-in email stays private.'
     : 'Use your email and password. Existing DJs can use their DJ handle to sign in and verify an email.';
 }
 $('authForm').onsubmit = async event => {
@@ -494,11 +510,8 @@ async function loadDJ() {
   $('dashboard').classList.remove('hidden');
   window.dispatchEvent(new Event('requestline:dj-ready'));
   $('djTitle').textContent = current.name;
-  $('guestLink').textContent = url();
-  $('connectPreview').href = url();
-  $('printQr').href = '/print/' + encodeURIComponent(current.slug);
-  $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' +
-    encodeURIComponent(location.origin + '/q/' + encodeURIComponent(current.slug));
+  updateDJHandleLinks();
+  $('editUsername').value = current.slug;
   $('editName').value = current.name;
   $('tipUrl').value = current.tipUrl;
   renderPaymentFields();
@@ -510,6 +523,31 @@ async function loadDJ() {
   refreshBookings();
   refreshAnnouncements();
 }
+
+function updateDJHandleLinks() {
+  $('guestLink').textContent = url();
+  $('connectPreview').href = url();
+  $('desktopGuestLink').href = url();
+  $('printQr').href = '/print/' + encodeURIComponent(current.slug);
+  $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' +
+    encodeURIComponent(location.origin + '/q/' + encodeURIComponent(current.slug));
+  $('profilePhotoGuestLink').href = url();
+}
+
+$('usernameForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!current) return;
+  const field = $('editUsername');
+  const old = current.slug;
+  const saved = await saveDJDetails(event.submitter, 'usernameSaveStatus', {slug: field.value}, 'Username saved.');
+  if (!saved) return;
+  field.value = saved.slug;
+  for (const key of ['rl_login', 'rl_username']) {
+    if (localStorage.getItem(key)?.toLowerCase() === old) localStorage.setItem(key, saved.slug);
+  }
+  updateDJHandleLinks();
+  renderPhotoEditor(saved);
+});
 
 async function saveSettings(button) {
   const saved = await saveDJDetails(button, 'settingsSaveStatus', {

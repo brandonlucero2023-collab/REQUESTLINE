@@ -1,4 +1,5 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
 const {createScanStore, bestEffort} = require('./dj-qr-scans');
 const {trackPreview} = require('./track-preview');
 const {formatNowPlaying} = require('./track-display');
@@ -234,7 +235,7 @@ if (method === 'POST' && p === '/api/stripe/tip-webhook') {
   }
   const tip = stripeTips.confirmedTip(event);
   if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
-  const dj = db.djs.find(item => item.slug === stripeTips.djSlug);
+  const dj = findByHandle(db.djs, stripeTips.djSlug);
   if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {...tip, djId: dj.id, created: Date.now()}]};
   await save(nextState);
@@ -244,7 +245,7 @@ if (method === 'POST' && p === '/api/stripe/tip-webhook') {
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
 if (method === 'GET' && photoRoute) {
   const [, slug, version] = photoRoute;
-  const dj = db.djs.find(profile => profile.slug === slug);
+  const dj = findByHandle(db.djs, slug);
   if (!dj?.photo || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
   const image = Buffer.from(dj.photo, 'base64');
   res.writeHead(200, {
@@ -258,7 +259,7 @@ if (method === 'GET' && photoRoute) {
 const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
 if (method === 'GET' && contactRoute) {
   const slug = contactRoute[1];
-  const dj = db.djs.find(profile => profile.slug === slug);
+  const dj = findByHandle(db.djs, slug);
   if (!dj?.profile?.phone) return send(res, 404, {error: 'Public phone number not available'});
 
   const name = escapeContactField(dj.name);
@@ -282,7 +283,7 @@ if (method === 'GET' && contactRoute) {
 }
 const djQrRoute = /^\/q\/([a-z0-9-]{3,35})$/.exec(p);
 if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
-  const dj = db.djs.find(profile => profile.slug === djQrRoute[1]);
+  const dj = findByHandle(db.djs, djQrRoute[1]);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   const purpose = String(req.headers['sec-purpose'] || req.headers.purpose || '');
   if (method === 'GET' && !/prefetch|preview|prerender/i.test(purpose)) {
@@ -296,13 +297,13 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const venueId = /^venue\/([a-f0-9]{48})$/.exec(slug)?.[1];
   const subject = venueId
     ? findVenue(db, venueId)
-    : db.djs.find(profile => profile.slug === slug);
+    : findByHandle(db.djs, slug);
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   if (venueId) requestUrl.searchParams.set('venue', venueId);
-  else requestUrl.pathname = '/q/' + encodeURIComponent(slug);
+  else requestUrl.pathname = '/q/' + encodeURIComponent(subject.slug);
   const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href, db.venueLogos?.[venueId]) : buildRequestCard(subject, requestUrl.href));
   const filename = venueId
     ? subject.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'venue-' + venueId.slice(0, 10)
@@ -419,12 +420,12 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=String(b.slug||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,35),password=String(b.password||'');if(!name||slug.length<3||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name, a 3+ character handle and an 8–128 character password'});if(db.djs.some(d=>d.slug===slug))return send(res,409,{error:'Handle already taken'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);db.djs.push(d);await save();return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens for your username, not a website or Instagram link.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
   const email = normalizeAccountEmail(identifier);
-  const dj = email ? findEmailAccount(db.djs, email) : db.djs.find(item => item.slug === identifier);
+  const dj = email ? findEmailAccount(db.djs, email) : findByHandle(db.djs, identifier);
   if (!verifyPassword(dj, input?.password)) return send(res, 401, {error: 'Invalid email or password'});
   const nextDJ = {...dj, token: token()};
   const nextState = {...db, djs: db.djs.map(item => item === dj ? nextDJ : item)};
@@ -442,14 +443,14 @@ if (method === 'GET' && p === '/api/djs') {
   return send(res, 200, {djs});
 }
 if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
-  const dj = db.djs.find(item => item.slug === p.split('/')[3]);
+  const dj = findByHandle(db.djs, p.split('/')[3]);
   const track = formatNowPlaying(dj?.nowPlaying);
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
-if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
 if (receiptId && ['GET', 'PATCH'].includes(method)) {
   // The random receipt ID grants access to just this request.
@@ -468,7 +469,7 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
 }
 if (method === 'POST' && p.startsWith('/api/request/')) {
   const slug = p.split('/')[3];
-  const dj = db.djs.find(profile => profile.slug === slug);
+  const dj = findByHandle(db.djs, slug);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
 
@@ -521,6 +522,12 @@ if (method === 'GET' && p === '/api/me') {
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
   const nextDJ = {...d};
+
+  if (updates.slug !== undefined) {
+    const result = changeHandle(db.djs, d, updates.slug);
+    if (result.error) return send(res, result.status, {error: result.error});
+    Object.assign(nextDJ, result);
+  }
 
   if (updates.name !== undefined) {
     nextDJ.name = String(updates.name).trim().slice(0, 70) || d.name;
