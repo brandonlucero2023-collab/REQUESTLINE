@@ -281,6 +281,19 @@ if (method === 'GET' && contactRoute) {
   });
   return res.end(fields.map(foldContactLine).join('\r\n'));
 }
+if (method === 'GET' && p === '/widget.html') {
+  res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8','Cache-Control':'no-cache'});
+  return fs.createReadStream(path.join(__dirname,'public','widget.html')).pipe(res);
+}
+const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
+if (method === 'GET' && widgetQr) {
+  const dj = findByHandle(db.djs, widgetQr[1]);
+  if (!dj) return send(res,404,{error:'DJ not found'});
+  const target = new URL('/q/' + encodeURIComponent(dj.slug), process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const png = await require('qrcode').toBuffer(target.href,{width:360,margin:4,errorCorrectionLevel:'M'});
+  res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
+  return res.end(png);
+}
 const djQrRoute = /^\/q\/([a-z0-9-]{3,35})$/.exec(p);
 if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
   const dj = findByHandle(db.djs, djQrRoute[1]);
