@@ -211,6 +211,18 @@ async function showMapVenue(placeId, res) {
 }
 
 let queue=Promise.resolve();
+function djRequestActivity(djId) {
+  const requests = db.requests.filter(request => request.djId === djId)
+    .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
+  const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
+  return {
+    requests,
+    tipAlerts: stripeTips.recentTipAlerts(db, djId),
+    quickReplies,
+    passReasons: {song: labels('song'), birthday: labels('birthday')}
+  };
+}
+
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 if (method === 'POST' && p === '/api/stripe/tip-webhook') {
   if (!stripeTips.enabled) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
@@ -497,7 +509,15 @@ if (method === 'POST' && p.startsWith('/api/request/')) {
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
-if(method==='GET'&&p==='/api/me')return send(res,200,{dj:publicDJ(d),bridgeKey:d.bridgeKey||null});
+if (method === 'GET' && p === '/api/me/qr-scans') {
+  const qrScans = await bestEffort(djQrScans.counts(d.id), null);
+  return send(res, 200, {qrScans});
+}
+if (method === 'GET' && p === '/api/me') {
+  const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null};
+  if (url.searchParams.get('dashboard') === '1') profile.activity = djRequestActivity(d.id);
+  return send(res, 200, profile);
+}
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
   const nextDJ = {...d};
@@ -618,11 +638,9 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
 if(method==='POST'&&p==='/api/me/bridge-key'){d.bridgeKey=token();await save();return send(res,200,{bridgeKey:d.bridgeKey})}
 if(method==='GET'&&p==='/api/bookings')return send(res,200,{bookings:db.bookings.filter(x=>x.djId===d.id).sort((a,b)=>b.created-a.created)});
 if (method === 'GET' && p === '/api/requests') {
-  const requests = db.requests.filter(request => request.djId === d.id)
-    .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
-  const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
+  const activity = djRequestActivity(d.id);
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
-  return send(res, 200, {requests, qrScans, tipAlerts: stripeTips.recentTipAlerts(db, d.id), quickReplies, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+  return send(res, 200, {...activity, qrScans});
 }
 const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?.[1];
 if (method === 'PATCH' && replyRequestId) {

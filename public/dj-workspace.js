@@ -12,6 +12,7 @@
   const status = $('djMetricStatus');
   const displayNumber = new Intl.NumberFormat();
   let latestRequests = null;
+  let displayedBins;
 
   function openView(view, focus = false) {
     const selected = tabs.find(tab => tab.dataset.desktopTab === view);
@@ -202,6 +203,9 @@
   }
 
   function drawChart(bins) {
+    const key = bins.join(',');
+    if (key === displayedBins) return;
+    displayedBins = key;
     const ns = 'http://www.w3.org/2000/svg';
     const add = (tag, attrs, content) => {
       const node = document.createElementNS(ns, tag);
@@ -273,12 +277,13 @@
     latestRequests = event.detail.requests;
     announceNewRequests(latestRequests);
     announceTips(event.detail.tipAlerts);
-    const qr = event.detail.qrScans;
+    showMetrics();
+  });
+  window.addEventListener('requestline:dj-qr-scans', ({detail: qr}) => {
     $('djMetricQrTotal').textContent = qr ? displayNumber.format(qr.total) : '—';
     $('djMetricQrBreakdown').textContent = qr
       ? displayNumber.format(qr.today) + ' new today · ' + displayNumber.format(qr.earlier) + ' earlier'
       : 'Scan counts unavailable';
-    showMetrics();
   });
   openView('overview');
   showDashboard();

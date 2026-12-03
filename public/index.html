@@ -171,7 +171,7 @@
     </select>
   </div>
   <dl class="dj-metric-grid">
-    <div><dt><span aria-hidden="true">▦</span> Total QR scans</dt><dd id="djMetricQrTotal">—</dd><small id="djMetricQrBreakdown">All-time total</small></div>
+    <div><dt><span aria-hidden="true">▦</span> Total QR scans</dt><dd id="djMetricQrTotal">—</dd><small id="djMetricQrBreakdown">Loading scan counts…</small></div>
     <div><dt><span aria-hidden="true">♫</span> Song requests</dt><dd id="djMetricSongs">—</dd></div>
     <div><dt><span aria-hidden="true">✓</span> Accepted</dt><dd id="djMetricAccepted">—</dd></div>
     <div><dt><span aria-hidden="true">☆</span> Birthday shoutouts</dt><dd id="djMetricBirthdays">—</dd></div>
@@ -454,8 +454,42 @@ function url(){return location.origin+'/?dj='+encodeURIComponent(current.slug)}a
   }catch(e){count.textContent='';list.textContent='Could not load roster. Reopen to retry.';}
 }
 $('myVenueRosterDetails').addEventListener('toggle',()=>{if($('myVenueRosterDetails').open && current)refreshMyVenueRoster();});
-window.addEventListener('pageshow',()=>{if(current)refreshMyVenueRoster();});
-async function loadDJ(){let x=await api('/api/me');current=x.dj;$('landingStage').hidden=true;$('djSignInLink').hidden=true;$('auth').classList.add('hidden');$('dashboard').classList.remove('hidden');window.dispatchEvent(new Event('requestline:dj-ready'));$('djTitle').textContent=current.name;$('guestLink').textContent=url();$('connectPreview').href=url();$('printQr').href='/print/'+encodeURIComponent(current.slug);$('qr').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(location.origin+'/q/'+encodeURIComponent(current.slug));$('editName').value=current.name;$('tipUrl').value=current.tipUrl;renderPaymentFields();renderDJAvailability(current);renderFields();renderPhotoEditor(current);refreshMyVenueRoster();await refreshBookings();await refreshAnnouncements();await refreshDJ()}async function saveSettings(button) {
+window.addEventListener('pageshow', event => {
+  if (event.persisted && current) refreshMyVenueRoster();
+});
+
+const dashboardScriptsReady = new Promise(resolve => {
+  window.addEventListener('DOMContentLoaded', resolve, {once: true});
+});
+
+async function loadDJ() {
+  const {dj, activity} = await api('/api/me?dashboard=1');
+  await dashboardScriptsReady;
+  current = dj;
+  $('landingStage').hidden = true;
+  $('djSignInLink').hidden = true;
+  $('auth').classList.add('hidden');
+  $('dashboard').classList.remove('hidden');
+  window.dispatchEvent(new Event('requestline:dj-ready'));
+  $('djTitle').textContent = current.name;
+  $('guestLink').textContent = url();
+  $('connectPreview').href = url();
+  $('printQr').href = '/print/' + encodeURIComponent(current.slug);
+  $('qr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' +
+    encodeURIComponent(location.origin + '/q/' + encodeURIComponent(current.slug));
+  $('editName').value = current.name;
+  $('tipUrl').value = current.tipUrl;
+  renderPaymentFields();
+  renderFields();
+  renderPhotoEditor(current);
+  renderDJActivity(activity);
+  refreshQRScans();
+  refreshMyVenueRoster();
+  refreshBookings();
+  refreshAnnouncements();
+}
+
+async function saveSettings(button) {
   const saved = await saveDJDetails(button, 'settingsSaveStatus', {
     name: $('editName').value
   }, 'DJ settings saved.');
@@ -476,19 +510,42 @@ async function setStatus(id,status,passReason){
     msg(e.message);
   }
 }
+function renderDJActivity(activity) {
+  renderDJAvailability(current);
+  renderTrackCard($('nowPlaying'), current.nowPlaying, 'No track connected yet');
+  window.dispatchEvent(new CustomEvent('requestline:dj-requests', {detail: activity}));
+  $('pending').textContent = activity.requests.filter(request => request.status === 'pending').length;
+  $('total').textContent = activity.requests.length;
+  updateDJRequestQueue(activity);
+}
+
+let dashboardRefreshId = 0;
+let displayedRefreshId = 0;
 async function refreshDJ() {
   if (!current) return;
+  const refreshId = ++dashboardRefreshId;
   try {
-    const [m, r] = await Promise.all([api('/api/me'), api('/api/requests')]);
-    current = m.dj;
-    renderDJAvailability(current);
-    window.dispatchEvent(new CustomEvent('requestline:dj-requests', {detail: r}));
-    renderTrackCard($('nowPlaying'), current.nowPlaying, 'No track connected yet');
-    $('pending').textContent = r.requests.filter(request => request.status === 'pending').length;
-    $('total').textContent = r.requests.length;
-    updateDJRequestQueue(r);
+    const {dj, activity} = await api('/api/me?dashboard=1');
+    if (refreshId < displayedRefreshId) return;
+    displayedRefreshId = refreshId;
+    current = dj;
+    renderDJActivity(activity);
   } catch (error) {
     msg(error.message);
+  }
+}
+
+let qrScansLoading = false;
+async function refreshQRScans() {
+  if (!current || qrScansLoading) return;
+  qrScansLoading = true;
+  try {
+    const {qrScans} = await api('/api/me/qr-scans');
+    window.dispatchEvent(new CustomEvent('requestline:dj-qr-scans', {detail: qrScans}));
+  } catch {
+    window.dispatchEvent(new CustomEvent('requestline:dj-qr-scans', {detail: null}));
+  } finally {
+    qrScansLoading = false;
   }
 }
 async function refreshGuest(){try{let x=await api('/api/dj/'+encodeURIComponent(guestSlug));renderGuestIdentity(x.dj);renderGuestAvailability(x.dj);renderPublic(x.dj);renderTrackCard($('guestNow'), x.dj.nowPlaying, 'Waiting for the DJ’s next track');renderPaymentButtons(x.dj);alignGuestAction();$('requestForm').querySelector('button').disabled=!x.dj.requestsOpen;setRequestSmsAvailability(x.smsAvailable);guestRequestsOpen=x.dj.requestsOpen;$('sendBirthday').disabled=!guestRequestsOpen||birthdaySending}catch(e){msg(e.message)}}$('requestForm').onsubmit=async e=>{e.preventDefault();if(!guestRequestsOpen)return;try{const result=await api('/api/request/'+encodeURIComponent(guestSlug),'POST',{...requestSmsData('song'),song:$('song').value,artist:$('artist').value,guest:$('guestName').value,message:$('message').value,...(venueSet ? {venueSet} : {})});$('guestStatus').classList.remove('hidden');$('guestStatus').textContent='Request sent! '+(result.smsRequested?'We’ll text you if the DJ accepts.':'The DJ decides which tracks to play.');e.target.reset();syncRequestSms('song');trackRequest('song',result.id)}catch(e){$('guestStatus').classList.remove('hidden');$('guestStatus').textContent=e.message}};
@@ -518,7 +575,10 @@ if (guestSlug) {
     }
   });
 }
-if (!guestSlug) setInterval(() => { if (current) refreshDJ(); }, 5000);
+if (!guestSlug) {
+  setInterval(refreshDJ, 5000);
+  setInterval(refreshQRScans, 15000);
+}
 function renderTrackCard(card, track, empty) {
   const song = track?.song || '';
   const artist = song ? track.artist || '' : '';
@@ -1461,5 +1521,5 @@ function renderPublic(dj) {
     contactCard.append(heading, contacts);
   }
 }
-async function refreshBookings(){try{let x=await api('/api/bookings');let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=desktop-dashboard" defer></script><script src="/playing-tonight.js?v=1" defer></script><script src="/dj-workspace.js?v=stripe-tip-alerts" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+async function refreshBookings(){try{let x=await api('/api/bookings');let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=desktop-dashboard" defer></script><script src="/playing-tonight.js?v=1" defer></script><script src="/dj-workspace.js?v=dashboard-activity" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 </body></html>
