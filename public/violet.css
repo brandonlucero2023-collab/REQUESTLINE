@@ -1297,3 +1297,13 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: #e2b6fb;
   border-color: #e2b6fb;
 }
+
+.profile-image-editor h3 { margin: .85rem 0 .3rem; font-size: 1rem; }
+#profilePhoto[hidden], #profilePhotoRemove[hidden] { display: none; }
+#profilePhotoChange, #profilePhotoRemove { min-height: 44px; }
+#profilePhotoChange {
+  border-color: #ad68c6;
+  background: linear-gradient(145deg, #512266, #281235);
+  font-weight: 750;
+}
+#profilePhotoChange > span:first-child, .profile-social-emoji { margin-inline-end: .4em; }
