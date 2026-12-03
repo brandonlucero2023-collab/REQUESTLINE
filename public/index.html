@@ -260,7 +260,7 @@
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
     <div class="guest-home-actions guest-profile-request">
-      <a class="guest-home-primary" href="#songPanel" onclick="showGuestRequest(false)">Request a Song <span aria-hidden="true">→</span></a>
+      <a class="guest-home-primary" href="#guestRequestOptions"><span>Request a Song / Birthday Shout-Out</span> <span aria-hidden="true">→</span></a>
     </div>
     <div id="publicProfile"></div>
   </div>
@@ -273,7 +273,7 @@
   <p id="tipHelp">Checking for payment options…</p>
   <div id="paymentButtons" class="payment-buttons"></div>
 </dialog>
-<div id="guestRequestOptions" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
+<div id="guestRequestOptions" tabindex="-1" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
   <button type="button" id="songChoice" class="active" aria-pressed="true" aria-controls="songPanel">Request a song</button>
   <button type="button" id="birthdayChoice" aria-pressed="false" aria-controls="birthdayPanel">BIRTHDAY SHOUT-OUT</button>
 </div>
@@ -933,7 +933,7 @@ function alignGuestAction() {
   guestActionAligned = true;
   const id = location.hash.slice(1);
   if (id === 'birthdayPanel') showGuestRequest(true);
-  if (id === 'songPanel' || id === 'birthdayPanel') $('guestRequestOptions').scrollIntoView();
+  if (id === 'songPanel' || id === 'birthdayPanel' || id === 'guestRequestOptions') $('guestRequestOptions').scrollIntoView();
   if (id === 'guestBooking') $('guestBooking').scrollIntoView();
 }
 
