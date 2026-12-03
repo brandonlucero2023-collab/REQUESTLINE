@@ -1189,27 +1189,34 @@ function renderProfilePhoto(image, url) {
 }
 
 let availabilitySaving=false;
+let availabilityPending=null;
 function renderDJAvailability(dj) {
-  const status=dj.djStatus || (dj.requestsOpen?'online':'offline');
+  const status=availabilityPending || dj.djStatus || (dj.requestsOpen?'online':'offline');
   $('djAvailabilityBadge').textContent={online:'✓ Accepting requests',live:'♫ Performing live · Requests paused',offline:'Not accepting requests'}[status];
   for(const button of document.querySelectorAll('[data-dj-status]')){
     const active=button.dataset.djStatus===status;
     button.setAttribute('aria-pressed',String(active));
-    button.style.background=active?'#492664':'#23162e';
-    button.style.borderColor=active?'#c084fc':'#64437e';
+    button.style.setProperty('background',active?'linear-gradient(135deg,#7840aa,#492664)':'#23162e','important');
+    button.style.setProperty('border-color',active?'#e0aaff':'#64437e','important');
+    button.style.setProperty('box-shadow',active?'0 0 0 1px #c084fc, 0 0 12px #a855f755':'none','important');
+    button.style.setProperty('color',active?'#fff':'#cdb5df','important');
+    button.style.opacity='1';
+    let check=button.querySelector('.dj-status-selected');
+    if(!check){check=document.createElement('span');check.className='dj-status-selected';check.setAttribute('aria-hidden','true');check.textContent='✓';check.style.cssText='position:absolute;right:5px;top:3px;font-size:11px;color:#fff;line-height:1';button.style.position='relative';button.append(check);}
+    check.style.display=active?'block':'none';
     button.disabled=availabilitySaving;
   }
 }
 async function setDJAvailability(status){
   if(availabilitySaving || !current)return;
-  availabilitySaving=true;renderDJAvailability(current);
+  availabilitySaving=true;availabilityPending=status;renderDJAvailability(current);
   $('djAvailabilityMessage').textContent='Saving…';
   try{
     const result=await api('/api/me','PATCH',{djStatus:status});
     current=result.dj;
     $('djAvailabilityMessage').textContent='';
   }catch(error){$('djAvailabilityMessage').textContent=error.message;}
-  finally{availabilitySaving=false;renderDJAvailability(current);}
+  finally{availabilitySaving=false;availabilityPending=null;renderDJAvailability(current);}
 }
 function renderGuestAvailability(dj){
   const status=dj.djStatus || (dj.requestsOpen?'online':'offline');
