@@ -19,7 +19,7 @@ const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -424,7 +424,8 @@ if (method === 'GET' && p === '/api/djs') {
   const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj').map(dj => ({
     name: dj.name,
     slug: dj.slug,
-    requestsOpen: dj.requestsOpen !== false
+    requestsOpen: dj.requestsOpen !== false,
+    djStatus: dj.requestsOpen !== false ? 'online' : dj.djStatus === 'live' ? 'live' : 'offline'
   })).sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
   return send(res, 200, {djs});
 }
@@ -504,7 +505,14 @@ if (method === 'PATCH' && p === '/api/me') {
   if (updates.name !== undefined) {
     nextDJ.name = String(updates.name).trim().slice(0, 70) || d.name;
   }
-  if (typeof updates.requestsOpen === 'boolean') nextDJ.requestsOpen = updates.requestsOpen;
+  if (updates.djStatus !== undefined) {
+    if (!['online','live','offline'].includes(updates.djStatus)) return send(res,400,{error:'Invalid DJ status'});
+    nextDJ.djStatus=updates.djStatus;
+    nextDJ.requestsOpen=updates.djStatus==='online';
+  } else if (typeof updates.requestsOpen === 'boolean') {
+    nextDJ.requestsOpen=updates.requestsOpen;
+    nextDJ.djStatus=updates.requestsOpen?'online':'offline';
+  }
 
   if (updates.tipUrl !== undefined) {
     const link = String(updates.tipUrl).trim();
