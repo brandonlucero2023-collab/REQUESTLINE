@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/widget_bg" android:padding="10dp">
+ <ImageView android:id="@+id/qr" android:layout_width="110dp" android:layout_height="110dp" android:background="#FFFFFF" android:scaleType="fitCenter" android:contentDescription="Scan DJ QR code" android:visibility="gone"/>
+ <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="10dp">
+  <ImageView android:id="@+id/photo" android:layout_width="34dp" android:layout_height="34dp" android:scaleType="centerCrop" android:visibility="gone" android:contentDescription="DJ profile picture"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="REQUESTLINE" android:textColor="#E4AAFF" android:textStyle="bold" android:textSize="10sp"/>
+  <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Set up your DJ card" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="18sp" android:maxLines="2" android:ellipsize="end"/>
+  <TextView android:id="@+id/headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tap to connect" android:textColor="#E1C8ED" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SCAN • REQUEST • PLAY" android:textColor="#E4AAFF" android:textSize="9sp"/>
+ </LinearLayout>
+</LinearLayout>
