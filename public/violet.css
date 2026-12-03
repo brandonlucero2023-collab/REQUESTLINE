@@ -1137,3 +1137,96 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
       var(--benefits-photo);
   }
 }
+
+/* Signed-in DJ dashboard. Guest and venue surfaces keep their existing styles. */
+.dj-mobile-nav, .dj-mobile-tools { display: none; }
+.signed-in-dj #dashboard .dj-analytics-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;
+}
+.signed-in-dj #dashboard .dj-analytics-header h2 { margin: 0; font-size: clamp(19px, 4vw, 25px); }
+#dashboard .dj-analytics-header select {
+  width: auto; max-width: 54%; margin: 0; min-height: 44px; padding: 7px 10px;
+  border: 1px solid #bc78e0; border-radius: 13px; color: #fff2ff; background: #251135;
+}
+#dashboard .desktop-dj-title h1 { margin: 0; }
+#dashboard .desktop-dj-title p {
+  margin: 7px 0 0; color: #e5befa; font-size: clamp(15px, 3.7vw, 21px);
+  overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px;
+}
+#dashboard .dj-avatar {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px;
+  border-radius: 50%; background: linear-gradient(155deg, #b456ed, #4b1877); color: white;
+}
+#dashboard .dj-dashboard-analytics { min-width: 0; }
+#dashboard .dj-metric-grid {
+  margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#dashboard .dj-metric-grid > div {
+  min-width: 0; min-height: 107px; padding: clamp(11px, 2.7vw, 18px);
+  border: 1px solid #a557c28c; border-radius: 17px;
+  background: radial-gradient(ellipse at 105% 115%, #9138b685, transparent 63%),
+    linear-gradient(150deg, #3b1552, #200f30 55%, #1b0c25);
+  box-shadow: inset 0 1px #eabaef2b;
+}
+#dashboard .dj-metric-grid dt {
+  display: flex; align-items: baseline; gap: 6px; color: #edd2f8; font-weight: 680;
+  font-size: clamp(12px, 3.4vw, 17px);
+}
+#dashboard .dj-metric-grid dt span { color: #edb5ff; font-size: 1.18em; flex: none; }
+#dashboard .dj-metric-grid dd {
+  font-size: clamp(29px, 8vw, 48px); font-weight: 800; line-height: 1.06;
+  color: #fff4ff; margin: 7px 0 0; font-variant-numeric: tabular-nums;
+}
+#dashboard .dj-metric-grid small { color: #e5c6ef; font-size: 12px; }
+#dashboard .dj-requests-chart {
+  margin: 12px 0 0; min-height: 100px; padding: 15px;
+  border: 1px solid #884aa6; border-radius: 17px;
+  background: linear-gradient(130deg, #251134, #180c24 70%);
+}
+#dashboard .dj-requests-chart figcaption { color: #fff1ff; font-weight: 750; font-size: 18px; }
+#dashboard .dj-requests-chart p { margin: 7px 0; color: #d6b8e5; }
+#dashboard .dj-requests-chart svg { width: 100%; height: auto; max-height: 215px; }
+#dashboard .dj-chart-grid { stroke: #9e68b84a; }
+#dashboard .dj-chart-fill { fill: #bd6fee3a; }
+#dashboard .dj-chart-line { fill: none; stroke: #e08df9; stroke-width: 3.5; stroke-linejoin: round; }
+#dashboard .dj-chart-point { fill: #f1baff; }
+#dashboard .dj-chart-caption { fill: #ebcfff; font-size: 18px; }
+@media (min-width: 960px) {
+  .signed-in-dj #dashboard .dj-workspace[data-desktop-current="overview"] {
+    grid-template-areas: 'analytics qr' 'analytics track' 'analytics quick' 'queue news';
+    grid-template-rows: auto auto auto auto;
+  }
+  #dashboard [data-desktop-current="overview"] .dj-dashboard-analytics { grid-area: analytics; }
+}
+@media (max-width: 959px) {
+  body.home.signed-in-dj {
+    background: radial-gradient(ellipse at 86% 0%, #8a22b240, transparent 50%), #14091f;
+  }
+  body.home.signed-in-dj main { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+  .signed-in-dj #dashboard .desktop-dj-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  #dashboard .desktop-dj-title h1 { font-size: clamp(27px, 7.5vw, 42px); color: #fff4ff; }
+  #dashboard .desktop-dj-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  #dashboard .desktop-dj-actions .btn { min-height: 36px; padding: 7px 10px; font-size: 12px; }
+  .signed-in-dj #dashboard .dj-mobile-tools { display: block; margin: 13px 0; color: #edccff; }
+  #dashboard .dj-mobile-tools summary { cursor: pointer; min-height: 36px; padding: 7px 0; }
+  #dashboard .dj-mobile-tools > div { display: flex; gap: 6px; flex-wrap: wrap; }
+  #dashboard .dj-mobile-tools button { min-height: 44px; }
+  .signed-in-dj #dashboard .dj-workspace > [data-desktop-hidden] { display: none; }
+  #dashboard [data-desktop-current="overview"] .dj-workspace-qr { display: none; }
+  .signed-in-dj #dashboard .dj-mobile-nav {
+    position: fixed; z-index: 5; left: 50%; bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+    width: min(calc(100% - 24px), 550px); padding: 6px; border-radius: 25px;
+    border: 1px solid #ab67cc; background: #21112ff5; box-shadow: 0 6px 32px #000a;
+  }
+  #dashboard .dj-mobile-nav button {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 46px;
+    padding: 4px 2px; font-size: clamp(10px, 3.2vw, 14px); font-weight: 720;
+    color: #edd1f7; background: transparent; border: 1px solid transparent; border-radius: 19px;
+  }
+  #dashboard .dj-mobile-nav button span { font-size: 17px; line-height: 1; }
+  #dashboard .dj-mobile-nav button[aria-pressed="true"] {
+    background: linear-gradient(150deg, #5d227a, #351347);
+    color: #fff6ff; border-color: #bd79df; box-shadow: inset 0 0 12px #a952de62;
+  }
+}

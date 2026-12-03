@@ -1,3 +1,4 @@
+const {createScanStore, bestEffort} = require('./dj-qr-scans');
 const {trackPreview} = require('./track-preview');
 const {formatNowPlaying} = require('./track-display');
 const {searchAbcVenues, listingIdentity, browseCaliforniaVenues} = require('./abc-venues');
@@ -11,6 +12,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
 const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true,ca:[...require('tls').rootCertificates,"-----BEGIN CERTIFICATE-----\nMIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL\nBQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l\ndyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh\nc2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow\nazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD\nYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug\nUm9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW\nQyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q\nDmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2\nGtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi\ncvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4\nO4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt\nNaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX\nuXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt\naUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU\ntVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b\nVW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6\njB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx\nCea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2\nCMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P\no/bKiIz+Fq8=\n-----END CERTIFICATE-----"]},max:2,connectionTimeoutMillis:10000}):null;
+const djQrScans = createScanStore({pool, file: FILE + '.dj-qr-counts.json'});
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
@@ -248,6 +250,17 @@ if (method === 'GET' && contactRoute) {
   });
   return res.end(fields.map(foldContactLine).join('\r\n'));
 }
+const djQrRoute = /^\/q\/([a-z0-9-]{3,35})$/.exec(p);
+if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
+  const dj = db.djs.find(profile => profile.slug === djQrRoute[1]);
+  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  const purpose = String(req.headers['sec-purpose'] || req.headers.purpose || '');
+  if (method === 'GET' && !/prefetch|preview|prerender/i.test(purpose)) {
+    void djQrScans.record(dj.id).catch(() => console.warn('Could not record DJ QR open'));
+  }
+  res.writeHead(302, {Location: '/?dj=' + encodeURIComponent(dj.slug), 'Cache-Control': 'no-store'});
+  return res.end();
+}
 if (method === 'GET' && p.startsWith('/print/')) {
   const slug = p.slice('/print/'.length);
   const venueId = /^venue\/([a-f0-9]{48})$/.exec(slug)?.[1];
@@ -258,7 +271,8 @@ if (method === 'GET' && p.startsWith('/print/')) {
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
-  requestUrl.searchParams.set(venueId ? 'venue' : 'dj', venueId || slug);
+  if (venueId) requestUrl.searchParams.set('venue', venueId);
+  else requestUrl.pathname = '/q/' + encodeURIComponent(slug);
   const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href, db.venueLogos?.[venueId]) : buildRequestCard(subject, requestUrl.href));
   const filename = venueId
     ? subject.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'venue-' + venueId.slice(0, 10)
@@ -564,7 +578,8 @@ if (method === 'GET' && p === '/api/requests') {
   const requests = db.requests.filter(request => request.djId === d.id)
     .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
-  return send(res, 200, {requests, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+  const qrScans = await bestEffort(djQrScans.counts(d.id), null);
+  return send(res, 200, {requests, qrScans, passReasons: {song: labels('song'), birthday: labels('birthday')}});
 }
 if (method === 'PATCH' && p.startsWith('/api/requests/')) {
   const request = db.requests.find(item => item.id === p.split('/')[3] && item.djId === d.id);
