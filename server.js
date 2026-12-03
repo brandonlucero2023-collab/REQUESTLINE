@@ -343,6 +343,7 @@ const brandAssets = {
   '/home-birthday.webp': 'image/webp',
   '/home-song-request.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
+  '/violet-texture.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',

@@ -1,0 +1,11 @@
+body,
+body.home.signed-in-dj {
+  min-height: 100vh;
+  background-color: #0b0710;
+  background-image:
+    radial-gradient(ellipse 54rem 35rem at 50% 2rem, #52246a46, transparent 78%),
+    radial-gradient(ellipse 34rem 48rem at 100% 31rem, #54216b35, transparent 79%),
+    radial-gradient(ellipse 34rem 49rem at 0% 67rem, #3f175946, transparent 80%),
+    repeating-linear-gradient(34deg, #d5a4f20c 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(146deg, #d5a4f20a 0 1px, transparent 1px 11px);
+}
