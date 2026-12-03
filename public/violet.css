@@ -1248,14 +1248,28 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
     border: 1px solid #ab67cc; background: #21112ff5; box-shadow: 0 6px 32px #000a;
   }
   #dashboard .dj-mobile-nav button {
-    display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 46px;
-    padding: 4px 2px; font-size: clamp(10px, 3.2vw, 14px); font-weight: 720;
-    color: #edd1f7; background: transparent; border: 1px solid transparent; border-radius: 19px;
+    --tab-accent: #e7baff;
+    --tab-surface: #57246e;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-width: 0; min-height: 48px; padding: 5px 3px;
+    font-size: clamp(11px, 3.2vw, 14px); font-weight: 720; line-height: 1.15; text-align: center;
+    color: var(--tab-accent); background: linear-gradient(150deg, var(--tab-surface), #201328 68%);
+    border: 1px solid var(--tab-surface); border-radius: 19px;
   }
-  #dashboard .dj-mobile-nav button span { font-size: 17px; line-height: 1; }
+  #dashboard .dj-mobile-nav button[data-desktop-open="requests"] {
+    --tab-accent: #9ceee9;
+    --tab-surface: #20585d;
+  }
+  #dashboard .dj-mobile-nav button[data-desktop-open="profile"] {
+    --tab-accent: #ffb9db;
+    --tab-surface: #69314e;
+  }
+  #dashboard .dj-mobile-nav button [aria-hidden] {
+    color: var(--tab-accent); font-size: 17px; line-height: 1;
+  }
   #dashboard .dj-mobile-nav button[aria-pressed="true"] {
-    background: linear-gradient(150deg, #5d227a, #351347);
-    color: #fff6ff; border-color: #bd79df; box-shadow: inset 0 0 12px #a952de62;
+    background: linear-gradient(150deg, var(--tab-surface), #25172e);
+    color: #fff6ff; border-color: var(--tab-accent); box-shadow: inset 0 1px #ffffff33;
   }
 }
 
