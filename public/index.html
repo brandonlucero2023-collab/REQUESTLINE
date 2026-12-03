@@ -272,9 +272,6 @@
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
     <div id="publicProfile"></div>
-    <div class="guest-home-actions guest-profile-request">
-      <a class="guest-home-primary" href="#guestRequestOptions"><span>Request a Song / Birthday Shout-Out</span> <span aria-hidden="true">→</span></a>
-    </div>
     <div id="publicContact"></div>
   </div>
 </section>
@@ -1256,7 +1253,7 @@ function renderGuestAvailability(dj){
   notice.hidden=open;
   notice.style.display=open?'none':'block';
   notice.textContent=status==='live'?'Enjoy the music! Your DJ is currently performing and has temporarily paused requests.':'Your DJ is currently offline. Check back when your DJ goes live.';
-  for(const el of [document.querySelector('.guest-profile-request'),$('guestRequestOptions'),$('songPanel'),$('birthdayPanel')]){
+  for(const el of [$('guestRequestOptions'),$('songPanel'),$('birthdayPanel')]){
     el.style.display=open?'':'none';
   }
 }
