@@ -1343,3 +1343,8 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .profile-card-editor .btn { margin-top: .55rem; min-height: 44px; }
 .dj-alert-hint { color: var(--muted); }
 .dj-alert-settings [role="status"]:empty { display: none; }
+
+#djRequestAlert:not([hidden]) + .dj-tip-alert { bottom: 8.5rem; }
+@media (max-width: 959px) {
+  #djRequestAlert:not([hidden]) + .dj-tip-alert { bottom: calc(13rem + env(safe-area-inset-bottom, 0px)); }
+}

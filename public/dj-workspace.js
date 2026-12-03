@@ -166,6 +166,41 @@
     playAlertSound(arrivals.some(request => request.kind === 'birthday'));
   }
 
+  const tipPanel = $('djTipAlert');
+  const seenTipIds = new Set();
+  const tipCurrency = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
+  let tipOwner;
+  let pendingTipCount = 0;
+  let pendingTipCents = 0;
+
+  function clearTipAlert() {
+    pendingTipCount = pendingTipCents = 0;
+    tipPanel.hidden = true;
+  }
+  $('djTipAlertClose').addEventListener('click', clearTipAlert);
+
+  function announceTips(tips) {
+    if (!Array.isArray(tips) || !current?.id || guestSlug) return;
+    if (tipOwner !== current.id) {
+      tipOwner = current.id;
+      clearTipAlert();
+      seenTipIds.clear();
+      for (const tip of tips) seenTipIds.add(tip.id);
+      return;
+    }
+    const arrivals = tips.filter(tip => !seenTipIds.has(tip.id));
+    if (!arrivals.length) return;
+    for (const tip of arrivals) {
+      seenTipIds.add(tip.id);
+      pendingTipCount++;
+      pendingTipCents += tip.cents;
+    }
+    $('djTipAlertTitle').textContent = pendingTipCount === 1 ? '💜 Tip received' : '💜 ' + pendingTipCount + ' tips received';
+    $('djTipAlertDetail').textContent = tipCurrency.format(pendingTipCents / 100);
+    tipPanel.hidden = false;
+    playAlertSound();
+  }
+
   function drawChart(bins) {
     const ns = 'http://www.w3.org/2000/svg';
     const add = (tag, attrs, content) => {
@@ -237,6 +272,7 @@
     if (!Array.isArray(event.detail?.requests)) return;
     latestRequests = event.detail.requests;
     announceNewRequests(latestRequests);
+    announceTips(event.detail.tipAlerts);
     const qr = event.detail.qrScans;
     $('djMetricQrTotal').textContent = qr ? displayNumber.format(qr.total) : '—';
     $('djMetricQrBreakdown').textContent = qr

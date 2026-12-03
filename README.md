@@ -115,3 +115,20 @@ then can request a one-time code from **Forgot password?**. Public booking
 contact details do not enroll a DJ in recovery. After configuring a provider,
 verify a recovery address on a test DJ account and complete a password reset
 to confirm delivery and sign-in with the new password.
+
+### Confirmed Stripe tip alerts
+
+Use a dedicated live USD Stripe Payment Link for tips and save its public checkout URL
+under the DJ's payment methods. In Stripe Workbench, register a snapshot event
+destination at `https://requestline-ylof.onrender.com/api/stripe/tip-webhook`
+for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+Set these Render environment variables:
+
+- `REQUESTLINE_STRIPE_TIP_WEBHOOK_SECRET`: the endpoint's signing secret
+- `REQUESTLINE_STRIPE_TIP_LINK_ID`: the dedicated tip link's `plink_…` identifier
+- `REQUESTLINE_STRIPE_TIP_DJ`: the REQUESTLINE DJ handle that receives those alerts
+
+One configured tip link maps to one DJ. The server checks Stripe's signature
+and records one alert per paid live checkout for that link. Other Stripe links
+and external wallet links do not generate REQUESTLINE tip alerts. The DJ
+dashboard shows new confirmations while open and uses its existing alert sound setting.

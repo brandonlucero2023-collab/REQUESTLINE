@@ -1,3 +1,4 @@
+const stripeTips = require('./stripe-tip-alerts');
 const {createScanStore, bestEffort} = require('./dj-qr-scans');
 const {trackPreview} = require('./track-preview');
 const {formatNowPlaying} = require('./track-display');
@@ -211,6 +212,23 @@ async function showMapVenue(placeId, res) {
 
 let queue=Promise.resolve();
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if (method === 'POST' && p === '/api/stripe/tip-webhook') {
+  if (!stripeTips.enabled) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
+  let event;
+  try {
+    event = await stripeTips.readEvent(req);
+  } catch {
+    return send(res, 400, {error: 'Invalid Stripe event or signature'});
+  }
+  const tip = stripeTips.confirmedTip(event);
+  if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
+  const dj = db.djs.find(item => item.slug === stripeTips.djSlug);
+  if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
+  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {...tip, djId: dj.id, created: Date.now()}]};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {received: true});
+}
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
 if (method === 'GET' && photoRoute) {
   const [, slug, version] = photoRoute;
@@ -589,7 +607,7 @@ if (method === 'GET' && p === '/api/requests') {
     .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
-  return send(res, 200, {requests, qrScans, quickReplies, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+  return send(res, 200, {requests, qrScans, tipAlerts: stripeTips.recentTipAlerts(db, d.id), quickReplies, passReasons: {song: labels('song'), birthday: labels('birthday')}});
 }
 const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?.[1];
 if (method === 'PATCH' && replyRequestId) {
