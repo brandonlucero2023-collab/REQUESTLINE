@@ -1333,3 +1333,4 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 @media (max-width: 959px) {
   .dj-request-alert { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
 }
+.guest-request-alert { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }

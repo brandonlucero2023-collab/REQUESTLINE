@@ -39,58 +39,84 @@
     $('desktopGuestLink').href = '/?' + new URLSearchParams({dj: current.slug});
   }
 
-  const alertSound = $('djAlertSound');
   const alertPanel = $('djRequestAlert');
   const seenRequestIds = new Set();
   let alertOwner;
   let pendingAlerts = [];
-  let soundContext;
-  let soundEnabled = false;
+  function setupAlertSound(alertSound, status) {
+    let soundContext;
+    let soundEnabled = false;
 
-  function playAlertSound(birthday = false) {
-    if (!soundEnabled || soundContext?.state !== 'running') return;
-    const start = soundContext.currentTime;
-    const notes = birthday ? [523.25, 659.25, 783.99] : [587.33, 783.99];
-    notes.forEach((frequency, index) => {
-      const time = start + index * .12;
-      const tone = soundContext.createOscillator();
-      const volume = soundContext.createGain();
-      tone.frequency.value = frequency;
-      volume.gain.setValueAtTime(.001, time);
-      volume.gain.exponentialRampToValueAtTime(.16, time + .018);
-      volume.gain.exponentialRampToValueAtTime(.001, time + .15);
-      tone.connect(volume).connect(soundContext.destination);
-      tone.start(time);
-      tone.stop(time + .16);
+    function playAlertSound(birthday = false) {
+      if (!soundEnabled || soundContext?.state !== 'running') return;
+      const start = soundContext.currentTime;
+      const notes = birthday ? [523.25, 659.25, 783.99] : [587.33, 783.99];
+      notes.forEach((frequency, index) => {
+        const time = start + index * .12;
+        const tone = soundContext.createOscillator();
+        const volume = soundContext.createGain();
+        tone.frequency.value = frequency;
+        volume.gain.setValueAtTime(.001, time);
+        volume.gain.exponentialRampToValueAtTime(.16, time + .018);
+        volume.gain.exponentialRampToValueAtTime(.001, time + .15);
+        tone.connect(volume).connect(soundContext.destination);
+        tone.start(time);
+        tone.stop(time + .16);
+      });
+    }
+
+    alertSound.addEventListener('click', async () => {
+      alertSound.disabled = true;
+      try {
+        if (soundEnabled) {
+          soundEnabled = false;
+          status.textContent = 'Sound off.';
+        } else {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) throw new Error('Audio is unavailable.');
+          soundContext ||= new AudioContext();
+          await soundContext.resume();
+          if (soundContext.state !== 'running') throw new Error('Audio is unavailable.');
+          soundEnabled = true;
+          status.textContent = 'Sound on for this session.';
+          playAlertSound();
+        }
+      } catch {
+        soundEnabled = false;
+        status.textContent = 'Sound unavailable. On-screen alerts are active.';
+      } finally {
+        alertSound.textContent = soundEnabled ? '🔔 Mute alert sound' : '🔔 Enable alert sound';
+        alertSound.setAttribute('aria-pressed', String(soundEnabled));
+        alertSound.disabled = false;
+      }
+    });
+    return playAlertSound;
+  }
+  const playAlertSound = setupAlertSound($('djAlertSound'), $('djAlertSoundStatus'));
+
+  if (guestSlug) {
+    const guestAlertPanel = $('guestRequestAlert');
+    const playGuestSound = setupAlertSound($('guestAlertSound'), $('guestAlertSoundStatus'));
+    $('guestRequestAlertClose').addEventListener('click', () => { guestAlertPanel.hidden = true; });
+    $('guestRequestAlertOpen').addEventListener('click', () => {
+      guestAlertPanel.hidden = true;
+      $('guestRequestRepliesTitle').focus({preventScroll: true});
+      $('guestRequestReplies').scrollIntoView({block: 'start'});
+    });
+    window.addEventListener('requestline:guest-request-update', ({detail: {result, statusChanged}}) => {
+      const birthday = result.kind === 'birthday';
+      const titles = {
+        pending: 'Request back in the queue',
+        accepted: birthday ? '🎂 Birthday shout-out accepted' : '✅ Song request accepted',
+        skipped: birthday ? 'Birthday shout-out passed' : 'Song request passed',
+        played: birthday ? '🎤 Birthday shout-out given' : '🎵 Your song was played'
+      };
+      $('guestRequestAlertTitle').textContent = statusChanged ? titles[result.status] || 'Request updated' : '💬 New DJ reply';
+      $('guestRequestAlertDetail').textContent = result.title;
+      guestAlertPanel.hidden = false;
+      playGuestSound(birthday);
     });
   }
-
-  alertSound.addEventListener('click', async () => {
-    const status = $('djAlertSoundStatus');
-    alertSound.disabled = true;
-    try {
-      if (soundEnabled) {
-        soundEnabled = false;
-        status.textContent = 'Sound off.';
-      } else {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) throw new Error('Audio is unavailable.');
-        soundContext ||= new AudioContext();
-        await soundContext.resume();
-        if (soundContext.state !== 'running') throw new Error('Audio is unavailable.');
-        soundEnabled = true;
-        status.textContent = 'Sound on for this dashboard session.';
-        playAlertSound();
-      }
-    } catch {
-      soundEnabled = false;
-      status.textContent = 'Sound unavailable. On-screen alerts are active.';
-    } finally {
-      alertSound.textContent = soundEnabled ? '🔔 Mute alert sound' : '🔔 Enable alert sound';
-      alertSound.setAttribute('aria-pressed', String(soundEnabled));
-      alertSound.disabled = false;
-    }
-  });
 
   function clearRequestAlert() {
     pendingAlerts = [];
