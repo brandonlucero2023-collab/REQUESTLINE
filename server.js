@@ -6,7 +6,7 @@ const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = r
 const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
 const {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount} = require('./account-recovery');
-const {passReasons, guestOutcome} = require('./request-outcomes');
+const {passReasons, guestOutcome, quickReplies, guestReactions, requestReplyLifetime} = require('./request-outcomes');
 const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText} = require('./request-sms');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
@@ -420,10 +420,20 @@ if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=db.djs.find(x=>x.slug===slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
-if (method === 'GET' && receiptId) {
+if (receiptId && ['GET', 'PATCH'].includes(method)) {
+  // The random receipt ID grants access to just this request.
   const request = db.requests.find(item => item.id === receiptId);
   if (!request) return send(res, 404, {error: 'Request not found'});
-  return send(res, 200, guestOutcome(request));
+  if (method === 'GET') return send(res, 200, guestOutcome(request));
+
+  const {reaction} = await body(req);
+  if (!guestReactions.includes(reaction)) return send(res, 400, {error: 'Choose an emoji reply.'});
+  if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
+  const updated = {...request, reaction};
+  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, guestOutcome(updated));
 }
 if (method === 'POST' && p.startsWith('/api/request/')) {
   const slug = p.split('/')[3];
@@ -579,7 +589,23 @@ if (method === 'GET' && p === '/api/requests') {
     .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
-  return send(res, 200, {requests, qrScans, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+  return send(res, 200, {requests, qrScans, quickReplies, passReasons: {song: labels('song'), birthday: labels('birthday')}});
+}
+const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?.[1];
+if (method === 'PATCH' && replyRequestId) {
+  const request = db.requests.find(item => item.id === replyRequestId && item.djId === d.id);
+  if (!request) return send(res, 404, {error: 'Request not found'});
+  const {reply} = await body(req);
+  if (typeof reply !== 'string' || !Object.hasOwn(quickReplies, reply) ||
+      (reply === 'mic-soon' && request.kind !== 'birthday')) {
+    return send(res, 400, {error: 'Choose a quick reply for this request.'});
+  }
+  if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
+  const updated = {...request, quickReply: reply};
+  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {ok: true});
 }
 if (method === 'PATCH' && p.startsWith('/api/requests/')) {
   const request = db.requests.find(item => item.id === p.split('/')[3] && item.djId === d.id);

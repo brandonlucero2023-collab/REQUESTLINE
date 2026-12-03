@@ -19,13 +19,27 @@ function acceptedMessage(kind) {
     : 'Great choice! Your DJ accepted your request and plans to play it shortly.';
 }
 
+const quickReplies = {
+  'great-pick': '🔥 Great pick!',
+  'one-minute': '⏳ Give me a minute',
+  'mic-soon': '🎤 On the mic soon!'
+};
+const guestReactions = ['🔥', '🙌', '💜'];
+const requestReplyLifetime = 24 * 60 * 60 * 1000;
+
 function guestOutcome(request) {
   const {status, kind, passReason} = request;
   const message = status === 'accepted' ? acceptedMessage(kind)
     : status === 'played' ? (kind === 'birthday' ? 'Your DJ gave the birthday shout-out!' : 'Your DJ played your song!')
     : status === 'skipped' ? passReasons(kind)[passReason]?.[1] || 'Thanks for the request! The DJ couldn’t fit it into this set.'
     : '';
-  return {status, message};
+  return {
+    status, message, kind: kind === 'birthday' ? 'birthday' : 'song',
+    title: kind === 'birthday' ? 'Birthday shout-out for ' + request.birthdayName : request.song + ' — ' + request.artist,
+    djReply: quickReplies[request.quickReply] || '',
+    reaction: request.reaction || '',
+    replyOpen: Date.now() - request.created < requestReplyLifetime
+  };
 }
 
-module.exports = {passReasons, acceptedMessage, guestOutcome};
+module.exports = {passReasons, acceptedMessage, guestOutcome, quickReplies, guestReactions, requestReplyLifetime};

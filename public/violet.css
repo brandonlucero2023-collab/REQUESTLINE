@@ -1230,3 +1230,42 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
     color: #fff6ff; border-color: #bd79df; box-shadow: inset 0 0 12px #a952de62;
   }
 }
+
+#guestRequestReplies[hidden], #guestRequestReplies [hidden],
+.request-reply-card [hidden] { display: none; }
+.request-reply-card {
+  margin: .65rem 0;
+  padding: .9rem;
+  border: 1px solid #704182;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #261331, #130c1b);
+  overflow-wrap: anywhere;
+}
+.request-reply-card h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.request-reply-card .actions { margin-top: .65rem; }
+.request-reply-card .actions button { min-height: 44px; }
+.request-reply-label { margin: .7rem 0 .35rem; font-size: .875rem; font-weight: 750; }
+.request-reply-buttons { display: flex; flex-wrap: wrap; gap: .45rem; }
+.request-reply-buttons .btn, .request-tip { min-height: 44px; min-width: 44px; padding: .35rem .65rem; }
+.request-reply-buttons .btn[aria-pressed="true"] { background: #5a2b6f; border-color: #d08deb; }
+.request-reply-badge {
+  display: inline-block;
+  padding: .2rem .5rem;
+  border-radius: 6px;
+  color: #eddcf4;
+  background: #49344f;
+  font-size: .8125rem;
+  font-weight: 750;
+}
+.request-reply-badge[data-status="accepted"] { color: #d3ffe4; background: #19442e; }
+.request-reply-badge[data-status="played"] { color: #f3dcff; background: #522761; }
+.request-emoji-feedback { margin: .45rem 0 0; font-size: .875rem; }
+.request-emoji-feedback:empty { margin: 0; }
+.request-dj-reply { margin: .55rem 0; font-weight: 700; }
+.request-tip { margin-top: .3rem; background: transparent; }
+#queue .request-reply-card .request-reply-badge { margin-top: .45rem; }
+#queue .request-reply-card .actions button:first-child:not(:disabled) {
+  color: #171020;
+  background: #e2b6fb;
+  border-color: #e2b6fb;
+}
