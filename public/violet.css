@@ -1240,7 +1240,6 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   #dashboard .dj-mobile-tools button:focus-visible,
   #dashboard .dj-mobile-nav button:focus-visible { outline: 2px solid #f3c8ff; outline-offset: 2px; }
   .signed-in-dj #dashboard .dj-workspace > [data-desktop-hidden] { display: none; }
-  #dashboard [data-desktop-current="overview"] .dj-workspace-qr { display: none; }
   .signed-in-dj #dashboard .dj-mobile-nav {
     position: fixed; z-index: 5; left: 50%; bottom: max(12px, env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
