@@ -1035,7 +1035,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 
 .guest-home-tabs { margin-top: 1rem; }
-#landingStage[hidden] + .guest-home-tabs { display: none; }
+#landingStage[hidden] ~ :is(.guest-home-tabs, .home-benefits) { display: none; }
 
 .home-nightlife-photo {
   border: 1px solid #81508b;
@@ -1078,7 +1078,8 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
     grid-template-columns: minmax(0, 1fr);
   }
   .home-landing .guest-home-hero { grid-area: 1 / 1; }
-  .home-landing .guest-home-tabs { grid-area: 2 / 1; }
+  .home-landing .home-benefits { grid-area: 2 / 1; }
+  .home-landing .guest-home-tabs { grid-area: 3 / 1; }
   .home-nightlife-photo {
     display: block;
     grid-area: 1 / 1;
@@ -1094,5 +1095,45 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   .home-nightlife-booth {
     justify-self: end;
     transform: translateX(calc(100% + 16px));
+  }
+}
+
+.home-benefits { margin-top: 1.4rem; min-width: 0; }
+.home-benefits h2 { margin: 0 0 .65rem; font-size: 1.1rem; }
+.home-benefits .home-slides { min-height: 0; align-items: stretch; }
+.benefits-slide {
+  display: grid;
+  align-content: end;
+  min-height: 230px;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #8b5699;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #120918 4%, #120918e8 35%, #12091870),
+    var(--benefits-photo) center / cover no-repeat #180c21;
+  text-transform: none;
+}
+.benefits-slide[hidden] { display: none; }
+.benefits-slide .benefits-audience { margin: 0 0 .35rem; color: #f0b5ff; font-weight: 750; }
+.benefits-slide h3 { margin: 0; max-width: 18ch; font-size: clamp(1.45rem, 4vw, 2rem); line-height: 1.12; }
+.benefits-slide p { margin: .55rem 0 0; max-width: 35ch; color: #f1e3f6; }
+.benefits-dj-requests { --benefits-photo: url('/benefits-dj-requests.webp'); }
+.benefits-dj-profile { --benefits-photo: url('/benefits-dj-profile.webp'); }
+.benefits-guest-requests { --benefits-photo: url('/benefits-guest-requests.webp'); }
+.benefits-guest-birthday { --benefits-photo: url('/benefits-guest-birthday.webp'); }
+.home-benefits .home-slide-controls { margin-top: .15rem; }
+@media (max-width: 540px) {
+  .benefits-slide {
+    min-height: 232px;
+    background-image: linear-gradient(0deg, #120918 1%, #120918ed 28%, #1209187a 67%, #12091816),
+      var(--benefits-photo);
+  }
+}
+
+@media (min-width: 541px) {
+  .benefits-guest-requests {
+    justify-items: end;
+    text-align: right;
+    background-image: linear-gradient(270deg, #120918 5%, #120918ed 36%, #12091826 76%),
+      var(--benefits-photo);
   }
 }
