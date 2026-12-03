@@ -90,33 +90,13 @@ function drawQr(doc, requestUrl, top, extent) {
 }
 
 function buildRequestCard(dj, requestUrl) {
-  const {doc, pdf} = createPdf('REQUESTLINE song request card');
-  const purple = '#5D197D';
-  const ink = '#180E20';
-  const width = doc.page.width - 2 * doc.page.margins.left;
-  const center = (text, y) => doc.text(text, 48, y, {width, align: 'center'});
-  // The built-in PDF font supports Latin-1. Use the DJ's handle for other scripts.
   const name = /[^\x20-\x7e\xa0-\xff]/.test(dj.name) ? '@' + dj.slug : dj.name;
-
-  doc.roundedRect(48, 58, width, 676, 16).lineWidth(1.25).stroke(purple);
-  doc.font('Helvetica-Bold').fontSize(18).fillColor(purple);
-  center('REQUESTLINE', 100);
-  doc.fontSize(37).fillColor(ink);
-  center('Request a song', 143);
-  doc.font('Helvetica').fontSize(16);
-  center(name, 201);
-  doc.fontSize(14);
-  center('Open your phone camera and scan the code.', 264);
-
-  drawQr(doc, requestUrl, 310, 306);
-  doc.fontSize(10).fillColor(purple);
-  doc.text(requestUrl, 63, 646, {width: doc.page.width - 126, align: 'center', link: requestUrl});
-  doc.end();
-  return pdf;
+  const photo = dj.photo ? {image: dj.photo, background: '#111111'} : null;
+  return buildVenueCard({name, address: dj.profile?.city || ''}, requestUrl, photo, true);
 }
 
-function buildVenueCard(venue, requestUrl, uploadedLogo) {
-  const {doc, pdf} = createPdf('REQUESTLINE venue QR poster');
+function buildVenueCard(venue, requestUrl, uploadedLogo, isDJ = false) {
+  const {doc, pdf} = createPdf(isDJ ? 'REQUESTLINE DJ QR poster' : 'REQUESTLINE venue QR poster');
   const ink = '#FAF5FF';
   const purple = '#EDA6FF';
   const muted = '#D1BEDD';
@@ -135,11 +115,11 @@ function buildVenueCard(venue, requestUrl, uploadedLogo) {
   });
   doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
-  const logo = uploadedLogo || findVenueCardLogo(venue);
+  const logo = uploadedLogo || (!isDJ && findVenueCardLogo(venue));
   const identityWidth = logo ? 320 : 492;
   const identity = {width: identityWidth, align: logo ? 'left' : 'center'};
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
-    .text('VENUE REQUESTS', 60, 228, identity);
+    .text(isDJ ? 'YOUR DJ' : 'VENUE REQUESTS', 60, 228, identity);
   let nameSize = 29;
   doc.fillColor(ink).fontSize(nameSize);
   // Keep long directory names within the identity block on a single page.
@@ -156,9 +136,15 @@ function buildVenueCard(venue, requestUrl, uploadedLogo) {
     // Use a neutral backdrop so transparent logo edges keep their original colors.
     doc.roundedRect(397, 221, 155, 101, 10).fillAndStroke(logo.background, frame);
     const image = logo.image ? Buffer.from(logo.image, 'base64') : path.join(assets, 'venue-logos', logo.file);
-    doc.image(image, 407, 228, {
-      fit: [135, 87], align: 'center', valign: 'center'
-    });
+    try {
+      doc.image(image, 407, 228, {
+        fit: [135, 87], align: 'center', valign: 'center'
+      });
+    } catch (error) {
+      if (!isDJ) throw error;
+      doc.font('Helvetica-Bold').fontSize(16).fillColor(purple)
+        .text('DJ', 407, 259, {width: 135, align: 'center'});
+    }
   }
 
   doc.moveTo(60, 339).lineTo(552, 339).stroke(frame);
@@ -173,7 +159,7 @@ function buildVenueCard(venue, requestUrl, uploadedLogo) {
   drawQr(doc, requestUrl, 420, 270);
 
   doc.font('Helvetica-Bold').fontSize(10).fillColor(purple)
-    .text('VIEW THE LINEUP  /  REQUEST A SONG  /  TIP THE DJ', 60, 712, centered);
+    .text(isDJ ? 'REQUEST A SONG  /  BIRTHDAY SHOUT-OUT  /  CONNECT' : 'VIEW THE LINEUP  /  REQUEST A SONG  /  TIP THE DJ', 60, 712, centered);
   doc.font('Helvetica').fontSize(8).fillColor(muted)
     .text(requestUrl.replace(/^https?:\/\//, ''), 60, 730, {...centered, link: requestUrl});
   doc.end();
