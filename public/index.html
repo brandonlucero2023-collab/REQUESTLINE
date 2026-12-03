@@ -222,7 +222,12 @@
     <a id="profilePhotoGuestLink" target="_blank" rel="noopener" hidden>View photo on guest page ↗</a>
   </div>
   <p class="small" id="photoSaveStatus" role="status" hidden></p>
-</div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public profile</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><details class="panel" data-desktop-view="settings" id="recoverySettings">
+</div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public profile</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><section class="panel" data-desktop-view="profile" id="myVenueRoster" style="padding:12px;margin-top:8px;border-radius:12px">
+<details id="myVenueRosterDetails"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:inherit">📍 MY VENUE ROSTER <span id="myVenueRosterCount" style="font-weight:400;font-size:11px;opacity:.75"></span></summary>
+<div id="myVenueRosterList" style="font-size:12px;margin-top:8px" aria-live="polite">Loading locations…</div></details>
+<a href="/venues" style="display:inline-block;font-size:12px;margin-top:8px;color:inherit;text-decoration:underline">＋ Add yourself to a location</a>
+<p style="font-size:11px;opacity:.75;margin:4px 0 0">Join venue rosters so guests can discover you.</p>
+</section><details class="panel" data-desktop-view="settings" id="recoverySettings">
   <summary>Sign-in email &amp; account recovery</summary>
   <p id="recoveryContacts">Verify your email to use it for sign-in and password reset.</p>
   <form id="recoverySetupForm" hidden>
@@ -430,7 +435,29 @@ function returnToVenue() {
   else return false;
   return true;
 }
-function url(){return location.origin+'/?dj='+encodeURIComponent(current.slug)}function copyLink(){navigator.clipboard.writeText(url()).then(()=>msg('Request link copied')).catch(()=>prompt('Copy this link',url()))}function logout(){localStorage.removeItem('rl_token');sessionStorage.removeItem('rl_token');location.reload()}async function loadDJ(){let x=await api('/api/me');current=x.dj;$('landingStage').hidden=true;$('djSignInLink').hidden=true;$('auth').classList.add('hidden');$('dashboard').classList.remove('hidden');window.dispatchEvent(new Event('requestline:dj-ready'));$('djTitle').textContent=current.name;$('guestLink').textContent=url();$('printQr').href='/print/'+encodeURIComponent(current.slug);$('qr').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(location.origin+'/q/'+encodeURIComponent(current.slug));$('editName').value=current.name;$('tipUrl').value=current.tipUrl;renderPaymentFields();renderDJAvailability(current);renderFields();renderPhotoEditor(current);await refreshBookings();await refreshAnnouncements();await refreshDJ()}async function saveSettings(button) {
+function url(){return location.origin+'/?dj='+encodeURIComponent(current.slug)}function copyLink(){navigator.clipboard.writeText(url()).then(()=>msg('Request link copied')).catch(()=>prompt('Copy this link',url()))}function logout(){localStorage.removeItem('rl_token');sessionStorage.removeItem('rl_token');location.reload()}async function refreshMyVenueRoster(){
+  const list=$('myVenueRosterList'), count=$('myVenueRosterCount');
+  try{
+    const result=await api('/api/venues/my-roster');
+    list.replaceChildren();
+    count.textContent='· '+result.venues.length+' location'+(result.venues.length===1?'':'s');
+    if(!result.venues.length){list.textContent='No locations joined yet.';return;}
+    for(const venue of result.venues){
+      const row=document.createElement('div');
+      row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff20';
+      const info=document.createElement('div');info.style.minWidth='0';
+      const name=document.createElement('strong');name.textContent=venue.name;
+      const address=document.createElement('div');address.textContent=venue.address;address.style.cssText='font-size:10px;opacity:.75;overflow-wrap:anywhere';
+      info.append(name,address);
+      const remove=document.createElement('button');remove.type='button';remove.textContent='Leave';remove.style.cssText='font-size:11px;padding:4px 8px;min-width:0;width:auto;margin:0';remove.setAttribute('aria-label','Leave '+venue.name+' roster');
+      remove.onclick=async()=>{if(!confirm('Leave '+venue.name+' roster?'))return;remove.disabled=true;try{await api('/api/venues/'+encodeURIComponent(venue.id)+'/roster','DELETE');await refreshMyVenueRoster();}catch(e){remove.disabled=false;msg(e.message);}};
+      row.append(info,remove);list.append(row);
+    }
+  }catch(e){count.textContent='';list.textContent='Could not load roster. Reopen to retry.';}
+}
+$('myVenueRosterDetails').addEventListener('toggle',()=>{if($('myVenueRosterDetails').open && current)refreshMyVenueRoster();});
+window.addEventListener('pageshow',()=>{if(current)refreshMyVenueRoster();});
+async function loadDJ(){let x=await api('/api/me');current=x.dj;$('landingStage').hidden=true;$('djSignInLink').hidden=true;$('auth').classList.add('hidden');$('dashboard').classList.remove('hidden');window.dispatchEvent(new Event('requestline:dj-ready'));$('djTitle').textContent=current.name;$('guestLink').textContent=url();$('printQr').href='/print/'+encodeURIComponent(current.slug);$('qr').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(location.origin+'/q/'+encodeURIComponent(current.slug));$('editName').value=current.name;$('tipUrl').value=current.tipUrl;renderPaymentFields();renderDJAvailability(current);renderFields();renderPhotoEditor(current);refreshMyVenueRoster();await refreshBookings();await refreshAnnouncements();await refreshDJ()}async function saveSettings(button) {
   const saved = await saveDJDetails(button, 'settingsSaveStatus', {
     name: $('editName').value
   }, 'DJ settings saved.');
