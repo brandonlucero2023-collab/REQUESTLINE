@@ -110,14 +110,13 @@
     <button type="button" class="btn" onclick="logout()">Sign out</button>
   </div>
 </div>
-<section class="panel" id="djAvailability" style="margin:12px 0;padding:14px;border:1px solid #75439b;border-radius:16px;background:linear-gradient(135deg,#271637,#1a1025);color:#f0dcff">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>YOUR DJ STATUS</strong><span id="djAvailabilityBadge" role="status" style="font-size:12px"></span></div>
-<p style="font-size:12px;color:#cdb5df;margin:6px 0 12px">Control how guests interact with you.</p>
-<div style="display:grid;gap:7px" role="group" aria-label="DJ availability">
-<button type="button" data-dj-status="online" onclick="setDJAvailability('online')" style="text-align:left;padding:10px;border-radius:10px;color:#f0dcff;background:#23162e;border:1px solid #64437e"><strong>🟢 Online</strong><small style="display:block;margin-top:3px;opacity:.8">Accept song requests &amp; birthday shout-outs.</small></button>
-<button type="button" data-dj-status="live" onclick="setDJAvailability('live')" style="text-align:left;padding:10px;border-radius:10px;color:#f0dcff;background:#23162e;border:1px solid #64437e"><strong>🟣 DJing Live</strong><small style="display:block;margin-top:3px;opacity:.8">Playing live, but not accepting requests.</small></button>
-<button type="button" data-dj-status="offline" onclick="setDJAvailability('offline')" style="text-align:left;padding:10px;border-radius:10px;color:#f0dcff;background:#23162e;border:1px solid #64437e"><strong>⚫ Offline</strong><small style="display:block;margin-top:3px;opacity:.8">Currently unavailable for requests.</small></button>
-</div><p id="djAvailabilityMessage" role="status" style="font-size:12px;margin:5px 0 0"></p></section>
+<section class="panel" id="djAvailability" style="margin:8px 0;padding:10px;border:1px solid #75439b;border-radius:13px;background:linear-gradient(135deg,#271637,#1a1025);color:#f0dcff">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px"><strong style="font-size:13px;letter-spacing:.04em">DJ STATUS</strong><span aria-hidden="true" style="color:#c084fc;font-size:14px">◉</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px" role="group" aria-label="DJ availability">
+<button type="button" data-dj-status="online" onclick="setDJAvailability('online')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#42dc76;box-shadow:0 0 6px #42dc7666"></span>Online</button>
+<button type="button" data-dj-status="live" onclick="setDJAvailability('live')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#b657f5;box-shadow:0 0 6px #b657f566"></span>DJing Live</button>
+<button type="button" data-dj-status="offline" onclick="setDJAvailability('offline')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#85818d;box-shadow:0 0 6px #85818d66"></span>Offline</button>
+</div><p id="djAvailabilityBadge" role="status" style="font-size:11px;color:#d4bce9;text-align:center;margin:6px 0 0;line-height:1.3"></p><p id="djAvailabilityMessage" role="status" style="font-size:11px;text-align:center;margin:0;line-height:1.3"></p></section>
 <nav class="desktop-dj-tabs" aria-label="DJ dashboard views">
   <button type="button" data-desktop-tab="overview" aria-pressed="true">Overview</button>
   <button type="button" data-desktop-tab="requests" aria-pressed="false">Requests</button>
@@ -1192,7 +1191,7 @@ function renderProfilePhoto(image, url) {
 let availabilitySaving=false;
 function renderDJAvailability(dj) {
   const status=dj.djStatus || (dj.requestsOpen?'online':'offline');
-  $('djAvailabilityBadge').textContent={online:'● Online',live:'♫ DJing Live',offline:'● Offline'}[status];
+  $('djAvailabilityBadge').textContent={online:'✓ Accepting requests',live:'♫ Performing live · Requests paused',offline:'Not accepting requests'}[status];
   for(const button of document.querySelectorAll('[data-dj-status]')){
     const active=button.dataset.djStatus===status;
     button.setAttribute('aria-pressed',String(active));
@@ -1208,7 +1207,7 @@ async function setDJAvailability(status){
   try{
     const result=await api('/api/me','PATCH',{djStatus:status});
     current=result.dj;
-    $('djAvailabilityMessage').textContent='Status updated.';
+    $('djAvailabilityMessage').textContent='';
   }catch(error){$('djAvailabilityMessage').textContent=error.message;}
   finally{availabilitySaving=false;renderDJAvailability(current);}
 }
