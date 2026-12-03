@@ -215,7 +215,7 @@
     <a id="profilePhotoGuestLink" target="_blank" rel="noopener" hidden>View photo on guest page ↗</a>
   </div>
   <p class="small" id="photoSaveStatus" role="status" hidden></p>
-</div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public contact card</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><details class="panel" data-desktop-view="settings" id="recoverySettings">
+</div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public profile</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><details class="panel" data-desktop-view="settings" id="recoverySettings">
   <summary>Sign-in email &amp; account recovery</summary>
   <p id="recoveryContacts">Verify your email to use it for sign-in and password reset.</p>
   <form id="recoverySetupForm" hidden>
@@ -255,7 +255,7 @@
       <div class="guest-profile-name">
         <div class="eyebrow">YOUR DJ</div>
         <h1 id="guestTitle"></h1>
-        <p id="guestHeadline" class="guest-headline hidden"></p>
+        <p id="guestCity" class="guest-headline hidden"></p>
       </div>
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
@@ -1049,7 +1049,7 @@ function renderPaymentButtons(dj) {
   }
 }
 const fields = {
-  headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
+  city: 'City / hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
   facebook: 'Facebook', youtube: 'YouTube', website: 'Website',
   email: 'Public booking email', phone: 'Public booking phone', bio: 'DJ biography'
 };
@@ -1151,6 +1151,15 @@ function renderFields() {
     box.append(heading, cards);
   }
 
+  const city = makeField('city');
+  city.maxLength = 80;
+  city.placeholder = 'e.g. Montclair, CA';
+  city.setAttribute('aria-describedby', 'profileCityHelp');
+  const cityHelp = document.createElement('p');
+  cityHelp.id = 'profileCityHelp';
+  cityHelp.className = 'small';
+  cityHelp.textContent = 'Optional. This appears under your DJ name on your public request page.';
+  box.append(makeLabel(city, fields.city), city, cityHelp);
   addTextField('headline');
   addCards('Follow the DJ', Object.keys(socialPlatforms));
   addCards('Contact the DJ', Object.keys(profileContactIcons));
@@ -1159,8 +1168,9 @@ function renderFields() {
 async function saveProfile(button) {
   const profile = Object.fromEntries(Object.keys(fields).map(key => [key, $('profile_' + key).value]));
   const saved = await saveDJDetails(button, 'contactSaveStatus', {profile},
-    'Contact card saved to your public DJ profile.');
+    'Public DJ profile saved.');
   if (!saved) return;
+  $('profile_city').value = saved.profile?.city || '';
   for (const key of [...Object.keys(socialPlatforms), ...Object.keys(profileContactIcons)]) {
     $('profile_value_' + key).textContent = profileCardValue(key, saved.profile?.[key]);
   }
@@ -1173,9 +1183,9 @@ function renderProfilePhoto(image, url) {
 
 function renderGuestIdentity(dj) {
   $('guestTitle').textContent = dj.name;
-  const headline = dj.profile?.headline || '';
-  $('guestHeadline').textContent = headline;
-  $('guestHeadline').classList.toggle('hidden', !headline);
+  const city = dj.profile?.city || '';
+  $('guestCity').textContent = city;
+  $('guestCity').classList.toggle('hidden', !city);
   renderProfilePhoto($('guestPhoto'), dj.photoUrl);
 }
 

@@ -19,7 +19,7 @@ const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -556,6 +556,13 @@ if (method === 'PATCH' && p === '/api/me') {
       return send(res, 400, {error: 'Invalid contact card'});
     }
     nextDJ.profile = {...d.profile};
+    if (Object.hasOwn(updates.profile, 'city')) {
+      const input = updates.profile.city;
+      if (typeof input !== 'string') return send(res, 400, {error: 'Enter a city or leave it blank'});
+      const city = input.replace(/\s+/g, ' ').trim();
+      if (city.length > 80) return send(res, 400, {error: 'City must be 80 characters or fewer'});
+      nextDJ.profile.city = city;
+    }
     const socialFields = {instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube', website: 'Website'};
     for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio', 'headline']) {
       if (!Object.hasOwn(updates.profile, key)) continue;
