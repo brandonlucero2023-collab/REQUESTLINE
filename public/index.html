@@ -271,10 +271,11 @@
       </div>
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
+    <div id="publicProfile"></div>
     <div class="guest-home-actions guest-profile-request">
       <a class="guest-home-primary" href="#guestRequestOptions"><span>Request a Song / Birthday Shout-Out</span> <span aria-hidden="true">→</span></a>
     </div>
-    <div id="publicProfile"></div>
+    <div id="publicContact"></div>
   </div>
 </section>
 <dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp">
@@ -1365,7 +1366,9 @@ function renderPublic(dj) {
   if (displayedContactCard === signature) return;
   displayedContactCard = signature;
   const card = $('publicProfile');
+  const contactCard = $('publicContact');
   card.replaceChildren();
+  contactCard.replaceChildren();
   if (profile.bio) {
     const bio = document.createElement('p');
     bio.textContent = profile.bio;
@@ -1458,7 +1461,7 @@ function renderPublic(dj) {
     const heading = document.createElement('h3');
     heading.className = 'guest-social-heading';
     heading.textContent = 'Contact the DJ';
-    card.append(heading, contacts);
+    contactCard.append(heading, contacts);
   }
 }
 async function refreshBookings(){try{let x=await api('/api/bookings');let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=desktop-dashboard" defer></script><script src="/playing-tonight.js?v=1" defer></script><script src="/dj-workspace.js?v=stripe-tip-alerts" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
