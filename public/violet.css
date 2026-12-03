@@ -1307,3 +1307,29 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   font-weight: 750;
 }
 #profilePhotoChange > span:first-child, .profile-social-emoji { margin-inline-end: .4em; }
+
+.dj-alert-settings { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: center; margin: .65rem 0; }
+.dj-alert-settings .btn, .dj-request-alert .btn { min-height: 44px; }
+.dj-alert-settings .btn[aria-pressed="true"] { background: #482158; border-color: #b96cd3; }
+.dj-request-alert[hidden] { display: none; }
+.dj-request-alert {
+  position: fixed;
+  z-index: 20;
+  inset: auto 1rem 1rem auto;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: min(100% - 2rem, 29rem);
+  padding: .75rem;
+  border: 1px solid #af64ca;
+  border-radius: 14px;
+  background: #281333;
+  box-shadow: 0 8px 26px #000a;
+}
+.dj-request-alert-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dj-request-alert-copy strong, .dj-request-alert-copy span { display: block; }
+.dj-request-alert-copy span { margin-top: .2rem; color: #e4cce9; font-size: .875rem; }
+.dj-request-alert-close { flex: 0 0 44px; padding: 0; font-size: 1.3rem; }
+@media (max-width: 959px) {
+  .dj-request-alert { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+}

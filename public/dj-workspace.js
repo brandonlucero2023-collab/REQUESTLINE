@@ -39,6 +39,107 @@
     $('desktopGuestLink').href = '/?' + new URLSearchParams({dj: current.slug});
   }
 
+  const alertSound = $('djAlertSound');
+  const alertPanel = $('djRequestAlert');
+  const seenRequestIds = new Set();
+  let alertOwner;
+  let pendingAlerts = [];
+  let soundContext;
+  let soundEnabled = false;
+
+  function playAlertSound(birthday = false) {
+    if (!soundEnabled || soundContext?.state !== 'running') return;
+    const start = soundContext.currentTime;
+    const notes = birthday ? [523.25, 659.25, 783.99] : [587.33, 783.99];
+    notes.forEach((frequency, index) => {
+      const time = start + index * .12;
+      const tone = soundContext.createOscillator();
+      const volume = soundContext.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(.001, time);
+      volume.gain.exponentialRampToValueAtTime(.16, time + .018);
+      volume.gain.exponentialRampToValueAtTime(.001, time + .15);
+      tone.connect(volume).connect(soundContext.destination);
+      tone.start(time);
+      tone.stop(time + .16);
+    });
+  }
+
+  alertSound.addEventListener('click', async () => {
+    const status = $('djAlertSoundStatus');
+    alertSound.disabled = true;
+    try {
+      if (soundEnabled) {
+        soundEnabled = false;
+        status.textContent = 'Sound off.';
+      } else {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) throw new Error('Audio is unavailable.');
+        soundContext ||= new AudioContext();
+        await soundContext.resume();
+        if (soundContext.state !== 'running') throw new Error('Audio is unavailable.');
+        soundEnabled = true;
+        status.textContent = 'Sound on for this dashboard session.';
+        playAlertSound();
+      }
+    } catch {
+      soundEnabled = false;
+      status.textContent = 'Sound unavailable. On-screen alerts are active.';
+    } finally {
+      alertSound.textContent = soundEnabled ? '🔔 Mute alert sound' : '🔔 Enable alert sound';
+      alertSound.setAttribute('aria-pressed', String(soundEnabled));
+      alertSound.disabled = false;
+    }
+  });
+
+  function clearRequestAlert() {
+    pendingAlerts = [];
+    alertPanel.hidden = true;
+  }
+  $('djRequestAlertClose').addEventListener('click', clearRequestAlert);
+  $('djRequestAlertOpen').addEventListener('click', () => {
+    clearRequestAlert();
+    openView('requests', true);
+    $('queue').scrollIntoView({block: 'nearest'});
+  });
+  for (const button of [...tabs, ...mobileButtons]) {
+    if ((button.dataset.desktopTab || button.dataset.desktopOpen) === 'requests') {
+      button.addEventListener('click', clearRequestAlert);
+    }
+  }
+
+  function announceNewRequests(requests) {
+    const owner = current?.id;
+    if (!owner || guestSlug) return;
+    if (alertOwner !== owner) {
+      alertOwner = owner;
+      clearRequestAlert();
+      seenRequestIds.clear();
+      for (const request of requests) seenRequestIds.add(request.id);
+      return;
+    }
+
+    const arrivals = [];
+    for (const request of requests) {
+      if (seenRequestIds.has(request.id)) continue;
+      seenRequestIds.add(request.id);
+      if (request.status === 'pending') arrivals.push(request);
+    }
+    if (!arrivals.length) return;
+    pendingAlerts.push(...arrivals);
+    const birthdays = pendingAlerts.filter(request => request.kind === 'birthday').length;
+    const songs = pendingAlerts.length - birthdays;
+    const latest = pendingAlerts.reduce((newest, request) => request.created > newest.created ? request : newest);
+    const birthday = latest.kind === 'birthday';
+    $('djRequestAlertTitle').textContent = pendingAlerts.length === 1
+      ? (birthday ? '🎂 New birthday shout-out' : '🎵 New song request')
+      : [songs && songs + (songs === 1 ? ' song request' : ' song requests'),
+          birthdays && birthdays + (birthdays === 1 ? ' birthday shout-out' : ' birthday shout-outs')].filter(Boolean).join(' · ');
+    $('djRequestAlertDetail').textContent = birthday ? latest.birthdayName : [latest.song, latest.artist].filter(Boolean).join(' — ');
+    alertPanel.hidden = false;
+    playAlertSound(arrivals.some(request => request.kind === 'birthday'));
+  }
+
   function drawChart(bins) {
     const ns = 'http://www.w3.org/2000/svg';
     const add = (tag, attrs, content) => {
@@ -109,6 +210,7 @@
   window.addEventListener('requestline:dj-requests', event => {
     if (!Array.isArray(event.detail?.requests)) return;
     latestRequests = event.detail.requests;
+    announceNewRequests(latestRequests);
     const qr = event.detail.qrScans;
     $('djMetricQrTotal').textContent = qr ? displayNumber.format(qr.total) : '—';
     $('djMetricQrBreakdown').textContent = qr
