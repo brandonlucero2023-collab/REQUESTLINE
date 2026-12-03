@@ -3,6 +3,8 @@
   const workspace = $('djWorkspace');
   const nav = dashboard.querySelector('.desktop-dj-tabs');
   const mobileNav = dashboard.querySelector('.dj-mobile-nav');
+  const mobileTools = dashboard.querySelector('.dj-mobile-tools');
+  const mobileButtons = [...mobileNav.querySelectorAll('button'), ...mobileTools.querySelectorAll('button')];
   const tabs = [...nav.querySelectorAll('[data-desktop-tab]')];
   const panels = [...workspace.querySelectorAll('[data-desktop-view]')];
   const range = $('djMetricRange');
@@ -16,7 +18,6 @@
     if (!selected) return;
     workspace.dataset.desktopCurrent = view;
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab === selected));
-    const mobileButtons = [...mobileNav.querySelectorAll('button')];
     for (const tab of mobileButtons) tab.setAttribute('aria-pressed', String(tab.dataset.desktopOpen === view));
     for (const panel of panels) {
       panel.toggleAttribute('data-desktop-hidden', !panel.dataset.desktopView.split(' ').includes(view));
@@ -25,9 +26,8 @@
       if (selected.getClientRects().length) selected.focus();
       else {
         const visibleTab = mobileButtons.find(tab => tab.dataset.desktopOpen === view);
-        if (visibleTab) visibleTab.focus();
-        else dashboard.querySelector('.dj-mobile-tools summary').focus();
-        workspace.scrollIntoView({block: 'start'});
+        if (visibleTab) visibleTab.focus({preventScroll: true});
+        if (visibleTab && mobileNav.contains(visibleTab)) workspace.scrollIntoView({block: 'start'});
       }
     }
   }
@@ -101,7 +101,6 @@
   dashboard.addEventListener('click', event => {
     const button = event.target.closest('[data-desktop-tab], [data-desktop-open]');
     if (!button) return;
-    if (button.closest('.dj-mobile-tools')) dashboard.querySelector('.dj-mobile-tools').open = false;
     openView(button.dataset.desktopTab || button.dataset.desktopOpen, Boolean(button.dataset.desktopOpen));
   });
   range.addEventListener('change', showMetrics);
