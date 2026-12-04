@@ -225,7 +225,44 @@ function djRequestActivity(djId) {
   };
 }
 
+const tableSeen=new Map();
+const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if(method==='GET' && p==='/table'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
+  return fs.createReadStream(path.join(__dirname,'public','table.html')).pipe(res);
+}
+if(p==='/api/admin/table-stations' || /^\/api\/admin\/table-stations\/[a-f0-9]{48}$/.test(p)){
+  if(!process.env.ADMIN_KEY || req.headers['x-admin-key']!==process.env.ADMIN_KEY)return send(res,401,{error:'Admin key required'});
+  const stations=db.tableStations||[];
+  if(method==='GET'&&p==='/api/admin/table-stations')return send(res,200,{stations:stations.map(station=>({...station,venueName:findVenue(db,station.venueId)?.name||'Unknown venue',lastSeen:tableSeen.get(station.id)||null}))});
+  if(method==='POST'&&p==='/api/admin/table-stations'){
+    const input=await body(req,2000),label=typeof input.label==='string'?input.label.trim().slice(0,40):'';
+    const venue=typeof input.venueId==='string'&&/^[a-f0-9]{48}$/.test(input.venueId)&&findVenue(db,input.venueId);
+    if(!venue||!label)return send(res,400,{error:'Choose a venue and table label'});
+    if(stations.some(x=>x.venueId===venue.id&&x.label.toLowerCase()===label.toLowerCase()))return send(res,409,{error:'That table is already registered'});
+    const station={id:token(),venueId:venue.id,label,enabled:true,created:Date.now()};
+    const next={...db,tableStations:[...stations,station]};await save(next);db=next;return send(res,201,{station});
+  }
+  if(method==='PATCH'){
+    const id=p.split('/').pop(),station=stations.find(x=>x.id===id),input=await body(req,2000);
+    if(!station)return send(res,404,{error:'Station not found'});
+    if(typeof input.enabled!=='boolean')return send(res,400,{error:'Choose enabled or disabled'});
+    const next={...db,tableStations:stations.map(x=>x.id===id?{...x,enabled:input.enabled}:x)};await save(next);db=next;return send(res,200,{ok:true});
+  }
+  return send(res,405,{error:'Method not allowed'});
+}
+if(method==='GET'&&p==='/api/table-station'){
+  const station=tableStation(req,db);
+  if(!station)return send(res,403,{error:'Station inactive. Contact venue staff.'});
+  const venue=findVenue(db,station.venueId);if(!venue)return send(res,404,{error:'Venue not found'});
+  tableSeen.set(station.id,Date.now());
+  const now=Date.now(),sets=(db.venueSets||[]).filter(x=>x.venueId===venue.id&&x.end>now&&db.djs.some(d=>d.id===x.djId)).sort((a,b)=>a.start-b.start);
+  const active=sets.find(x=>x.start<=now)||null,profile=active?publicDJ(db.djs.find(d=>d.id===active.djId)):null;
+  const dj=profile?{name:profile.name,slug:profile.slug,photoUrl:profile.photoUrl,nowPlaying:profile.nowPlaying,requestsOpen:profile.requestsOpen}:null;
+  return send(res,200,{label:station.label,venue:{id:venue.id,name:venue.name},active:active?{id:active.id,dj:{slug:dj.slug}}:null,dj,upcoming:sets.filter(x=>x.start>now).slice(0,4).map(x=>({start:x.start,dj:{name:db.djs.find(d=>d.id===x.djId).name}}))});
+}
+
 if (p === '/api/schedule' || p.startsWith('/api/schedule/') || p.startsWith('/api/public-schedule/')) {
   return await handleSchedule(req,res,p,db,{auth,body,send,token,findByHandle,async saveState(state){await save(state);db=state;}});
 }
@@ -516,15 +553,22 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   db = nextState;
   return send(res, 200, guestOutcome(updated));
 }
-if (method === 'POST' && p.startsWith('/api/request/')) {
-  const slug = p.split('/')[3];
-  const dj = findByHandle(db.djs, slug);
+if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
+  const input = await body(req);
+  let dj,station;
+  if(p==='/api/table-request'){
+    station=tableStation(req,db);
+    if(!station)return send(res,403,{error:'Station inactive. Contact venue staff.'});
+    const now=Date.now(),set=(db.venueSets||[]).find(x=>x.id===input.venueSet&&x.venueId===station.venueId&&x.start<=now&&now<x.end);
+    if(!set)return send(res,409,{error:'The DJ set has changed. Please try again.'});
+    dj=db.djs.find(x=>x.id===set.djId);
+    if(db.requests.some(x=>x.tableStationId===station.id&&now-x.created<10000))return send(res,429,{error:'Please wait a few seconds before sending another request.'});
+    input.guest=station.label;input.smsOptIn=false;
+  }else dj=findByHandle(db.djs,p.split('/')[3]);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
-
-  const input = await body(req);
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now()};
+  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:station.id,tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
