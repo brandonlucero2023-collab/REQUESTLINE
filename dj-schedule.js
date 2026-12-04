@@ -10,7 +10,7 @@ function validate(input,old={}){
   for(const k of ['start','end','visibility','showTime'])if(Object.hasOwn(input,k))e[k]=input[k];
   if(!e.title||!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.end<=e.start||e.start<0||e.end>4102444800000)throw Error('Enter an event name and valid dates.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(e.date||'')||!Number.isFinite(Date.parse(e.date))||new Date(Date.parse(e.date)).toISOString().slice(0,10)!==e.date)throw Error('Enter a valid event date.');
-  if(Math.abs(Date.parse(e.date)-e.start)>86400000)throw Error('Event date does not match start.');
+  if(Math.abs(Date.parse(e.date)-e.start)>129600000)throw Error('Event date does not match start.');
   if(!['private','public'].includes(e.visibility)||typeof e.showTime!=='boolean')throw Error('Choose valid visibility settings.');
   if(e.visibility==='public'&&!e.publicTitle)throw Error('Enter a guest-facing event name before publishing.');
   return e;

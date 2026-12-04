@@ -890,6 +890,19 @@ async function openDirectory() {
       await loadMySets();
       element('localZone').textContent = 'Times use your device’s time zone (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ').';
       setStartToNow();
+      // Dates from a DJ's private booking are carried in the URL fragment, not sent to the server.
+      if (preselectedVenue && selected && location.hash.startsWith('#registerSetTitle?')) {
+        const bookingTimes = new URLSearchParams(location.hash.slice('#registerSetTitle?'.length));
+        const start = Number(bookingTimes.get('start')), end = Number(bookingTimes.get('end'));
+        if (Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > Date.now() && end > start && end-start <= 86400000 && start <= Date.now()+366*86400000) {
+          element('setStart').value = dateInput(new Date(start));
+          element('setEnd').value = dateInput(new Date(end));
+          status.textContent = 'Booking times filled in. Review the venue and dates before registering this public set.';
+        } else {
+          status.textContent = 'Review the dates: public venue sets must end in the future and last no more than 24 hours.';
+        }
+        history.replaceState(null, '', location.pathname + location.search + '#registerSetTitle');
+      }
       element('venueManage').hidden = false;
       if (/^[A-Za-z0-9_-]{1,250}$/.test(mapPlaceToRegister || '')) {
         linkedGooglePlaceId = mapPlaceToRegister;

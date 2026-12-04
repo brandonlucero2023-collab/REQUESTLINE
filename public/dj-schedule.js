@@ -6,7 +6,7 @@
   const dateOnly=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'});
   const times=e=>fmt.format(new Date(e.start))+' – '+fmt.format(new Date(e.end));
   const link=(text,href)=>{const a=make('a',text,'btn');a.href=href;return a;};
-  const maps=q=>{const a=link('Directions','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q));a.target='_blank';a.rel='noopener noreferrer';return a;};
+  const maps=q=>{const a=link('Directions','https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q));a.target='_blank';a.rel='noopener noreferrer';return a;};
   let guestSig='', guestBusy=false;
   async function loadPublic(){
     if(!guestSlug||guestBusy)return;
@@ -43,7 +43,7 @@
     const row=make('div',null,'schedule-actions');
     row.append(link('View venue / join roster','/venues?venue='+encodeURIComponent(v.id)));
     if(e.end>Date.now()){
-      const a=link('Register public set','/venues?'+new URLSearchParams({select:v.id,start:String(e.start),end:String(e.end)})+'#registerSetTitle');
+      const a=link('Register public set','/venues?'+new URLSearchParams({select:v.id})+'#registerSetTitle?'+new URLSearchParams({start:String(e.start),end:String(e.end)}));
       a.addEventListener('click',ev=>{if(!confirm('Venue sets are public separately from private bookings. Register only a confirmed public venue performance. Continue to review the time and venue?'))ev.preventDefault();});
       row.append(a);
     }
@@ -101,7 +101,7 @@
     try{
       const x=await api('/api/place-search?q='+encodeURIComponent(term));const found=[...new Map([...(x.localPlaces||[]),...(x.places||[])].map(v=>[v.id,v])).values()].slice(0,10);
       box.replaceChildren();if(!found.length)box.textContent='No match. You can enter the location manually.';
-      for(const v of found){const item=make('div',null,'schedule-place');const pick=make('button',v.name+' · '+v.address,'btn');pick.type='button';pick.onclick=()=>{el('scheduleLocation').value=[v.name,v.address].filter(Boolean).join(', ');box.replaceChildren();box.append(make('p','Location selected. Save your booking to keep it.','small'));if(/^[a-f0-9]{48}$/.test(v.id)){if(!directory.some(d=>d.id===v.id))directory.push(v);const e={start:new Date(el('scheduleStart').value).getTime(),end:new Date(el('scheduleEnd').value).getTime()};venueActions(box,e,v);}else if(x.provider==='google'){box.append(link('View Maps venue / register on REQUESTLINE','/venues?mapPlace='+encodeURIComponent(v.id)));}};item.append(pick);box.append(item);}
+      for(const v of found){const item=make('div',null,'schedule-place');const pick=make('button',v.name+' · '+v.address,'btn');pick.type='button';pick.onclick=()=>{el('scheduleLocation').value=[v.name,v.address].filter(Boolean).join(', ');box.replaceChildren();box.append(make('p','Location selected. Save your booking to keep it.','small'));if(/^[a-f0-9]{48}$/.test(v.id)){if(!directory.some(d=>d.id===v.id))directory.push(v);const e={start:new Date(el('scheduleStart').value).getTime(),end:new Date(el('scheduleEnd').value).getTime()};venueActions(box,e,v);}else if(x.provider==='google'){box.append(link('View Maps venue / register on REQUESTLINE','/venues?place='+encodeURIComponent(v.id)));}};item.append(pick);box.append(item);}
     }catch(e){box.textContent=e.message;}finally{b.disabled=false;}
   };
   el('scheduleSync').onclick=()=>{el('scheduleConnect').hidden=!el('scheduleConnect').hidden;};
