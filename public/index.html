@@ -8,6 +8,10 @@
 .dj-qr-hero #djTitle{color:#fff;font-size:clamp(22px,5vw,31px);margin:5px 0 22px;overflow-wrap:anywhere;text-shadow:0 2px 10px #000}
 .dj-qr-hero #qr{width:220px;max-width:92%;padding:14px;background:#fff!important;opacity:1;filter:none;border-radius:14px;margin:0 auto 20px;box-shadow:0 0 0 1px #ecc1ff,0 0 25px #bd58f48c;display:block}
 .dj-qr-caption{text-align:center;font-size:10px;font-weight:800;letter-spacing:2px;color:#eab6ff;text-shadow:0 1px 5px #000}
+.guest-profile-qr{margin:16px 0;background:#170b24 url('/violet-vinyl.webp') center/cover}
+.guest-profile-qr .dj-qr-hero-content{padding:16px}
+.guest-profile-qr .dj-qr-caption{margin:0}
+.guest-profile-qr-image{display:block;width:min(100%,158px);height:auto;aspect-ratio:1;margin:0 auto 12px;background:#fff;border-radius:9px;box-shadow:0 0 19px #bd58f473}
 .dj-workspace-qr #guestLink{margin:12px 0 18px;overflow-wrap:anywhere}
 .dj-connect-card{border:1px solid #9f5dc6;border-radius:20px;padding:17px;margin-bottom:18px;background:linear-gradient(145deg,#392042,#160c20 42%,#2c143f);box-shadow:inset 0 1px 0 #f7c8ff55,0 7px 24px #08040c77}
 .dj-connect-heading{display:flex;align-items:center;gap:12px}
@@ -306,6 +310,14 @@
         <div class="eyebrow">YOUR DJ</div>
         <h1 id="guestTitle"></h1>
         <p id="guestCity" class="guest-headline hidden"></p><p id="guestAvailabilityBadge" style="font-size:12px;font-weight:600;margin:6px 0" role="status"></p>
+      </div>
+    </div>
+    <div id="guestProfileQr" class="dj-qr-hero guest-profile-qr hidden">
+      <img id="guestQrCover" class="dj-qr-cover hidden" alt="" aria-hidden="true">
+      <div class="dj-qr-hero-shade"></div>
+      <div class="dj-qr-hero-content">
+        <img id="guestQrImage" class="guest-profile-qr-image" width="158" height="158" alt="Scan to open this DJ’s REQUESTLINE profile">
+        <p class="dj-qr-caption">SCAN • REQUEST • CONNECT</p>
       </div>
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
@@ -1399,12 +1411,18 @@ function renderGuestAvailability(dj){
     el.style.display=open?'':'none';
   }
 }
+$('guestQrImage').addEventListener('load', () => $('guestProfileQr').classList.remove('hidden'));
+
 function renderGuestIdentity(dj) {
   $('guestTitle').textContent = dj.name;
   const city = dj.profile?.city || '';
   $('guestCity').textContent = city;
   $('guestCity').classList.toggle('hidden', !city);
   renderProfilePhoto($('guestPhoto'), dj.photoUrl);
+  renderProfilePhoto($('guestQrCover'), dj.photoUrl);
+  const qrImage = $('guestQrImage');
+  const qrSource = '/widget-qr/' + encodeURIComponent(dj.slug) + '.png';
+  if (qrImage.getAttribute('src') !== qrSource) qrImage.src = qrSource;
 }
 
 function renderPhotoEditor(dj) {
