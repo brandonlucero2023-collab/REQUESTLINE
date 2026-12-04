@@ -281,9 +281,12 @@ if (method === 'GET' && contactRoute) {
   });
   return res.end(fields.map(foldContactLine).join('\r\n'));
 }
-if (method === 'GET' && p === '/widget.html') {
-  res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8','Cache-Control':'no-cache'});
-  return fs.createReadStream(path.join(__dirname,'public','widget.html')).pipe(res);
+// Keep previously saved phone shortcuts usable while widget installation is paused.
+if ((method === 'GET' || method === 'HEAD') && p === '/widget.html') {
+  const slug = (url.searchParams.get('dj') || '').trim().toLowerCase();
+  const dj = /^[a-z0-9-]{3,35}$/.test(slug) ? findByHandle(db.djs, slug) : null;
+  res.writeHead(302, {Location: dj ? '/?dj=' + encodeURIComponent(dj.slug) : '/?view=dj', 'Cache-Control': 'no-store'});
+  return res.end();
 }
 const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
 if (method === 'GET' && widgetQr) {
@@ -460,26 +463,6 @@ if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const track = formatNowPlaying(dj?.nowPlaying);
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
-}
-// Widget lookup accepts a public handle or publicly listed contact email.
-if (method === 'POST' && p === '/api/widget-profile') {
-  const input = await body(req, 2048);
-  const identifier = String(input?.identifier || '').trim().toLowerCase();
-  const email = normalizeAccountEmail(identifier);
-  let dj;
-  if (email) {
-    const signedIn = auth(req);
-    if (signedIn && (normalizeAccountEmail(signedIn.recoveryContacts?.email) === email || normalizeAccountEmail(signedIn.profile?.email) === email)) {
-      dj = signedIn;
-    } else {
-      const matches = db.djs.filter(item => (item.accountType ?? 'dj') === 'dj' && normalizeAccountEmail(item.profile?.email) === email);
-      if (matches.length === 1) dj = matches[0];
-    }
-  } else if (/^@?[a-z0-9-]{3,35}$/.test(identifier)) {
-    dj = findByHandle(db.djs, identifier.replace(/^@/, ''));
-  }
-  if (!dj || (dj.accountType ?? 'dj') !== 'dj') return send(res, 404, {error:'Card not found. Try your username or public contact email, or sign in to use your private account email.'});
-  return send(res, 200, {dj: publicDJ(dj)});
 }
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
