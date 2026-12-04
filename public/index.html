@@ -29,7 +29,36 @@
 .dj-connect-phone{padding:10px 12px;border:1px solid #633b79;border-radius:12px;font-size:12px}
 .dj-connect-phone summary{cursor:pointer;color:#e3c7ff;font-weight:700}
 @media(min-width:900px){[data-desktop-current="overview"] .dj-qr-hero #qr{width:152px}}
-</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
+</style><link rel="manifest" href="/requestline.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/requestline-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="REQUESTLINE">
+<script>
+window.requestlineInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(event) {
+  event.preventDefault();
+  window.requestlineInstallPrompt = event;
+});
+</script>
+<style>
+.rl-install-shortcut{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid #56436c;background:linear-gradient(115deg,#21182e,#191522);color:#f4edff;border-radius:13px;padding:10px 12px;margin-top:12px;cursor:pointer;font:inherit}
+.rl-install-shortcut[hidden]{display:none!important}
+.rl-install-shortcut img,.rl-install-icon{width:40px;height:40px;border-radius:11px;flex:none}
+.rl-install-shortcut strong,.rl-install-shortcut small{display:block}
+.rl-install-shortcut strong{font-size:13px}.rl-install-shortcut small{font-size:11px;color:#b9aacb;margin-top:3px}
+.rl-install-shortcut .rl-install-arrow{margin-left:auto;color:#c6a3ff;font-size:21px}
+#rlInstallDialog{background:#17121f;color:#f5efff;border:1px solid #594372;border-radius:24px;width:min(390px,calc(100% - 30px));max-height:calc(100% - 30px);padding:22px;box-shadow:0 18px 80px #0009;overflow:auto}
+#rlInstallDialog::backdrop{background:#08050cc9;backdrop-filter:blur(4px)}
+#rlInstallDialog h2{font-size:22px;margin:12px 0 5px;letter-spacing:-.5px}
+#rlInstallDialog p{font-size:13px;color:#c3b5d1;margin:0 0 16px}
+#rlInstallDialog .rl-install-close{float:right;background:#30253d;color:white;border:0;border-radius:50%;width:32px;height:32px;font-size:22px;line-height:1}
+#rlInstallDialog .rl-install-icon{width:62px;height:62px}
+#rlInstallSteps{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:9px}
+#rlInstallSteps li{display:flex;align-items:center;gap:11px;border:1px solid #40314f;background:#211a2c;border-radius:13px;padding:11px;font-size:13px;line-height:1.4}
+#rlInstallSteps svg{flex:none;width:23px;height:23px;color:#c3a0ff}
+#rlInstallDialog .rl-install-done{width:100%;padding:13px;border:0;border-radius:12px;background:#bd9bff;color:#181021;font-weight:800}
+</style>
+</head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
 </nav></header>
@@ -102,6 +131,11 @@
     <p id="guestFavoritesEmpty">Follow a DJ from their profile to get started.</p>
     <ul id="guestFavoriteList" class="guest-favorite-list"></ul>
   </div>
+  <button type="button" class="rl-install-shortcut" id="rlInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
+    <img src="/requestline-icon-180.png" alt="" width="40" height="40">
+    <span><strong>Add to Home Screen</strong><small>One tap to open REQUESTLINE · Free</small></span>
+    <span class="rl-install-arrow" aria-hidden="true">＋</span>
+  </button>
 </section>
 <section id="homeBenefits" class="home-benefits" aria-labelledby="homeBenefitsTitle" aria-roledescription="carousel">
   <h2 id="homeBenefitsTitle">Why use REQUESTLINE?</h2>
@@ -1954,4 +1988,56 @@ function renderPublic(dj) {
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=desktop-dashboard" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=calendar-bookings" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
+<dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
+  <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
+  <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
+  <h2 id="rlInstallTitle">REQUESTLINE, one tap away.</h2>
+  <p id="rlInstallDescription">Add the app to your home screen. No app store needed.</p>
+  <ol id="rlInstallSteps"></ol>
+  <form method="dialog"><button class="rl-install-done" type="submit">Got it</button></form>
+</dialog>
+<script>
+(function(){
+  var button=document.getElementById('rlInstallButton'),dialog=document.getElementById('rlInstallDialog'),steps=document.getElementById('rlInstallSteps'),description=document.getElementById('rlInstallDescription');
+  if(!button||!dialog||!steps)return;
+  function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}
+  function update(){button.hidden=standalone();}
+  update();
+  window.addEventListener('appinstalled',function(){window.requestlineInstallPrompt=null;button.hidden=true;if(dialog.open)dialog.close();});
+  var mode=matchMedia('(display-mode: standalone)');if(mode.addEventListener)mode.addEventListener('change',update);
+  var icons={
+    share:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>',
+    add:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/></svg>',
+    home:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v11H3z"/><path d="M9 21v-7h6v7"/></svg>',
+    menu:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>'
+  };
+  function guide(){
+    var ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    var android=/Android/i.test(navigator.userAgent);
+    var entries;
+    if(ios){
+      description.textContent='Open REQUESTLINE in Safari first if you are in Instagram or another in-app browser.';
+      entries=[['share','1. Tap Share (in Safari, you may need to tap More first).'],['add','2. Choose Add to Home Screen. Turn on Open as Web App if shown.'],['home','3. Tap Add. REQUESTLINE will appear on your home screen.']];
+    }else if(android){
+      description.textContent='Open REQUESTLINE in Chrome if you are using an in-app browser.';
+      entries=[['menu','1. Tap the three-dot browser menu.'],['add','2. Choose Add to Home screen or Install app.'],['home','3. Confirm. Open REQUESTLINE from your home screen.']];
+    }else{
+      description.textContent='On a supported browser, install REQUESTLINE for quick access from your desktop.';
+      entries=[['menu','1. Open the browser menu or look for the install icon in the address bar.'],['add','2. Choose Install app or a similar option if available.'],['home','3. Confirm the installation.']];
+    }
+    steps.replaceChildren();
+    entries.forEach(function(entry){var li=document.createElement('li');li.innerHTML=icons[entry[0]];var span=document.createElement('span');span.textContent=entry[1];li.append(span);steps.append(li);});
+    if(!dialog.open)dialog.showModal();
+  }
+  button.addEventListener('click',async function(){
+    var prompt=window.requestlineInstallPrompt;
+    if(prompt){
+      window.requestlineInstallPrompt=null;
+      try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted')button.hidden=true;return;}catch(error){}
+    }
+    guide();
+  });
+})();
+</script>
+
 </body></html>
