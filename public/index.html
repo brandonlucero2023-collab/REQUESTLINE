@@ -39,7 +39,7 @@
     <form method="dialog"><button type="submit" aria-label="Close menu" autofocus>×</button></form>
   </div>
   <nav aria-label="REQUESTLINE actions">
-    <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan QR code Venue/Dj</a>
+    <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code</a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
     <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
@@ -63,7 +63,7 @@
     </div>
     <div class="home-slide home-slide-request" role="group" aria-roledescription="slide" aria-label="4 of 4" hidden>
       <h2>Request your <span class="accent">favorite song.</span></h2>
-      <p>Scan the REQUESTLINE QR code at your venue or find the location below.</p>
+      <p>Scan a venue or DJ’s REQUESTLINE QR code, or find your location below.</p>
     </div>
   </div>
   <a class="home-request-action" href="/venues?action=request">Request a song / shout-out <span aria-hidden="true">→</span></a>
@@ -79,8 +79,8 @@
 </section>
 <section class="home-scan-card" aria-labelledby="homeScanTitle">
   <h2 id="homeScanTitle">At the venue?</h2>
-  <p>Scan the venue or DJ’s QR code.</p>
-  <a id="openVenueScanner" class="home-scan-action" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan QR code <span aria-hidden="true">→</span></a>
+  <p>Open your camera and scan a venue or DJ’s REQUESTLINE QR code.</p>
+  <a id="openVenueScanner" class="home-scan-action" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code <span aria-hidden="true">→</span></a>
 </section>
 <nav class="guest-home-actions guest-home-tabs" aria-label="Guest actions">
   <a href="/djs">Find a DJ <span aria-hidden="true">→</span></a>
@@ -89,7 +89,7 @@
   <p id="shareHomeStatus" class="guest-home-share-status" role="status"></p>
 </nav>
 <section class="guest-tools" aria-labelledby="guestToolsTitle">
-  <h2 id="guestToolsTitle">Guest tools</h2>
+  <h2 id="guestToolsTitle">Guest Tools</h2>
   <div class="guest-tool-tabs" role="group" aria-label="Guest tools" id="guestToolTabs">
     <button type="button" aria-pressed="true" aria-controls="guestFindDJ">Find a DJ</button>
     <button type="button" aria-pressed="false" aria-controls="guestFindVenue">Find a location</button>
@@ -142,12 +142,27 @@
     </div>
   </div>
 </section>
+<script>
+(() => {
+  const mobile = matchMedia("(max-width: 959px)");
+  const benefits = document.getElementById("homeBenefits");
+  const tools = document.getElementById("guestToolsTitle").closest("section");
+  function arrangeGuestTools() {
+    if (mobile.matches) {
+      if (benefits.nextElementSibling !== tools) benefits.after(tools);
+    } else if (tools.nextElementSibling !== benefits) benefits.before(tools);
+  }
+  arrangeGuestTools();
+  if (mobile.addEventListener) mobile.addEventListener("change", arrangeGuestTools);
+  else mobile.addListener(arrangeGuestTools);
+})();
+</script>
 
 <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
   <form method="dialog" class="tip-close-form">
     <button type="submit" aria-label="Close camera" autofocus>×</button>
   </form>
-  <h2 id="venueQrTitle">Scan QR code Venue/Dj</h2>
+  <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
   <video id="venueQrVideo" muted playsinline hidden></video>
   <p id="venueQrStatus" role="status"></p>
 </dialog>
