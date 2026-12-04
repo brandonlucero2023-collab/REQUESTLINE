@@ -40,8 +40,10 @@
     if (!favoriteButton || !profile) return;
     const isSaved = favorites.some(dj => dj.slug === profile.slug);
     favoriteButton.hidden = false;
+    const followNote = document.getElementById('guestFollowNote');
+    if (followNote) followNote.hidden = false;
     favoriteButton.setAttribute('aria-pressed', String(isSaved));
-    favoriteButton.textContent = isSaved ? '♥ Saved DJ' : '♡ Save DJ';
+    favoriteButton.textContent = isSaved ? '♥ Following' : '♡ Follow DJ';
     document.getElementById('guestFavoriteShortcut').hidden = !isSaved;
   }
 
@@ -121,7 +123,7 @@
     const next = saved ? favorites.filter(dj => dj.slug !== slug) : [...favorites, {slug, name, requestsOpen, djStatus}];
     if (!saveFavorites(next)) return;
     renderFavorites(next);
-    showAlert(saved ? 'Removed ' + name + ' from your saved DJs.' : 'Saved ' + name + '. You’ll get an alert here when they start accepting requests.');
+    showAlert(saved ? 'Unfollowed ' + name + '.' : 'Now following ' + name + '. You’ll get an alert here when they start accepting requests.');
   });
 
   async function refreshFavorites() {

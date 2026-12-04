@@ -105,7 +105,7 @@
   </div>
   <div class="guest-tool-panel" id="guestFavorites" hidden>
     <p>Get an alert on this device while REQUESTLINE is open when a saved DJ starts accepting requests.</p>
-    <p id="guestFavoritesEmpty">Save a DJ from their profile to get started.</p>
+    <p id="guestFavoritesEmpty">Follow a DJ from their profile to get started.</p>
     <ul id="guestFavoriteList" class="guest-favorite-list"></ul>
   </div>
 </section>
@@ -384,7 +384,8 @@
         <div class="eyebrow">YOUR DJ</div>
         <h1 id="guestTitle"></h1>
         <p id="guestCity" class="guest-headline hidden"></p><p id="guestAvailabilityBadge" style="font-size:12px;font-weight:600;margin:6px 0" role="status"></p>
-        <button type="button" id="favoriteGuestDJ" class="guest-favorite-toggle" aria-pressed="false" hidden>♡ Save DJ</button>
+        <button type="button" id="favoriteGuestDJ" class="guest-favorite-toggle" aria-pressed="false" aria-describedby="guestFollowNote" hidden>♡ Follow DJ</button>
+        <p id="guestFollowNote" class="small" style="margin:2px 0 4px" hidden>Keep up with this DJ’s upcoming sets.</p>
         <a id="guestFavoriteShortcut" class="small" href="/#guestFavorites" hidden>Saved DJs &amp; alerts</a>
       </div>
     </div>
@@ -1805,5 +1806,5 @@ function renderPublic(dj) {
   }
 }
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=desktop-dashboard" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=calendar-bookings" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
-<script src="/guest-favorites.js" defer></script>
+<script src="/guest-favorites.js?v=follow-dj" defer></script>
 </body></html>
