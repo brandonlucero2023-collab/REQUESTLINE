@@ -82,14 +82,14 @@
   <p>Open your camera and scan a venue or DJ’s REQUESTLINE QR code.</p>
   <a id="openVenueScanner" class="home-scan-action" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code <span aria-hidden="true">→</span></a>
 </section>
-<nav class="guest-home-actions guest-home-tabs" aria-label="Guest actions">
+<nav id="guestHomeShortcuts" class="guest-home-actions guest-home-tabs" aria-label="Guest shortcuts">
   <a href="/djs">Find a DJ <span aria-hidden="true">→</span></a>
   <a href="/venues">Find a location <span aria-hidden="true">→</span></a>
   <button type="button" id="shareHomeSite" class="guest-home-share">Share this site <span aria-hidden="true">↗</span></button>
   <p id="shareHomeStatus" class="guest-home-share-status" role="status"></p>
 </nav>
 <section class="guest-tools" aria-labelledby="guestToolsTitle">
-  <h2 id="guestToolsTitle">Guest Tools</h2>
+  <h2 id="guestToolsTitle">Guest Tools &amp; Shortcuts</h2>
   <div class="guest-tool-tabs" role="group" aria-label="Guest tools" id="guestToolTabs">
     <button type="button" aria-pressed="true" aria-controls="guestFindDJ">Find a DJ</button>
     <button type="button" aria-pressed="false" aria-controls="guestFindVenue">Find a location</button>
@@ -147,10 +147,15 @@
   const mobile = matchMedia("(max-width: 959px)");
   const benefits = document.getElementById("homeBenefits");
   const tools = document.getElementById("guestToolsTitle").closest("section");
+  const shortcuts = document.getElementById("guestHomeShortcuts");
   function arrangeGuestTools() {
     if (mobile.matches) {
       if (benefits.nextElementSibling !== tools) benefits.after(tools);
-    } else if (tools.nextElementSibling !== benefits) benefits.before(tools);
+      if (tools.nextElementSibling !== shortcuts) tools.after(shortcuts);
+    } else {
+      if (tools.nextElementSibling !== benefits) benefits.before(tools);
+      if (shortcuts.nextElementSibling !== tools) tools.before(shortcuts);
+    }
   }
   arrangeGuestTools();
   if (mobile.addEventListener) mobile.addEventListener("change", arrangeGuestTools);
