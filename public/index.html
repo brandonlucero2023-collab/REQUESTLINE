@@ -14,6 +14,7 @@
 .song-tip-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .song-tip-amounts button{min-height:44px;padding:8px 4px}
 .song-tip-skip{width:100%;min-height:44px;margin-top:12px}
+#guestSupportTitle{overflow-wrap:anywhere}
 .guest-profile-qr-image{display:block;width:min(100%,158px);height:auto;aspect-ratio:1;margin:0 auto 12px;background:#fff;border-radius:9px;box-shadow:0 0 19px #bd58f473}
 .dj-workspace-qr #guestLink{margin:12px 0 18px;overflow-wrap:anywhere}
 .dj-connect-card{border:1px solid #9f5dc6;border-radius:20px;padding:17px;margin-bottom:18px;background:linear-gradient(145deg,#392042,#160c20 42%,#2c143f);box-shadow:inset 0 1px 0 #f7c8ff55,0 7px 24px #08040c77}
@@ -1259,6 +1260,9 @@ function saveTips(button) {
 }
 let displayedTipOptions;
 function renderPaymentButtons(dj) {
+  const supportTitle = $('guestSupportTitle');
+  const heading = 'Tip & Donate to ' + dj.name;
+  if (supportTitle.textContent !== heading) supportTitle.textContent = heading;
   $('tipTitle').textContent = 'Tip ' + dj.name;
   const options = new Map();
   function addPaymentLink(value, label) {
