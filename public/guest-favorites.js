@@ -31,7 +31,7 @@
       localStorage.setItem(storageKey, JSON.stringify(favorites));
       return true;
     } catch {
-      showAlert('This browser couldn’t save your favorite DJs.');
+      showAlert('This browser couldn’t update the DJs you follow.');
       return false;
     }
   }
@@ -82,7 +82,7 @@
     if (available.length) {
       const message = available.length === 1
         ? available[0] + ' is now accepting requests.'
-        : available.length + ' of your saved DJs are now accepting requests.';
+        : available.length + ' DJs you follow are now accepting requests.';
       showAlert(message);
     }
   }

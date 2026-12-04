@@ -1698,6 +1698,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   color: #f4dcff;
   font-weight: 700;
 }
+.guest-tool-tabs button { text-align: center; }
 .guest-tool-tabs button[aria-pressed="true"] {
   border-color: #dfb3fa;
   background: #deb3fc;
