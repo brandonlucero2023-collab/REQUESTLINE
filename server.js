@@ -416,6 +416,7 @@ const brandAssets = {
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',
+  '/dj-welcome-tour.js': 'text/javascript; charset=utf-8',
   '/dj-schedule.js': 'text/javascript; charset=utf-8',
   '/companion-setup.js': 'text/javascript; charset=utf-8',
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
@@ -442,7 +443,7 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -538,8 +539,20 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
 }
 if (method === 'GET' && p === '/api/me') {
   const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null};
-  if (url.searchParams.get('dashboard') === '1') profile.activity = djRequestActivity(d.id);
+  if (url.searchParams.get('dashboard') === '1') {
+    profile.activity = djRequestActivity(d.id);
+    profile.dashboardTourPending = d.dashboardTourPending === true;
+  }
   return send(res, 200, profile);
+}
+if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
+  if (d.dashboardTourPending === true) {
+    const nextDJ = {...d, dashboardTourPending: false};
+    const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
+    await save(nextState);
+    db = nextState;
+  }
+  return send(res, 200, {completed: true});
 }
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
