@@ -397,6 +397,32 @@ if (method === 'GET' && p === '/qr-decoder.js') {
   res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=86400'});
   return fs.createReadStream(require.resolve('jsqr')).pipe(res);
 }
+
+/* REQUESTLINE home-screen web app assets. No offline caching of DJ or guest data. */
+if (method === 'GET' && p === '/requestline.webmanifest') {
+  const manifest = {id:'/',name:'REQUESTLINE',short_name:'REQUESTLINE',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
+  res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'public, max-age=3600'});
+  return res.end(JSON.stringify(manifest));
+}
+const installIconMatch = /^\/requestline-icon-(180|192|512)\.png$/.exec(p);
+if (method === 'GET' && installIconMatch) {
+  const size = Number(installIconMatch[1]);
+  const {PNG} = require('pngjs');
+  const image = new PNG({width:size,height:size});
+  // Violet vinyl/play emblem, drawn at the requested native resolution.
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+    const u=(x+.5)/size,v=(y+.5)/size,rad=Math.hypot(u-.5,v-.5);
+    const glow=Math.max(0,1-Math.hypot(u-.5,v-.45)*1.9);
+    let rgb=[Math.round(13+35*glow),Math.round(8+10*glow),Math.round(23+57*glow)];
+    if(rad<.33) rgb=[31,19,51];
+    if(Math.abs(rad-.33)<.012 || Math.abs(rad-.265)<.003 || Math.abs(rad-.224)<.003) rgb=[157,103,255];
+    if(u>=.428 && u<=.665 && Math.abs(v-.5)<(.665-u)*.82) rgb=[225,207,255];
+    const offset=(y*size+x)*4;image.data[offset]=rgb[0];image.data[offset+1]=rgb[1];image.data[offset+2]=rgb[2];image.data[offset+3]=255;
+  }
+  res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'});
+  return res.end(PNG.sync.write(image));
+}
+
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
