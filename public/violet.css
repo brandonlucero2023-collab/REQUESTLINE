@@ -1448,3 +1448,57 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 #dashboard .dj-queue-empty strong { color: #fff0ff; font-size: 14px; }
 #dashboard .dj-queue-empty p { margin: 4px 0 0; }
+
+
+/* Desktop overview: independent stacks eliminate grid row-span whitespace. */
+#dashboard .dj-overview-extra { display: none; }
+@media (min-width: 960px) {
+  .signed-in-dj #dashboard .dj-workspace.dj-overview-arranged {
+    grid-template-columns: minmax(0, 1fr) minmax(255px, .40fr);
+    grid-template-areas: none;
+    grid-template-rows: auto;
+    gap: 16px;
+    align-items: start;
+  }
+  #dashboard .dj-overview-arranged > .dj-workspace-counts { display: none; }
+  #dashboard .dj-overview-column { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  #dashboard .dj-overview-column > .panel, #dashboard .dj-overview-extra > .panel {
+    min-width: 0; margin: 0; padding: 16px; border: 1px solid #805096;
+    border-radius: 15px; background: radial-gradient(ellipse at top left,#3d1d4e80,transparent 75%),linear-gradient(145deg,#201329,#110b19);
+    box-shadow: inset 0 1px #e0adf21a,0 4px 16px #0004;
+  }
+  #dashboard .dj-overview-column > .dj-workspace-track {
+    background: linear-gradient(90deg,#170e20 35%,#160d1cbd 80%),url('/violet-vinyl.webp') right 47% / cover;
+  }
+  #dashboard .dj-overview-column > .desktop-quick-actions { display: grid; gap: 7px; }
+  #dashboard .dj-overview-arranged .dj-requests-chart { margin: 0; padding: 18px; }
+  #dashboard .dj-overview-arranged .dj-requests-chart svg { max-height: 260px; }
+  #dashboard .dj-overview-extra { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: stretch; }
+  #dashboard .dj-overview-heading { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-bottom:13px; }
+  #dashboard .dj-overview-heading > div { flex:1; min-width:95px; }
+  #dashboard .dj-overview-heading h2 { font-size:16px; margin:0; line-height:1.2; }
+  #dashboard .dj-overview-heading p { font-size:11px; margin:4px 0 0; line-height:1.3; color:#c8b2d4; }
+  #dashboard .dj-overview-icon, #dashboard .dj-overview-row-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:9px; border:1px solid #9e62bb; background:linear-gradient(145deg,#69358b,#291335); color:#f3c8ff; font-size:18px; font-weight:800; }
+  #dashboard .dj-overview-heading .btn { width:auto; min-height:30px; margin:0 0 0 auto; padding:5px 9px; font-size:11px; white-space:nowrap; }
+  #dashboard .dj-overview-list { display:grid; gap:7px; }
+  #dashboard .dj-overview-row { display:flex; align-items:center; gap:8px; padding:9px; border:1px solid #624177; border-radius:10px; background:linear-gradient(135deg,#331b40,#1c1027); min-width:0; }
+  #dashboard .dj-overview-row > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #dashboard .dj-overview-row strong { display:block; font-size:13px; line-height:1.25; color:#fff1ff; }
+  #dashboard .dj-overview-row small { display:block; font-size:11px; color:#cbb2d7; margin-top:3px; line-height:1.35; }
+  #dashboard .dj-overview-row-icon { width:26px; height:26px; font-size:14px; }
+  #dashboard .dj-overview-status { flex:none; max-width:35%; overflow-wrap:anywhere; border:1px solid #805096; border-radius:20px; padding:3px 6px; color:#e7c1fa; font-size:10px; text-align:center; }
+  #dashboard .dj-overview-status[data-state="accepted"], #dashboard .dj-overview-status[data-state="played"] { color:#9ce9c0; border-color:#467e64; background:#1e46353d; }
+  #dashboard .dj-overview-status[data-state="pending"] { color:#f0d5a0; border-color:#8a6a40; }
+  #dashboard .dj-overview-empty { margin:0; padding:15px 10px; border:1px dashed #624177; border-radius:10px; color:#cbb2d7; font-size:12px; line-height:1.45; }
+  #dashboard .dj-overview-link { display:block; background:none; border:0; padding:6px 0 0; color:#e7baff; font:600 12px system-ui; text-align:left; cursor:pointer; }
+  #dashboard #djOverviewMetrics .dj-metric-grid { gap:7px; }
+  #dashboard #djOverviewMetrics .dj-metric-grid > div { min-height:74px; padding:9px; border-radius:11px; }
+  #dashboard #djOverviewMetrics .dj-metric-grid dt { font-size:11px; gap:3px; }
+  #dashboard #djOverviewMetrics .dj-metric-grid dd { font-size:25px; margin-top:4px; }
+  #dashboard #djOverviewMetrics .dj-metric-grid small { font-size:10px; line-height:1.3; }
+  #dashboard .dj-overview-arranged .dj-workspace-queue { margin:0; }
+}
+@media (min-width:960px) and (max-width:1100px) {
+  #dashboard .dj-overview-heading .btn { margin-left:0; }
+  #dashboard .dj-overview-column > .panel, #dashboard .dj-overview-extra > .panel { padding:12px; }
+}

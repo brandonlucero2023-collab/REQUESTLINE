@@ -14,10 +14,112 @@
   let latestRequests = null;
   let displayedBins;
 
+  const desktop = window.matchMedia('(min-width: 960px)');
+  const extra = $('djOverviewExtra');
+  const metrics = workspace.querySelector('.dj-metric-grid');
+  const left = document.createElement('div');
+  const right = document.createElement('div');
+  left.className = 'dj-overview-column dj-overview-main';
+  right.className = 'dj-overview-column dj-overview-sidebar';
+  const primary = [workspace.querySelector('.dj-dashboard-analytics'), extra, workspace.querySelector('.dj-workspace-queue')];
+  const secondary = ['.dj-workspace-qr', '.dj-workspace-track', '.desktop-quick-actions', '.dj-workspace-announcements'].map(selector => workspace.querySelector(selector));
+  const positions = new Map([...primary, ...secondary, metrics].map(node => {
+    const marker = document.createComment('desktop overview position');
+    node.before(marker);
+    return [node, marker];
+  }));
+  let arranged = false;
+  function arrangeOverview() {
+    const active = desktop.matches && workspace.dataset.desktopCurrent === 'overview';
+    if (active === arranged) return;
+    arranged = active;
+    workspace.classList.toggle('dj-overview-arranged', active);
+    if (active) {
+      workspace.append(left, right);
+      left.append(...primary);
+      right.append(...secondary);
+      $('djOverviewMetrics').append(metrics);
+    } else {
+      for (const [node, marker] of positions) marker.after(node);
+      left.remove();
+      right.remove();
+    }
+  }
+  if (desktop.addEventListener) desktop.addEventListener('change', arrangeOverview);
+  else desktop.addListener(arrangeOverview);
+  let overviewQr;
+  let overviewSets = null;
+  let overviewSignature;
+  const statusNames = {pending:'Pending', accepted:'Accepted', played:'Played', skipped:'Passed'};
+  const dateFormat = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  function overviewRow(box, icon, title, subtitle, statusText, statusKey) {
+    const row = document.createElement('div');
+    row.className = 'dj-overview-row';
+    const mark = document.createElement('span');
+    mark.className = 'dj-overview-row-icon';
+    mark.setAttribute('aria-hidden','true');
+    mark.textContent = icon;
+    const copy = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = title;
+    const sub = document.createElement('small');
+    sub.textContent = subtitle;
+    copy.append(name, sub);
+    row.append(mark,copy);
+    if (statusText) {
+      const state = document.createElement('span');
+      state.className = 'dj-overview-status';
+      if (statusKey) state.dataset.state = statusKey;
+      state.textContent = statusText;
+      row.append(state);
+    }
+    box.append(row);
+  }
+  function overviewEmpty(box, message) {
+    const p = document.createElement('p');
+    p.className = 'dj-overview-empty';
+    p.textContent = message;
+    box.append(p);
+  }
+  function requestName(r) { return r.kind === 'birthday' ? (r.birthdayName || 'Birthday shout-out') : (r.song || 'Song request'); }
+  function renderOverview() {
+    const signature = JSON.stringify([latestRequests, overviewQr, overviewSets]);
+    if (signature === overviewSignature) return;
+    overviewSignature = signature;
+    const recent = $('djOverviewRecent'), activity = $('djOverviewActivity'), upcoming = $('djOverviewSets');
+    recent.replaceChildren(); activity.replaceChildren(); upcoming.replaceChildren();
+    const requests = (latestRequests || []).slice().sort((a,b)=>b.created-a.created);
+    for (const r of requests.slice(0,3)) {
+      overviewRow(recent,r.kind==='birthday'?'☆':'♫',requestName(r),r.kind==='birthday'?'Birthday shout-out':(r.artist||'Song request'),statusNames[r.status]||'Request',r.status);
+    }
+    if (!requests.length) overviewEmpty(recent,latestRequests?'No guest requests yet. Share your QR to get started.':'Loading requests…');
+    if (overviewQr) overviewRow(activity,'▦','QR scans today',displayNumber.format(overviewQr.total)+' total scans',displayNumber.format(overviewQr.today),'scan');
+    for (const r of requests.slice(0,2)) {
+      const stamp = new Date(r.created);
+      overviewRow(activity,r.kind==='birthday'?'☆':'♫',requestName(r),Number.isFinite(stamp.getTime())?'Received '+dateFormat.format(stamp):'Guest request',statusNames[r.status]||'Request',r.status);
+    }
+    if (!overviewQr && !requests.length) overviewEmpty(activity,'Guest activity will appear here.');
+    const future = (overviewSets || []).filter(s=>Number(s.end)>Date.now()).sort((a,b)=>a.start-b.start);
+    for (const set of future.slice(0,3)) {
+      const start = new Date(set.start), end = new Date(set.end);
+      if (!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())) continue;
+      overviewRow(upcoming,'▦',set.venue?.name||'Venue set',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),Number(set.start)<=Date.now()?'Live':'Scheduled','scheduled');
+    }
+    if (!future.length) overviewEmpty(upcoming,overviewSets?'No upcoming venue sets. Post your next set to display it here.':'Loading venue sets…');
+  }
+  window.addEventListener('requestline:dj-venue-sets', ({detail}) => {
+    if (Array.isArray(detail)) { overviewSets = detail; renderOverview(); }
+  });
+  window.addEventListener('requestline:dj-bookings', ({detail}) => {
+    if (Array.isArray(detail)) $('djOverviewBookings').textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries')+' · View all ›';
+  });
+
+
   function openView(view, focus = false) {
     const selected = tabs.find(tab => tab.dataset.desktopTab === view);
     if (!selected) return;
     workspace.dataset.desktopCurrent = view;
+    arrangeOverview();
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab === selected));
     for (const tab of mobileButtons) tab.setAttribute('aria-pressed', String(tab.dataset.desktopOpen === view));
     for (const panel of panels) {
@@ -240,6 +342,7 @@
   function showMetrics() {
     if (!latestRequests) return;
     const days = [7, 30, 90].includes(Number(range.value)) ? Number(range.value) : 30;
+    $('djOverviewRange').textContent = 'Last '+days+' days · QR scans all time';
     const now = new Date();
     // Compare local calendar dates without DST changing the bin index.
     const calendarDay = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
@@ -275,11 +378,14 @@
   window.addEventListener('requestline:dj-requests', event => {
     if (!Array.isArray(event.detail?.requests)) return;
     latestRequests = event.detail.requests;
+    renderOverview();
     announceNewRequests(latestRequests);
     announceTips(event.detail.tipAlerts);
     showMetrics();
   });
   window.addEventListener('requestline:dj-qr-scans', ({detail: qr}) => {
+    overviewQr = qr;
+    renderOverview();
     $('djMetricQrTotal').textContent = qr ? displayNumber.format(qr.total) : '—';
     $('djMetricQrBreakdown').textContent = qr
       ? displayNumber.format(qr.today) + ' new today · ' + displayNumber.format(qr.earlier) + ' earlier'

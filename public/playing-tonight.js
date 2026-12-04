@@ -71,6 +71,7 @@
 
   async function loadSets() {
     const {sets} = await api('/api/venue-sets');
+    window.dispatchEvent(new CustomEvent('requestline:dj-venue-sets', {detail: sets}));
     list.replaceChildren();
     for (const set of sets) {
       const row = document.createElement('article');
