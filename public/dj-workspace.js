@@ -49,6 +49,7 @@
   else desktop.addListener(arrangeOverview);
   let overviewQr;
   let overviewSets = null;
+  let overviewBookings = [];
   let overviewSignature;
   const statusNames = {pending:'Pending', accepted:'Accepted', played:'Played', skipped:'Passed'};
   const dateFormat = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
@@ -83,7 +84,7 @@
   }
   function requestName(r) { return r.kind === 'birthday' ? (r.birthdayName || 'Birthday shout-out') : (r.song || 'Song request'); }
   function renderOverview() {
-    const signature = JSON.stringify([latestRequests, overviewQr, overviewSets]);
+    const signature = JSON.stringify([latestRequests, overviewQr, overviewSets, overviewBookings]);
     if (signature === overviewSignature) return;
     overviewSignature = signature;
     const recent = $('djOverviewRecent'), activity = $('djOverviewActivity'), upcoming = $('djOverviewSets');
@@ -99,14 +100,15 @@
       overviewRow(activity,r.kind==='birthday'?'☆':'♫',requestName(r),Number.isFinite(stamp.getTime())?'Received '+dateFormat.format(stamp):'Guest request',statusNames[r.status]||'Request',r.status);
     }
     if (!overviewQr && !requests.length) overviewEmpty(activity,'Guest activity will appear here.');
-    const future = (overviewSets || []).filter(s=>Number(s.end)>Date.now()).sort((a,b)=>a.start-b.start);
+    const future = [...(overviewSets || []),...overviewBookings.map(e=>({...e,venue:{name:e.title},schedule:true}))].filter(s=>Number(s.end)>Date.now()).sort((a,b)=>a.start-b.start);
     for (const set of future.slice(0,3)) {
       const start = new Date(set.start), end = new Date(set.end);
       if (!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())) continue;
-      overviewRow(upcoming,'▦',set.venue?.name||'Venue set',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),Number(set.start)<=Date.now()?'Live':'Scheduled','scheduled');
+      overviewRow(upcoming,'▦',set.venue?.name||'Venue set',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),set.schedule?(set.visibility==='public'?'Public':'Private'):(Number(set.start)<=Date.now()?'Live':'Scheduled'),'scheduled');
     }
-    if (!future.length) overviewEmpty(upcoming,overviewSets?'No upcoming venue sets. Post your next set to display it here.':'Loading venue sets…');
+    if (!future.length) overviewEmpty(upcoming,overviewSets?'No upcoming bookings. Add your next booking or venue set.':'Loading venue sets…');
   }
+  window.addEventListener('requestline:dj-schedule', ({detail}) => {if(Array.isArray(detail)){overviewBookings=detail;renderOverview();}});
   window.addEventListener('requestline:dj-venue-sets', ({detail}) => {
     if (Array.isArray(detail)) { overviewSets = detail; renderOverview(); }
   });

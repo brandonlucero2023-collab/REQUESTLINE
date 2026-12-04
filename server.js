@@ -1,4 +1,5 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
 const {createScanStore, bestEffort} = require('./dj-qr-scans');
 const {trackPreview} = require('./track-preview');
@@ -225,6 +226,9 @@ function djRequestActivity(djId) {
 }
 
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if (p === '/api/schedule' || p.startsWith('/api/schedule/') || p.startsWith('/api/public-schedule/')) {
+  return await handleSchedule(req,res,p,db,{auth,body,send,token,findByHandle,async saveState(state){await save(state);db=state;}});
+}
 if (method === 'POST' && p === '/api/stripe/tip-webhook') {
   if (!stripeTips.enabled) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
   let event;
@@ -412,6 +416,7 @@ const brandAssets = {
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',
+  '/dj-schedule.js': 'text/javascript; charset=utf-8',
   '/companion-setup.js': 'text/javascript; charset=utf-8',
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
   '/home-slides.js': 'text/javascript; charset=utf-8',
