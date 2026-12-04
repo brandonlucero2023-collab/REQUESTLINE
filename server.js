@@ -562,13 +562,13 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const now=Date.now(),set=(db.venueSets||[]).find(x=>x.id===input.venueSet&&x.venueId===station.venueId&&x.start<=now&&now<x.end);
     if(!set)return send(res,409,{error:'The DJ set has changed. Please try again.'});
     dj=db.djs.find(x=>x.id===set.djId);
-    if(db.requests.some(x=>x.tableStationId===station.id&&now-x.created<10000))return send(res,429,{error:'Please wait a few seconds before sending another request.'});
+    if(db.requests.some(x=>x.tableStationId===crypto.createHash('sha256').update(station.id).digest('hex')&&now-x.created<10000))return send(res,429,{error:'Please wait a few seconds before sending another request.'});
     input.guest=station.label;input.smsOptIn=false;
   }else dj=findByHandle(db.djs,p.split('/')[3]);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:station.id,tableLabel:station.label}:{})};
+  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
