@@ -1505,10 +1505,9 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 .home-account-actions .home-create-account,
 .home-request-action {
-  border-color: #efd5ff;
-  background: linear-gradient(155deg, #f2d9ff, #d19cf6);
+  border-color: #dcb0fc;
+  background: #dcb0fc;
   color: #21102e;
-  box-shadow: 0 4px 18px #b554ed28;
 }
 .home-account-actions a:hover, .home-request-action:hover, .home-scan-action:hover { filter: brightness(1.15); }
 .home-account-actions a:focus-visible, .home-request-action:focus-visible, .home-scan-action:focus-visible {
@@ -1556,6 +1555,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   gap: 16px;
 }
 .dj-auth-visual {
+  position: relative;
   display: grid;
   align-content: end;
   padding: clamp(24px, 4vw, 52px);
@@ -1564,6 +1564,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: linear-gradient(0deg, #100817 7%, #1d0e2a93 64%, #21133145),
     url('/benefits-dj-profile.webp') center / cover no-repeat #160e1d;
 }
+.dj-auth-brand { display: none; }
 .dj-auth-visual h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -.03em; line-height: 1.05; }
 .dj-auth-visual h2 span { color: #f0baff; }
 .dj-auth-visual p { max-width: 34ch; margin: 12px 0 0; }
@@ -1576,8 +1577,21 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   background: linear-gradient(155deg, #22142c, #130d18 65%);
 }
 .dj-auth-card h1 { margin: 0; font-size: clamp(1.85rem, 4vw, 2.65rem); }
-.dj-auth-tabs { margin: 16px 0 20px; }
-.dj-auth-tabs button { min-height: 44px; }
+.dj-auth-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; margin: 8px 0 10px; }
+.dj-auth-switch button {
+  min-height: 40px;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  color: #e5b8ff;
+  font-weight: 750;
+}
+.dj-auth-switch button:hover { text-decoration: underline; }
+.dj-auth-card #authButton {
+  min-height: 54px;
+  background: #dcb0fc!important;
+  color: #20102e!important;
+}
 .dj-auth-remember { display: flex; align-items: center; gap: 9px; }
 .dj-auth-remember input { width: auto; accent-color: #d29cf1; }
 #djAuthFeedback:empty { display: none; }
@@ -1590,15 +1604,43 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 }
 @media (min-width: 960px) {
   body.home main:has(> .home-landing > #landingStage:not([hidden])),
-  body.home main:has(> #auth:not(.hidden)) { max-width: 1270px; }
-  .home-menu-header:has(.home-account-actions:not([hidden])) { margin-bottom: 22px; padding-inline: 230px; }
-  .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup { width: min(100%, 360px); }
+  body.home main:has(> #auth:not(.hidden)) {
+    width: calc(100% - 76px);
+    max-width: 1244px;
+  }
+  body.home main:has(> .home-landing > #landingStage:not([hidden])) {
+    margin-top: clamp(16px, 4.7vw, 62px);
+    padding: 18px clamp(24px, 2.8vw, 36px) 30px;
+    border: 1px solid #3d2a48;
+    border-radius: 25px;
+    background: #080808;
+  }
+  .home-menu-header:has(.home-account-actions:not([hidden])) { margin-bottom: 14px; padding-inline: 230px; }
+  .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup { width: min(100%, 25vw, 333px); }
   .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger { top: 50%; transform: translateY(-50%); }
   .home-account-actions { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
-  .home-landing { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .home-landing { grid-template-columns: minmax(0, 1.78fr) minmax(0, 1fr); gap: 16px 20px; }
   .home-landing :is(.guest-home-tabs, .home-benefits) { grid-column: 1 / -1; }
-  .home-landing .guest-home-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .guest-home-hero { --home-slide-photo: url('/home-dj-booth.webp'); }
+  .home-landing .guest-home-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .guest-home-tabs :is(a, .guest-home-share) { min-height: 53px; }
+  .guest-home-hero {
+    --home-slide-photo: url('/home-dj-booth.webp');
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 385px;
+    padding: 30px 35px 18px;
+    border-radius: 19px;
+    box-shadow: none;
+  }
+  .guest-home-hero[hidden] { display: none; }
+  .guest-home-hero .home-slides { align-content: end; min-height: 0; flex: 1; }
+  .guest-home-hero .home-slide :is(h1, h2) { font-size: clamp(40px, 4.1vw, 54px); }
+  .guest-home-hero h1 .accent { display: block; }
+  .guest-home-hero .home-slide p { max-width: none; }
+  .guest-home-hero .home-request-action { min-height: 55px; padding-inline: 22px; }
+  .guest-home-hero .home-slide-controls { width: 100%; margin: 20px 0 0; }
+  .home-scan-card { border-radius: 19px; }
   .guest-home-hero:has(.home-slide-venue:not([hidden])) { --home-slide-photo: url('/home-bar-cheers.webp'); }
   .guest-home-hero:has(.home-slide-birthday:not([hidden])) { --home-slide-photo: url('/home-birthday.webp'); }
   .guest-home-hero:has(.home-slide-request:not([hidden])) { --home-slide-photo: url('/home-song-request.webp'); }
@@ -1606,5 +1648,28 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
     background: linear-gradient(90deg, #100818f7, #100818ab 58%, #10081824),
       var(--home-slide-photo) center 50% / cover no-repeat;
   }
-  #auth { grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); }
+  body.home main:has(> #auth[data-mode="signup"]:not(.hidden)) {
+    padding: 0 0 25px;
+    margin-top: clamp(16px, 4.7vw, 62px);
+  }
+  main:has(> #auth[data-mode="signup"]:not(.hidden)) > .home-menu-header { display: none; }
+  #auth {
+    grid-template-columns: minmax(0, .933fr) minmax(0, 1fr);
+    gap: 22px;
+    padding: 20px;
+    border: 1px solid #3d2a48;
+    border-radius: 25px;
+    background: #080808;
+  }
+  .dj-auth-visual, .dj-auth-card.panel { border-radius: 17px; }
+  #auth[data-mode="signup"] .dj-auth-brand {
+    position: absolute;
+    top: 12px;
+    left: 15px;
+    display: block;
+    width: min(50%, 160px);
+  }
+  .dj-auth-visual h2 { font-size: clamp(32px, 3.2vw, 42px); }
+  .dj-auth-card h1 { font-size: clamp(29px, 2.8vw, 37px); }
+  .dj-auth-card input:not([type="checkbox"]) { min-height: 43px; }
 }
