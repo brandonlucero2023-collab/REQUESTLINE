@@ -1547,6 +1547,12 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   font-weight: 750;
   text-decoration: none;
 }
+/* Keep the last of the three guest actions centered when they wrap on phones. */
+@media (min-width: 360px) and (max-width: 959px) {
+  .home-landing .guest-home-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-landing .guest-home-tabs > a { grid-column: span 2; }
+  .home-landing .guest-home-tabs > .guest-home-share { grid-column: 2 / 4; }
+}
 .home-landing .home-benefits { margin: 0; }
 .home-landing:has(#landingStage[hidden]) { display: none; }
 
