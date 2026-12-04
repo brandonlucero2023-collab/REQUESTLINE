@@ -11,6 +11,9 @@
 .guest-profile-qr{margin:16px 0;background:#170b24 url('/violet-vinyl.webp') center/cover}
 .guest-profile-qr .dj-qr-hero-content{padding:16px}
 .guest-profile-qr .dj-qr-caption{margin:0}
+.song-tip-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.song-tip-amounts button{min-height:44px;padding:8px 4px}
+.song-tip-skip{width:100%;min-height:44px;margin-top:12px}
 .guest-profile-qr-image{display:block;width:min(100%,158px);height:auto;aspect-ratio:1;margin:0 auto 12px;background:#fff;border-radius:9px;box-shadow:0 0 19px #bd58f473}
 .dj-workspace-qr #guestLink{margin:12px 0 18px;overflow-wrap:anywhere}
 .dj-connect-card{border:1px solid #9f5dc6;border-radius:20px;padding:17px;margin-bottom:18px;background:linear-gradient(145deg,#392042,#160c20 42%,#2c143f);box-shadow:inset 0 1px 0 #f7c8ff55,0 7px 24px #08040c77}
@@ -320,13 +323,29 @@
     <div id="publicContact"></div>
   </div>
 </section>
-<dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp">
+<dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp selectedTipHelp">
   <form method="dialog" class="tip-close-form">
     <button type="submit" aria-label="Close tip options" autofocus>×</button>
   </form>
   <h2 id="tipTitle">TIP THE DJ</h2>
   <p id="tipHelp">Checking for payment options…</p>
+  <p id="selectedTipHelp" hidden></p>
   <div id="paymentButtons" class="payment-buttons"></div>
+</dialog>
+<dialog id="songTipPrompt" class="guest-tip-dialog" aria-labelledby="songTipTitle" aria-describedby="songTipHelp">
+  <form method="dialog" class="tip-close-form">
+    <button type="submit" aria-label="Return to song request">×</button>
+  </form>
+  <h2 id="songTipTitle">Add a tip?</h2>
+  <p id="songTipHelp">Tipping is optional. Choose an amount to send your request and open payment options.</p>
+  <form id="songTipChoice">
+    <div class="song-tip-amounts" role="group" aria-label="Suggested tip amounts">
+      <button type="submit" class="btn" value="2">$2</button>
+      <button type="submit" class="btn" value="5">$5</button>
+      <button type="submit" class="btn" value="10">$10</button>
+    </div>
+    <button type="submit" class="btn song-tip-skip" value="0" autofocus>Send without tip</button>
+  </form>
 </dialog>
 <div id="guestAvailabilityNotice" class="panel" hidden style="text-align:center;color:#e8ccff;background:#281a35;border-radius:14px;padding:20px" role="status"></div>
 <section id="guestSupport" class="guest-support-card" aria-labelledby="guestSupportTitle" hidden>
@@ -334,7 +353,7 @@
     <h2 id="guestSupportTitle">Tip &amp; Donate to Your DJ</h2>
     <p>Feeling the set? Show your DJ some love.</p>
   </div>
-  <button type="button" id="guestTip" class="guest-support-action" aria-haspopup="dialog" onclick="$('tipDialog').showModal()">Send a tip <span aria-hidden="true">→</span></button>
+  <button type="button" id="guestTip" class="guest-support-action" aria-haspopup="dialog" onclick="openTipOptions()">Send a tip <span aria-hidden="true">→</span></button>
 </section>
 <div id="guestRequestOptions" tabindex="-1" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
   <button type="button" id="songChoice" class="active" aria-pressed="true" aria-controls="songPanel">Request a song</button>
@@ -347,7 +366,7 @@
         <input type="tel" id="songSmsPhone" inputmode="tel" autocomplete="tel" maxlength="24" aria-describedby="songSmsHelp" disabled>
         <p class="small" id="songSmsHelp">Use your own number. By opting in, you agree to receive one REQUESTLINE text for this request. Message and data rates may apply. Reply STOP to opt out.</p>
       </div>
-    </div><button class="primary" type="submit">Send song request</button></form><div id="guestStatus" class="notice hidden" role="status"></div></div><div class="panel guest-request-panel hidden" id="birthdayPanel">
+    </div><button id="sendSong" class="primary" type="submit">Send song request</button></form><div id="guestStatus" class="notice hidden" role="status"></div></div><div class="panel guest-request-panel hidden" id="birthdayPanel">
   <h2>SEND BIRTHDAY MESSAGE</h2>
   <p>Send the name and a message for the DJ to read out loud.</p>
   <form id="birthdayForm">
@@ -637,7 +656,55 @@ async function refreshQRScans() {
     qrScansLoading = false;
   }
 }
-async function refreshGuest(){try{let x=await api('/api/dj/'+encodeURIComponent(guestSlug));renderGuestIdentity(x.dj);renderGuestAvailability(x.dj);renderPublic(x.dj);renderTrackCard($('guestNow'), x.dj.nowPlaying, 'Waiting for the DJ’s next track');renderPaymentButtons(x.dj);alignGuestAction();$('requestForm').querySelector('button').disabled=!x.dj.requestsOpen;setRequestSmsAvailability(x.smsAvailable);guestRequestsOpen=x.dj.requestsOpen;$('sendBirthday').disabled=!guestRequestsOpen||birthdaySending}catch(e){msg(e.message)}}$('requestForm').onsubmit=async e=>{e.preventDefault();if(!guestRequestsOpen)return;try{const result=await api('/api/request/'+encodeURIComponent(guestSlug),'POST',{...requestSmsData('song'),song:$('song').value,artist:$('artist').value,guest:$('guestName').value,message:$('message').value,...(venueSet ? {venueSet} : {})});$('guestStatus').classList.remove('hidden');$('guestStatus').textContent='Request sent! '+(result.smsRequested?'We’ll text you if the DJ accepts.':'The DJ decides which tracks to play.');e.target.reset();syncRequestSms('song');trackRequest('song',result.id)}catch(e){$('guestStatus').classList.remove('hidden');$('guestStatus').textContent=e.message}};
+async function refreshGuest(){try{let x=await api('/api/dj/'+encodeURIComponent(guestSlug));renderGuestIdentity(x.dj);renderGuestAvailability(x.dj);renderPublic(x.dj);renderTrackCard($('guestNow'), x.dj.nowPlaying, 'Waiting for the DJ’s next track');renderPaymentButtons(x.dj);alignGuestAction();$('sendSong').disabled=!x.dj.requestsOpen||songSending;setRequestSmsAvailability(x.smsAvailable);guestRequestsOpen=x.dj.requestsOpen;$('sendBirthday').disabled=!guestRequestsOpen||birthdaySending}catch(e){msg(e.message)}}
+$('requestForm').onsubmit = event => {
+  event.preventDefault();
+  if (!guestRequestsOpen || songSending) return;
+  if (!$('guestSupport').hidden) $('songTipPrompt').showModal();
+  else void sendSongRequest();
+};
+
+$('songTipChoice').onsubmit = event => {
+  event.preventDefault();
+  $('songTipPrompt').close();
+  void sendSongRequest(Number(event.submitter?.value) || 0);
+};
+
+async function sendSongRequest(tipAmount = 0) {
+  if (!guestRequestsOpen || songSending) return;
+  const form = $('requestForm');
+  const status = $('guestStatus');
+  songSending = true;
+  $('sendSong').disabled = true;
+  try {
+    const result = await api('/api/request/' + encodeURIComponent(guestSlug), 'POST', {
+      ...requestSmsData('song'),
+      song: $('song').value, artist: $('artist').value,
+      guest: $('guestName').value, message: $('message').value,
+      ...(venueSet ? {venueSet} : {})
+    });
+    status.textContent = 'Request sent! ' + (result.smsRequested
+      ? 'We’ll text you if the DJ accepts.' : 'The DJ decides which tracks to play.');
+    form.reset();
+    syncRequestSms('song');
+    trackRequest('song', result.id);
+    if (tipAmount && !$('guestSupport').hidden) openTipOptions(tipAmount);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    status.classList.remove('hidden');
+    songSending = false;
+    $('sendSong').disabled = !guestRequestsOpen;
+  }
+}
+
+function openTipOptions(amount = 0) {
+  const help = $('selectedTipHelp');
+  help.textContent = amount ? 'Suggested tip: $' + amount + '. Enter this amount on the payment page.' : '';
+  help.hidden = !amount;
+  if (!$('tipDialog').open) $('tipDialog').showModal();
+}
+
 const signupRequested = location.hash === '#signupTab';
 const authRequested = qs.get('view') === 'dj' || qs.has('returnVenue') || qs.has('returnPlace') ||
   signupRequested || ['#auth', '#loginTab'].includes(location.hash);
@@ -1077,7 +1144,7 @@ if (guestSlug) {
           Number.isFinite(started) && Date.now() - started < replyLifetime) trackRequest(scope, id, started, true);
     }
   } catch {}
-  $('requestTip').onclick = () => $('tipDialog').showModal();
+  $('requestTip').onclick = () => openTipOptions();
   setInterval(refreshRequestOutcomes, 4500);
 }
 
@@ -1107,6 +1174,7 @@ for (const scope of ['song', 'birthday']) {
 
 let guestRequestsOpen = false;
 let birthdaySending = false;
+let songSending = false;
 
 let guestActionAligned = false;
 function alignGuestAction() {
