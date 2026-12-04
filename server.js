@@ -420,6 +420,7 @@ const brandAssets = {
   '/companion-setup.js': 'text/javascript; charset=utf-8',
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
   '/home-slides.js': 'text/javascript; charset=utf-8',
+  '/guest-favorites.js': 'text/javascript; charset=utf-8',
   '/venues.js': 'text/javascript; charset=utf-8',
   '/venue-qr-scanner.js': 'text/javascript; charset=utf-8',
   '/social/instagram.svg': 'image/svg+xml',

@@ -1673,3 +1673,71 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
   .dj-auth-card h1 { font-size: clamp(29px, 2.8vw, 37px); }
   .dj-auth-card input:not([type="checkbox"]) { min-height: 43px; }
 }
+
+.guest-tools {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid #624075;
+  border-radius: 19px;
+  background: linear-gradient(155deg, #1d1227, #100b16 75%);
+}
+.guest-tools h2 { margin: 0 0 12px; font-size: 1.2rem; }
+.guest-tool-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.guest-tool-tabs button, .guest-favorite-toggle {
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid #76528c;
+  border-radius: 10px;
+  background: #251631;
+  color: #f4dcff;
+  font-weight: 700;
+}
+.guest-tool-tabs button[aria-pressed="true"] {
+  border-color: #dfb3fa;
+  background: #deb3fc;
+  color: #21102e;
+}
+.guest-tool-panel p { margin: 12px 0 7px; }
+.guest-tool-panel > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.guest-favorite-toggle { margin: 3px 0; }
+.guest-favorite-toggle[aria-pressed="true"] { border-color: #e5aef9; color: #f6bdfd; }
+#guestFavoriteShortcut { display: block; margin: 4px 0 0; }
+#guestFavoriteShortcut[hidden] { display: none; }
+.guest-favorite-list { list-style: none; padding: 0; margin: 0; }
+.guest-favorite-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 15px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid #543467;
+  border-radius: 10px;
+}
+.guest-favorite-list a { overflow-wrap: anywhere; }
+.guest-favorite-status { color: #e0c4ec; font-size: .85rem; }
+.guest-favorite-alert {
+  position: fixed;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 10;
+  width: min(360px, calc(100% - 32px));
+  margin: 0;
+  padding: 13px 16px;
+  border: 1px solid #d89bf3;
+  border-radius: 14px;
+  background: #251335;
+  color: #fff1ff;
+  box-shadow: 0 8px 30px #0008;
+  pointer-events: none;
+}
+.guest-favorite-alert:empty { opacity: 0; }
+@media (min-width: 960px) {
+  .home-landing .guest-tools { grid-column: 1 / -1; }
+}
