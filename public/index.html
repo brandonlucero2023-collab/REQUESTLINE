@@ -371,6 +371,27 @@
   </div>
   <div id="queue" aria-label="Requests in selected view"><p class="dj-queue-empty">Loading requests…</p></div>
 </section></div>
+<dialog id="djProfileReminder" class="guest-tip-dialog" aria-labelledby="djProfileReminderTitle" style="width:min(92vw,390px);max-height:85dvh;overflow:auto;border:1px solid #8751b5;border-radius:20px;padding:22px;background:linear-gradient(145deg,#25152f,#100b18);color:#fff">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div class="eyebrow" style="color:#d8a6ff">REQUESTLINE · PROFILE REMINDER</div><button id="djProfileReminderClose" type="button" class="btn" aria-label="Close reminder" style="padding:6px 12px">×</button></div>
+  <h2 id="djProfileReminderTitle" style="margin:16px 0 8px">Make your profile stand out.</h2>
+  <p style="font-size:14px;margin:0 0 16px">Your profile is your digital business card. Add a photo or logo so guests can recognize and connect with you.</p>
+  <button type="button" id="djProfileReminderStart" class="primary">Complete my profile</button>
+  <form id="djProfileReminderForm" hidden>
+    <label for="djReminderPhoto" style="color:#fff">Profile photo or logo</label>
+    <input type="file" id="djReminderPhoto" accept="image/*" required>
+    <p class="small" id="djReminderPhotoName">Choose an image from your phone or computer.</p>
+    <div id="djReminderSocial" hidden>
+      <label for="djReminderPlatform">Add a social link (optional)</label>
+      <select id="djReminderPlatform" style="width:100%;padding:12px;border-radius:10px;background:#1c1426;color:#fff;border:1px solid #79529b"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option></select>
+      <label for="djReminderLink">Username or profile link</label>
+      <input id="djReminderLink" placeholder="@yourname or profile link" autocapitalize="none" spellcheck="false">
+      <p class="small">One social link is plenty. You can add more whenever you want.</p>
+    </div>
+    <button class="primary" type="submit" id="djReminderSave">Save my profile</button>
+    <p id="djReminderStatus" class="small" role="status"></p>
+  </form>
+  <button id="djProfileReminderLater" type="button" class="btn" style="display:block;width:100%;margin-top:10px;background:transparent">Maybe later</button>
+</dialog>
 <dialog id="djWelcomeTour" class="guest-tip-dialog dj-welcome-tour" aria-labelledby="djTourTitle">
   <h2 id="djTourTitle">Welcome to your DJ dashboard</h2>
   <div class="dj-tour-tabs" id="djTourTabs" role="group" aria-label="Tour stops">
@@ -620,6 +641,7 @@ $('authForm').onsubmit = async event => {
       if (tourPending) window.dispatchEvent(new Event('requestline:dj-welcome-tour'));
     } else if (!returnToVenue()) {
       await loadDJ();
+      offerProfileReminder();
     }
   } catch (error) {
     msg(error.message);
@@ -688,6 +710,25 @@ async function loadDJ({offerTour = true} = {}) {
   refreshAnnouncements();
   if (offerTour && dashboardTourPending) window.dispatchEvent(new Event('requestline:dj-welcome-tour'));
   return dashboardTourPending;
+}
+
+// Only called after an explicit, successful DJ sign-in; never by refresh or polling.
+function offerProfileReminder() {
+  if (!current || current.photoUrl) return;
+  const dialog = $('djProfileReminder');
+  const tour = $('djWelcomeTour');
+  if (tour.open) {
+    tour.addEventListener('close', offerProfileReminder, {once:true});
+    return;
+  }
+  if (dialog.open) return;
+  $('djProfileReminderForm').reset();
+  $('djProfileReminderForm').hidden = true;
+  $('djProfileReminderStart').hidden = false;
+  $('djReminderStatus').textContent = '';
+  $('djReminderPhotoName').textContent = 'Choose an image from your phone or computer.';
+  $('djReminderSocial').hidden = ['instagram','tiktok','facebook','youtube'].some(key => Boolean(String(current.profile?.[key] || '').trim()));
+  dialog.showModal();
 }
 
 function updateDJHandleLinks() {
@@ -1727,6 +1768,69 @@ $('profilePhoto').onchange = event => {
 };
 $('profilePhotoChange').onclick = () => $('profilePhoto').click();
 $('profilePhotoRemove').onclick = () => saveProfilePhoto(true);
+{
+  const dialog = $('djProfileReminder');
+  const form = $('djProfileReminderForm');
+  const save = $('djReminderSave');
+  const close = () => { if (!save.disabled && dialog.open) dialog.close(); };
+  $('djProfileReminderClose').onclick = close;
+  $('djProfileReminderLater').onclick = close;
+  dialog.addEventListener('cancel', event => { if (save.disabled) event.preventDefault(); });
+  $('djProfileReminderStart').onclick = () => {
+    $('djProfileReminderStart').hidden = true;
+    form.hidden = false;
+    $('djReminderPhoto').focus();
+    $('djReminderPhoto').click();
+  };
+  $('djReminderPhoto').onchange = () => {
+    $('djReminderPhotoName').textContent = $('djReminderPhoto').files[0]?.name || 'Choose an image from your phone or computer.';
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const status = $('djReminderStatus');
+    save.disabled = true;
+    $('djProfileReminderLater').disabled = true;
+    $('djProfileReminderClose').disabled = true;
+    try {
+      status.textContent = 'Saving your profile…';
+      const photo = await prepareProfilePhoto($('djReminderPhoto').files[0]);
+      // Save the photo independently so an invalid optional social link never blocks it.
+      const result = await api('/api/me', 'PATCH', {photo});
+      current = result.dj;
+      if (!current.photoUrl) throw Error('Photo not saved. Please try again.');
+      renderPhotoEditor(current);
+      const value = $('djReminderSocial').hidden ? '' : $('djReminderLink').value.trim();
+      if (value) {
+        const key = $('djReminderPlatform').value;
+        let link = value;
+        const handle = value.replace(/^@/, '');
+        if (/^[A-Za-z0-9._-]+$/.test(handle)) {
+          const prefix = {instagram:'https://www.instagram.com/',tiktok:'https://www.tiktok.com/@',facebook:'https://www.facebook.com/',youtube:'https://www.youtube.com/@'}[key];
+          link = prefix + handle;
+        } else if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
+        try {
+          const parsed = new URL(link);
+          if (parsed.protocol !== 'https:' || !socialPlatforms[key].some(domain => parsed.hostname === domain || parsed.hostname.endsWith('.' + domain)) || !parsed.pathname.split('/').filter(Boolean).length) throw Error('Enter a valid ' + key + ' profile link.');
+          const saved = await api('/api/me', 'PATCH', {profile:{[key]:link}});
+          current = saved.dj;
+          renderFields();
+        } catch (error) {
+          status.textContent = 'Photo saved. ' + error.message + ' You can update your social link later in Profile.';
+          return;
+        }
+      }
+      dialog.close();
+      showSaveToast('Profile updated. Your photo is now on your digital business card.');
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      save.disabled = false;
+      $('djProfileReminderLater').disabled = false;
+      $('djProfileReminderClose').disabled = false;
+    }
+  };
+}
 
 const socialPlatforms = {
   instagram: ['instagram.com', 'instagr.am'],
