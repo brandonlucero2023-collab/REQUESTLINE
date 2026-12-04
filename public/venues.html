@@ -85,15 +85,15 @@
     <h1 class="venue-guide-title" id="venueDirectoryTitle">Find a venue</h1>
     <div id="venueQrPrompt" class="venue-qr-prompt" hidden>
       <button id="openVenueScanner" type="button" class="venue-action venue-qr-primary" aria-haspopup="dialog">
-        <span aria-hidden="true">📷</span> Scan QR Code at Your Location
+        <span aria-hidden="true">📷</span> Scan a Venue or DJ QR Code
       </button>
-      <p>Tap to open your camera and point it at the REQUESTLINE code. You can also search for your venue below.</p>
+      <p>Open your camera and scan the REQUESTLINE code at your location, search for a venue below, or <a href="/djs">find a DJ</a>.</p>
     </div>
     <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
       <form method="dialog" class="tip-close-form">
         <button type="submit" aria-label="Close camera" autofocus>×</button>
       </form>
-      <h2 id="venueQrTitle">Scan QR Code</h2>
+      <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
       <video id="venueQrVideo" muted playsinline hidden></video>
       <p id="venueQrStatus" role="status"></p>
     </dialog>
