@@ -461,6 +461,26 @@ if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
+// Widget lookup accepts a public handle or publicly listed contact email.
+if (method === 'POST' && p === '/api/widget-profile') {
+  const input = await body(req, 2048);
+  const identifier = String(input?.identifier || '').trim().toLowerCase();
+  const email = normalizeAccountEmail(identifier);
+  let dj;
+  if (email) {
+    const signedIn = auth(req);
+    if (signedIn && (normalizeAccountEmail(signedIn.recoveryContacts?.email) === email || normalizeAccountEmail(signedIn.profile?.email) === email)) {
+      dj = signedIn;
+    } else {
+      const matches = db.djs.filter(item => (item.accountType ?? 'dj') === 'dj' && normalizeAccountEmail(item.profile?.email) === email);
+      if (matches.length === 1) dj = matches[0];
+    }
+  } else if (/^@?[a-z0-9-]{3,35}$/.test(identifier)) {
+    dj = findByHandle(db.djs, identifier.replace(/^@/, ''));
+  }
+  if (!dj || (dj.accountType ?? 'dj') !== 'dj') return send(res, 404, {error:'Card not found. Try your username or public contact email, or sign in to use your private account email.'});
+  return send(res, 200, {dj: publicDJ(dj)});
+}
 if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
