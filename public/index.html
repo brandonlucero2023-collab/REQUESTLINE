@@ -71,6 +71,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code</a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
+    <a href="/venue-connect">Venue management / Table Connect</a>
     <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
   </nav>
 </dialog>
@@ -654,7 +655,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <span id="saveToastMessage"></span>
 </div>
 <script>
-const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;function authMode(m) {
+const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set'),tableConnect=qs.get('table');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;function authMode(m) {
   mode = m;
   const signup = mode === 'signup';
   $('auth').dataset.mode = mode;
@@ -930,7 +931,8 @@ async function sendSongRequest(tipAmount = 0) {
       ...requestSmsData('song'),
       song: $('song').value, artist: $('artist').value,
       guest: $('guestName').value, message: $('message').value,
-      ...(venueSet ? {venueSet} : {})
+      ...(venueSet ? {venueSet} : {}),
+      ...(venueSet && tableConnect ? {tableConnect} : {})
     });
     status.textContent = 'Request sent! ' + (result.smsRequested
       ? 'We’ll text you if the DJ accepts.' : 'The DJ decides which tracks to play.');
@@ -1442,7 +1444,8 @@ $('birthdayForm').onsubmit = async event => {
       kind: 'birthday',
       birthdayName: $('birthdayName').value,
       message: $('birthdayMessage').value,
-      ...(venueSet ? {venueSet} : {})
+      ...(venueSet ? {venueSet} : {}),
+      ...(venueSet && tableConnect ? {tableConnect} : {})
     });
     status.textContent = 'Birthday message sent to the DJ!'+(result.smsRequested ? ' We’ll text you if the DJ accepts.' : '');
     event.target.reset();
