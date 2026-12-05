@@ -1851,3 +1851,18 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .guest-contact-tile-icon.youtube { --tile-color: #ffb9bd; --tile-fill: #743653; }
 .guest-contact-tile-icon.facebook { --tile-color: #bbd1ff; --tile-fill: #394784; }
 .guest-contact-tile-icon.call, .guest-contact-tile-icon.text { --tile-color: #b2efcd; --tile-fill: #2b5851; }
+
+.dj-phone-alerts {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #75439b;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #29173b, #160e22);
+}
+.dj-phone-alerts h2 { margin: 0 0 9px; font-size: 1.05rem; }
+.dj-phone-alert-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.dj-phone-alert-actions .btn { min-height: 42px; padding: 7px 11px; }
+.dj-phone-alerts .small { margin: 5px 0 0; }
+#djTextStatus:empty { display: none; }
+.request-text-title { display: block; margin-bottom: 5px; color: #f2d4ff; }
+.request-sms-choice[hidden] { display: none; }

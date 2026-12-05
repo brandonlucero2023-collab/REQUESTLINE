@@ -143,6 +143,7 @@
 
   verify.onsubmit = event => submit(event, setupStatus, async () => {
     const result = await api('/api/recovery/verify-contact', 'POST', {code: $('setupCode').value});
+    window.dispatchEvent(new Event('requestline:recovery-contact-verified'));
     if (pendingEmail && localStorage.getItem('rl_token')) localStorage.setItem('rl_login', pendingEmail);
     pendingEmail = undefined;
     if (newAccount && returnToVenue()) return;

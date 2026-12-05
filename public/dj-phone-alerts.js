@@ -1,0 +1,160 @@
+(() => {
+  const pushToggle = $('djPushToggle');
+  const testButton = $('djPushTest');
+  const pushStatus = $('djPushStatus');
+  const textToggle = $('djTextToggle');
+  const textSetup = $('djTextSetup');
+  const textStatus = $('djTextStatus');
+  const consent = $('djTextConsent');
+  const ownerKey = 'requestline.push-owner';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let registration;
+  let applicationServerKey;
+  let subscription;
+  let textSettings;
+
+  function owner() {
+    try { return localStorage.getItem(ownerKey); } catch { return null; }
+  }
+  function saveOwner(value) {
+    try {
+      if (value) localStorage.setItem(ownerKey, value);
+      else localStorage.removeItem(ownerKey);
+    } catch {}
+  }
+  function renderPush(enabled) {
+    pushToggle.textContent = enabled ? 'Turn off phone banners' : 'Enable phone banners';
+    testButton.hidden = !enabled;
+  }
+  function renderText(settings) {
+    textSettings = settings;
+    textToggle.hidden = !settings.enabled && (!settings.available || !settings.verified);
+    textSetup.hidden = !settings.available || settings.verified;
+    textToggle.textContent = settings.enabled ? 'Turn off texts' : 'Get text notifications';
+    textStatus.textContent = !settings.available
+      ? 'Text notifications are currently unavailable.'
+      : settings.enabled
+        ? 'Texts are on for new requests and shout-outs, up to one alert per minute.'
+        : settings.verified ? 'Get a text when a new request or shout-out comes in.' : 'Verify your mobile number in Settings to get texts.';
+  }
+
+  async function refreshText() {
+    try { renderText((await api('/api/me/phone-alerts')).text); }
+    catch { textStatus.textContent = 'Could not load text settings. Try reopening the dashboard.'; }
+  }
+
+  async function preparePush() {
+    const homeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if (ios && !homeScreen) {
+      pushToggle.hidden = true;
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.className = 'btn';
+      link.textContent = 'How to add to Home Screen';
+      link.addEventListener('click', () => $('rlInstallButton').click());
+      pushToggle.after(link);
+      pushStatus.textContent = 'On iPhone, add REQUESTLINE to your Home Screen and open it there to enable banners.';
+      return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      pushToggle.hidden = true;
+      pushStatus.textContent = 'Phone banners are unavailable in this browser.';
+      return;
+    }
+    pushToggle.disabled = true;
+    try {
+      const [result] = await Promise.all([
+        api('/api/me/phone-push/key'),
+        navigator.serviceWorker.register('/requestline-push-worker.js')
+      ]);
+      const key = result.publicKey.replace(/-/g, '+').replace(/_/g, '/');
+      applicationServerKey = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length / 4) * 4, '=')), byte => byte.charCodeAt(0));
+      registration = await navigator.serviceWorker.ready;
+      subscription = await registration.pushManager.getSubscription();
+      const enabled = Boolean(subscription && owner() === current.id && Notification.permission === 'granted');
+      renderPush(enabled);
+      pushStatus.textContent = enabled ? 'Phone banners are on for this device.' : 'Get a banner for new requests and shout-outs.';
+    } catch {
+      pushStatus.textContent = 'Could not load phone banners. Tap Enable to try again.';
+    } finally {
+      pushToggle.disabled = false;
+    }
+  }
+
+  async function disconnect() {
+    const existing = subscription;
+    if (!existing || owner() !== current?.id) return;
+    const results = await Promise.allSettled([
+      existing.unsubscribe(),
+      api('/api/me/phone-push/subscription', 'DELETE', {endpoint: existing.endpoint})
+    ]);
+    if (results.every(result => result.status === 'rejected')) throw Error('Could not turn off banners. Try again.');
+    subscription = null;
+    saveOwner(null);
+    renderPush(false);
+  }
+
+  pushToggle.addEventListener('click', async () => {
+    if (!registration || !applicationServerKey) {
+      await preparePush();
+      return;
+    }
+    pushToggle.disabled = true;
+    try {
+      if (subscription && owner() === current.id) {
+        await disconnect();
+        pushStatus.textContent = 'Phone banners are off for this device.';
+        return;
+      }
+
+      subscription ||= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+      await api('/api/me/phone-push/subscription', 'POST', subscription.toJSON());
+      saveOwner(current.id);
+      renderPush(true);
+      pushStatus.textContent = 'Phone banners are on. Send a test to check delivery.';
+    } catch (error) {
+      pushStatus.textContent = Notification.permission === 'denied'
+        ? 'Notifications are blocked. Allow REQUESTLINE in your device’s notification settings and try again.'
+        : 'Could not update phone banners. ' + (error.message || 'Try again.');
+    } finally { pushToggle.disabled = false; }
+  });
+
+  testButton.addEventListener('click', async () => {
+    if (!subscription) return;
+    testButton.disabled = true;
+    try {
+      await api('/api/me/phone-push/test', 'POST', {endpoint: subscription.endpoint});
+      pushStatus.textContent = 'Test sent. Check your phone’s Notification Center.';
+    } catch (error) {
+      pushStatus.textContent = error.message;
+    } finally { testButton.disabled = false; }
+  });
+
+  async function updateText(enabled) {
+    textToggle.disabled = true;
+    try { renderText((await api('/api/me/request-texts', 'PATCH', {enabled})).text); }
+    catch (error) { textStatus.textContent = error.message; }
+    finally { textToggle.disabled = false; }
+  }
+  textToggle.addEventListener('click', () => {
+    if (textSettings?.enabled) void updateText(false);
+    else consent.showModal();
+  });
+  consent.addEventListener('close', () => {
+    if (consent.returnValue === 'enable') void updateText(true);
+    consent.returnValue = '';
+  });
+  textSetup.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: 'settings'}));
+    $('recoverySettings').open = true;
+    $('recoverySettings').scrollIntoView({block: 'start'});
+  });
+  window.addEventListener('requestline:dj-ready', () => {
+    void preparePush();
+    void refreshText();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshText(); });
+  }, {once: true});
+  window.addEventListener('requestline:recovery-contact-verified', refreshText);
+  window.disconnectDJPhone = () => disconnect().catch(() => {});
+})();

@@ -1,4 +1,5 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
 const {createScanStore, bestEffort} = require('./dj-qr-scans');
@@ -10,12 +11,34 @@ const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
 const {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount} = require('./account-recovery');
 const {passReasons, guestOutcome, quickReplies, guestReactions, requestReplyLifetime} = require('./request-outcomes');
-const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText} = require('./request-sms');
+const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText, sendText} = require('./request-sms');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
 let db={djs:[],requests:[],bookings:[],announcements:[]};try{db=JSON.parse(fs.readFileSync(FILE,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e};db.bookings ||= [];db.announcements ||= [];
 const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true,ca:[...require('tls').rootCertificates,"-----BEGIN CERTIFICATE-----\nMIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL\nBQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l\ndyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh\nc2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow\nazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD\nYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug\nUm9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW\nQyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q\nDmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2\nGtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi\ncvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4\nO4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt\nNaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX\nuXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt\naUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU\ntVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b\nVW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6\njB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx\nCea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2\nCMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P\no/bKiIz+Fq8=\n-----END CERTIFICATE-----"]},max:2,connectionTimeoutMillis:10000}):null;
 const djQrScans = createScanStore({pool, file: FILE + '.dj-qr-counts.json'});
+const phonePush = createPhonePush({pool, file: FILE + '.phone-push.json'});
+const lastDJText = new Map();
+
+function verifiedDJPhone(dj) {
+  return smsNumber(dj.recoveryContacts?.sms);
+}
+
+function djTextState(dj) {
+  const phone = verifiedDJPhone(dj);
+  return {available: smsAvailable, verified: Boolean(phone), enabled: Boolean(phone && dj.requestTextPhone === phone)};
+}
+
+function notifyDJByText(dj, kind) {
+  const phone = verifiedDJPhone(dj);
+  if (!smsAvailable || !phone || dj.requestTextPhone !== phone) return;
+  const now = Date.now();
+  if (now - (lastDJText.get(dj.id) || 0) < 60000) return;
+  lastDJText.set(dj.id, now);
+  const title = kind === 'birthday' ? 'New birthday shout-out.' : 'New song request.';
+  void sendText(phone, 'REQUESTLINE: ' + title + ' Open your Guest Queue. Reply STOP to opt out.');
+}
+
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
@@ -440,6 +463,11 @@ if (method === 'GET' && p === '/qr-decoder.js') {
 }
 
 /* REQUESTLINE home-screen web app assets. No offline caching of DJ or guest data. */
+if (method === 'GET' && p === '/requestline-push-worker.js') {
+  res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache'});
+  return fs.createReadStream(path.join(__dirname, 'public', 'requestline-push-worker.js')).pipe(res);
+}
+
 if (method === 'GET' && p === '/requestline.webmanifest') {
   const manifest = {id:'/',name:'REQUESTLINE',short_name:'REQUESTLINE',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
   res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'public, max-age=3600'});
@@ -484,6 +512,7 @@ const brandAssets = {
   '/account-recovery.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',
   '/dj-welcome-tour.js': 'text/javascript; charset=utf-8',
+  '/dj-phone-alerts.js': 'text/javascript; charset=utf-8',
   '/dj-schedule.js': 'text/javascript; charset=utf-8',
   '/companion-setup.js': 'text/javascript; charset=utf-8',
   '/playing-tonight.js': 'text/javascript; charset=utf-8',
@@ -603,10 +632,52 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   const nextState = {...db, requests: [...db.requests, request]};
   await save(nextState);
   db = nextState;
+  notifyDJByText(dj, request.kind);
+  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
+    .catch(() => console.warn('Could not send a DJ phone alert'));
   return send(res, 200, {ok: true, id: request.id, smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
+if (method === 'GET' && p === '/api/me/phone-alerts') {
+  return send(res, 200, {text: djTextState(d)});
+}
+if (method === 'GET' && p === '/api/me/phone-push/key') {
+  return send(res, 200, {publicKey: await phonePush.publicKey()});
+}
+if (method === 'POST' && p === '/api/me/phone-push/subscription') {
+  const subscription = validatedSubscription(await body(req, 4096));
+  if (!subscription) return send(res, 400, {error: 'This notification subscription is invalid.'});
+  await phonePush.subscribe(d.id, subscription);
+  return send(res, 200, {enabled: true});
+}
+if (method === 'DELETE' && p === '/api/me/phone-push/subscription') {
+  const endpoint = pushEndpoint((await body(req, 4096)).endpoint);
+  if (!endpoint) return send(res, 400, {error: 'Invalid notification endpoint.'});
+  await phonePush.unsubscribe(d.id, endpoint);
+  return send(res, 200, {enabled: false});
+}
+if (method === 'POST' && p === '/api/me/phone-push/test') {
+  const endpoint = pushEndpoint((await body(req, 4096)).endpoint);
+  if (!endpoint) return send(res, 400, {error: 'Invalid notification endpoint.'});
+  const accepted = await phonePush.test(d.id, endpoint);
+  if (accepted === null) return send(res, 429, {error: 'Wait a few seconds before sending another test.'});
+  if (!accepted) return send(res, 502, {error: 'Could not send a test. Turn phone banners off and back on.'});
+  return send(res, 200, {accepted: true});
+}
+if (method === 'PATCH' && p === '/api/me/request-texts') {
+  const {enabled} = await body(req, 1024);
+  if (typeof enabled !== 'boolean') return send(res, 400, {error: 'Choose whether to receive request texts.'});
+  const phone = verifiedDJPhone(d);
+  if (enabled && (!smsAvailable || !phone)) return send(res, 409, {error: 'Text alerts require an available texting service and a verified mobile number.'});
+  const nextDJ = {...d};
+  if (enabled) nextDJ.requestTextPhone = phone;
+  else delete nextDJ.requestTextPhone;
+  const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
+  await save(nextState);
+  db = nextState;
+  return send(res, 200, {text: djTextState(nextDJ)});
+}
 if (method === 'GET' && p === '/api/me/qr-scans') {
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
   return send(res, 200, {qrScans});
