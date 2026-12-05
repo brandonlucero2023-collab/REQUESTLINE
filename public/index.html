@@ -86,6 +86,12 @@ window.addEventListener('beforeinstallprompt', function(event) {
 .guest-digital-contact .guest-contact-tile-icon.youtube { background: linear-gradient(160deg, #ff5050, #d90019); }
 .guest-digital-contact .guest-contact-tile-icon.website { background: linear-gradient(160deg, #b590ff, #6442c5); }
 </style>
+<style>
+.rl-stripe-setup-link{display:block;width:fit-content;margin:7px 0;color:#e5bbff;text-decoration:underline;font-size:.82rem}
+#paymentButtons .rl-stripe-tip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(155deg,#edccff,#ae72eb);color:#21102f;border:1px solid #ecc5ff;border-radius:16px;font-weight:800;padding:13px;text-align:center}
+#paymentButtons .rl-stripe-tip small{display:block;color:#392149;font-weight:600;font-size:.76rem}
+#paymentButtons .rl-stripe-tip small:last-child{font-weight:400;font-size:.68rem}
+</style>
 </head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
@@ -1483,7 +1489,29 @@ $('birthdayForm').onsubmit = async event => {
     $('sendBirthday').disabled = !guestRequestsOpen;
   }
 };
-const paymentMethods={wallet:'Apple Pay / Google Pay checkout',cashapp:'Cash App',venmo:'Venmo',paypal:'PayPal',other:'Other payment link'};function renderPaymentFields(){let box=$('paymentFields');box.replaceChildren();for(let [k,label] of Object.entries(paymentMethods)){let l=document.createElement('label');l.textContent=label;let i=document.createElement('input');i.id='pay_'+k;i.type='url';i.placeholder=k==='wallet'?'https://buy.stripe.com/...':'https://';i.value=current.tipLinks?.[k]||'';box.append(l,i)}let p=document.createElement('p');p.className='small';p.textContent='Apple Pay and Google Pay require a compatible hosted checkout from your payment provider; availability depends on device and provider.';box.append(p)}let saveToastTimer;
+const paymentMethods={wallet:'Stripe / wallet checkout',cashapp:'Cash App',venmo:'Venmo',paypal:'PayPal',other:'Other payment link'};
+function stripeTipLink(value) {
+  try {
+    const url = new URL(value);
+    return url.origin === 'https://buy.stripe.com' && !url.username && !url.password && url.pathname.length > 1 ? url.href : '';
+  } catch { return ''; }
+}
+function renderPaymentFields(){
+  const box=$('paymentFields');box.replaceChildren();
+  for(const [k,label] of Object.entries(paymentMethods)){
+    const l=document.createElement('label');l.textContent=label;l.htmlFor='pay_'+k;
+    const i=document.createElement('input');i.id='pay_'+k;i.type='url';i.placeholder=k==='wallet'?'https://buy.stripe.com/...':'https://';i.value=current.tipLinks?.[k]||'';
+    box.append(l,i);
+    if(k==='wallet'){
+      const help=document.createElement('p');help.className='small';
+      help.textContent='Add your own Stripe Payment Link for tips (customers choose what to pay). Apple Pay, Google Pay and cards are shown by Stripe when eligible. Tips go to the account that owns the link, minus applicable processing fees.';
+      const create=document.createElement('a');create.href='https://dashboard.stripe.com/payment-links/create/customer-chooses-pricing';create.target='_blank';create.rel='noopener noreferrer';create.textContent='Create a Stripe tip link ↗';create.className='rl-stripe-setup-link';
+      const settings=document.createElement('a');settings.href='https://dashboard.stripe.com/settings/payment_methods';settings.target='_blank';settings.rel='noopener noreferrer';settings.textContent='Manage Apple Pay / Google Pay ↗';settings.className='rl-stripe-setup-link';
+      box.append(help,create,settings);
+    }
+  }
+}
+let saveToastTimer;
 
 function showSaveToast(message) {
   const toast = $('saveToast');
@@ -1532,10 +1560,15 @@ function renderPaymentButtons(dj) {
       }
     } catch {}
   }
+  // Prefer a Stripe link belonging to this DJ, never a platform-wide payment link.
+  const stripe = stripeTipLink(dj.tipLinks?.wallet) || stripeTipLink(dj.tipUrl) || stripeTipLink(dj.tipLinks?.other);
+  if (stripe) addPaymentLink(stripe, 'Pay with Stripe');
   for (const [key, label] of Object.entries(paymentMethods)) {
-    addPaymentLink(dj.tipLinks?.[key], label);
+    const value = dj.tipLinks?.[key];
+    if (stripeTipLink(value)) continue;
+    addPaymentLink(value, key === 'wallet' ? 'Wallet checkout' : label);
   }
-  addPaymentLink(dj.tipUrl, 'DJ payment link');
+  if (!stripeTipLink(dj.tipUrl)) addPaymentLink(dj.tipUrl, 'DJ payment link');
 
   $('guestSupport').hidden = !options.size;
   $('requestTip').hidden = !options.size;
@@ -1547,7 +1580,7 @@ function renderPaymentButtons(dj) {
   const buttons = $('paymentButtons');
   buttons.replaceChildren();
   $('tipHelp').textContent = options.size
-    ? 'Choose a payment option and enter your tip on the payment page. Tipping is optional.'
+    ? 'Choose a payment option and enter your tip on the secure payment page. Tipping is always optional.'
     : 'This DJ hasn’t added a payment link yet.';
 
   for (const [link, label] of options) {
@@ -1556,6 +1589,13 @@ function renderPaymentButtons(dj) {
     anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';
     anchor.textContent = label + ' ↗';
+    if (stripeTipLink(link)) {
+      anchor.classList.add('rl-stripe-tip');
+      const methods=document.createElement('small');methods.textContent='Apple Pay · Google Pay · Card';
+      const safe=document.createElement('small');safe.textContent='Secure checkout · Wallets when available';
+      anchor.append(methods,safe);
+      anchor.removeAttribute('target');
+    }
     buttons.append(anchor);
   }
 }
