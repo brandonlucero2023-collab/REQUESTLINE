@@ -301,17 +301,21 @@ const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
 if (method === 'GET' && contactRoute) {
   const slug = contactRoute[1];
   const dj = findByHandle(db.djs, slug);
-  if (!dj?.profile?.phone) return send(res, 404, {error: 'Public phone number not available'});
+  if (!dj) return send(res, 404, {error: 'DJ not found'});
 
   const name = escapeContactField(dj.name);
+  const profile = dj.profile || {};
+  const publicUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  publicUrl.searchParams.set('dj', dj.slug);
   const fields = [
     'BEGIN:VCARD',
     'VERSION:3.0',
     'FN:' + name,
     'N:;' + name + ';;;',
-    'TEL;TYPE=VOICE:' + escapeContactField(dj.profile.phone)
+    'URL:' + escapeContactField(publicUrl.href)
   ];
-  if (dj.profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(dj.profile.email));
+  if (profile.phone) fields.push('TEL;TYPE=VOICE:' + escapeContactField(profile.phone));
+  if (profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(profile.email));
   if (dj.photo) fields.push('PHOTO;ENCODING=b;TYPE=JPEG:' + dj.photo);
   fields.push('END:VCARD', '');
 

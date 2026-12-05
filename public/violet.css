@@ -1783,3 +1783,71 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .dj-tour-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .dj-tour-actions button { min-height: 44px; padding-block: 8px; }
 .dj-tour-actions .dj-tour-next { min-width: 96px; color: #21102d; background: #e5b7fa; border-color: #e5b7fa; }
+
+.guest-contact-bio { margin: 15px 0; overflow-wrap: anywhere; }
+.guest-digital-contact {
+  margin: 16px 0 0;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid #684184;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 90% 0%, #342044, transparent 68%), #140d1b;
+}
+.guest-digital-contact h3 { margin: 0 0 12px; font-size: clamp(1rem, 4.5vw, 1.3rem); }
+.guest-save-contact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid #efc9ff;
+  border-radius: 999px;
+  background: linear-gradient(156deg, #f4d5ff, #c486f0);
+  color: #24122e;
+  box-shadow: 0 5px 18px #b66cdc38;
+  font-weight: 800;
+  text-decoration: none;
+}
+.guest-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.guest-contact-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 86px;
+  padding: 8px 4px;
+  border: 1px solid #563764;
+  border-radius: 13px;
+  background: #20142b;
+  color: var(--silver);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.guest-contact-tile:hover, .guest-contact-tile:focus-visible { border-color: #e7b8ff; }
+.guest-contact-tile strong { font-size: .8rem; }
+.guest-contact-tile small { color: #cfb8de; font-size: .67rem; }
+.guest-contact-tile-icon {
+  --tile-color: #e9c3ff;
+  --tile-fill: #573870;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border: 1px solid #ffffff26;
+  border-radius: 11px;
+  color: var(--tile-color);
+  background: linear-gradient(150deg, var(--tile-fill), #2a1738);
+  font-size: 20px;
+}
+.guest-contact-tile-icon .guest-social-icon { display: block; width: 20px; height: 20px; color: inherit; }
+.guest-contact-tile-icon.instagram { --tile-color: #ffb7e4; --tile-fill: #78346b; }
+.guest-contact-tile-icon.tiktok { --tile-color: #bcf5f8; --tile-fill: #355563; }
+.guest-contact-tile-icon.youtube { --tile-color: #ffb9bd; --tile-fill: #743653; }
+.guest-contact-tile-icon.facebook { --tile-color: #bbd1ff; --tile-fill: #394784; }
+.guest-contact-tile-icon.call, .guest-contact-tile-icon.text { --tile-color: #b2efcd; --tile-fill: #2b5851; }
