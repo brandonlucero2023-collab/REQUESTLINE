@@ -1,4 +1,5 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -251,6 +252,9 @@ function djRequestActivity(djId) {
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if(p==='/venue-connect'||p==='/table-connect'||p.startsWith('/table-connect-qr/')||p==='/api/venue-connect'||p==='/api/public-table-connect'||p==='/api/admin/venue-connect'){
+  return await handleVenueConnect(req,res,url,db,{body,send,findVenue,async saveState(state){await save(state);db=state;}});
+}
 if(method==='GET' && p==='/table'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
   return fs.createReadStream(path.join(__dirname,'public','table.html')).pipe(res);
@@ -606,6 +610,11 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
     Object.assign(request, {venueId: venue.id, venueName: venue.name, venueSet: input.venueSet});
+  }
+  if(input.tableConnect!==undefined){
+    const table=resolveTableRequest(db,input.tableConnect,dj,input.venueSet,request.created);
+    if(!table||station)return send(res,409,{error:'This table or DJ set has changed. Scan the table QR again.'});
+    Object.assign(request,{venueConnectTableId:table.id,tableLabel:'Table '+String(table.number).padStart(2,'0')});
   }
   if (input.kind === 'birthday') {
     const birthdayName = String(input.birthdayName || '').trim().slice(0, 80);
