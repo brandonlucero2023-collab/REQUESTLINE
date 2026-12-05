@@ -58,6 +58,27 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #rlInstallSteps svg{flex:none;width:23px;height:23px;color:#c3a0ff}
 #rlInstallDialog .rl-install-done{width:100%;padding:13px;border:0;border-radius:12px;background:#bd9bff;color:#181021;font-weight:800}
 </style>
+
+<style>
+/* Public contact shortcuts: iPhone-inspired, within the REQUESTLINE violet card. */
+.guest-digital-contact .guest-contact-intro { margin: -4px 0 14px; color: #d3bedf; font-size: .82rem; line-height: 1.45; }
+.guest-digital-contact .guest-contact-grid { gap: 16px 8px; margin-top: 20px; }
+.guest-digital-contact .guest-contact-tile { min-height: 94px; gap: 4px; padding: 5px 1px; background: transparent; border: 1px solid transparent; border-radius: 14px; }
+.guest-digital-contact .guest-contact-tile:hover, .guest-digital-contact .guest-contact-tile:focus-visible { background: #ffffff08; border-color: #a66aca; }
+.guest-digital-contact .guest-contact-tile:active { transform: scale(.97); }
+.guest-digital-contact .guest-contact-tile strong { font-size: clamp(.72rem, 3.1vw, .87rem); line-height: 1.2; color: #f7efff; overflow-wrap: normal; }
+.guest-digital-contact .guest-contact-tile small { color: #cbb7d8; font-size: .67rem; line-height: 1.3; }
+.guest-digital-contact .guest-contact-tile-icon { width: clamp(46px, 13vw, 56px); height: clamp(46px, 13vw, 56px); border-radius: 25%; border: 1px solid #ffffff35; color: #fff; background: linear-gradient(155deg, #c483f0, #7437b7); box-shadow: 0 5px 12px #0006, inset 0 1px 1px #ffffff42; margin-bottom: 4px; }
+.guest-digital-contact .guest-contact-tile-icon svg, .guest-digital-contact .guest-contact-tile-icon .guest-social-icon { width: 60%; height: 60%; color: #fff; }
+.guest-digital-contact .guest-contact-tile-icon.call, .guest-digital-contact .guest-contact-tile-icon.text { background: linear-gradient(165deg, #83ef74, #24b833); }
+.guest-digital-contact .guest-contact-tile-icon.email { background: linear-gradient(165deg, #78d5ff, #1677e6); }
+.guest-digital-contact .guest-contact-tile-icon.instagram { background: radial-gradient(circle at 20% 100%, #ffd26c 2%, #f77737 30%, #e1306c 55%, #833ab4 85%); }
+.guest-digital-contact .guest-contact-tile-icon.tiktok { background: linear-gradient(155deg, #30303a, #08080c); }
+.guest-digital-contact .guest-contact-tile-icon.tiktok .guest-social-icon { color: #fff; }
+.guest-digital-contact .guest-contact-tile-icon.facebook { background: linear-gradient(160deg, #52a2ff, #1659d3); }
+.guest-digital-contact .guest-contact-tile-icon.youtube { background: linear-gradient(160deg, #ff5050, #d90019); }
+.guest-digital-contact .guest-contact-tile-icon.website { background: linear-gradient(160deg, #b590ff, #6442c5); }
+</style>
 </head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
@@ -1928,15 +1949,24 @@ function renderPublic(dj) {
   const heading = document.createElement('h3');
   heading.id = 'guestDigitalContactTitle';
   heading.textContent = 'Digital contact card';
+  const intro = document.createElement('p');
+  intro.className = 'guest-contact-intro';
+  intro.textContent = 'Tap to save or contact your DJ and connect on socials.';
   const save = document.createElement('a');
   save.className = 'guest-save-contact';
   save.href = '/contact/' + encodeURIComponent(dj.slug) + '.vcf';
   save.textContent = 'Save Contact';
-  section.append(heading, save);
+  section.append(heading, intro, save);
 
   const tiles = document.createElement('div');
   tiles.className = 'guest-contact-grid';
-  function addTile(label, href, type, symbol, details = '', external = false) {
+  const contactGlyphs = {
+    call: '<path fill="currentColor" d="M5.2 3.4c.7-.7 2-.7 2.6.2l2.6 3.7c.5.7.4 1.6-.2 2.2l-1.6 1.6a16 16 0 0 0 4.4 4.4l1.6-1.6c.6-.6 1.5-.7 2.2-.2l3.7 2.6c.9.6.9 1.9.2 2.6l-1.4 1.4c-1.3 1.3-3.4 1.1-5.1.4C8.9 18.5 5.5 15.1 3.3 9.8c-.7-1.7-.9-3.8.4-5.1z"/>',
+    text: '<path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.5 1.4 4.8 3.8 6.3-.1 1.4-.9 2.5-2 3.3 2.3.1 4.2-.7 5.5-2  .9.2 1.8.4 2.7.4 5.5 0 10-3.6 10-8S17.5 3 12 3z"/>',
+    email: '<rect x="2.5" y="5" width="19" height="14" rx="2.3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m3.6 7 8.4 6.2L20.4 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+    website: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/>'
+  };
+  function addTile(label, href, type, details = '', external = false, handle = '') {
     const link = document.createElement('a');
     link.className = 'guest-contact-tile';
     link.href = href;
@@ -1948,8 +1978,8 @@ function renderPublic(dj) {
     const iconFrame = document.createElement('span');
     iconFrame.className = 'guest-contact-tile-icon ' + type;
     iconFrame.setAttribute('aria-hidden', 'true');
-    if (symbol) {
-      iconFrame.textContent = symbol;
+    if (Object.hasOwn(contactGlyphs, type)) {
+      iconFrame.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + contactGlyphs[type] + '</svg>';
     } else {
       const icon = document.createElement('span');
       icon.className = 'guest-social-icon';
@@ -1960,6 +1990,10 @@ function renderPublic(dj) {
     const name = document.createElement('strong');
     name.textContent = label;
     link.append(iconFrame, name);
+    if (handle) {
+      link.title = handle;
+      link.setAttribute('aria-label', label + ' ' + handle + '. ' + details);
+    }
     if (details) {
       const detail = document.createElement('small');
       detail.textContent = details;
@@ -1970,10 +2004,10 @@ function renderPublic(dj) {
 
   const phone = String(profile.phone || '').trim().replace(/[().\s-]/g, '');
   if (/^\+?\d{7,15}$/.test(phone)) {
-    addTile('Call', 'tel:' + phone, 'call', '☎');
-    addTile('Text', 'sms:' + phone, 'text', '💬');
+    addTile('Call / Contact', 'tel:' + phone, 'call', 'Tap to call');
+    addTile('Text', 'sms:' + phone, 'text', 'Send a text');
   }
-  if (profile.email) addTile('Email', 'mailto:' + encodeURIComponent(profile.email), 'email', '✉');
+  if (profile.email) addTile('Email', 'mailto:' + encodeURIComponent(profile.email), 'email', 'Send an email');
 
   for (const platform of [...Object.keys(socialPlatforms), 'website']) {
     if (!profile[platform]) continue;
@@ -1981,8 +2015,9 @@ function renderPublic(dj) {
     try { url = new URL(profile[platform]); } catch { continue; }
     if (url.protocol !== 'https:' || url.username || url.password) continue;
     const website = platform === 'website';
-    addTile(fields[platform], url.href, platform, website ? '↗' : '',
-      website ? url.hostname : socialHandle(platform, url), true);
+    addTile(fields[platform], url.href, platform, website ? 'Visit website' :
+      platform === 'youtube' ? 'Watch videos' : 'Follow the DJ', true,
+      website ? url.hostname : socialHandle(platform, url));
   }
   if (tiles.childElementCount) section.append(tiles);
   card.append(section);
