@@ -15,6 +15,7 @@
 #guest .guest-request-tabs button>span:first-child{min-width:0;overflow-wrap:break-word}
 #guest .guest-request-chevron{display:block;flex:0 0 8px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
 #guest .guest-request-tabs button[aria-expanded="true"] .guest-request-chevron{transform:translateY(2px) rotate(225deg)}
+#guest .guest-booking-tabs{grid-template-columns:minmax(0,1fr)}
 @media(prefers-reduced-motion:reduce){#guest .guest-request-chevron{transition:none}}
 .song-tip-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .song-tip-amounts button{min-height:44px;padding:8px 4px}
@@ -693,7 +694,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <button type="button" class="btn" id="guestRequestAlertOpen">Your requests</button>
   <button type="button" class="btn dj-request-alert-close" id="guestRequestAlertClose" aria-label="Dismiss request alert">×</button>
 </aside>
-<div class="panel" id="guestBooking"><h2>Book this DJ</h2><form id="bookingForm"><label>Your name</label><input name="name" required><label>Email</label><input name="email" type="email" required><label>Phone (optional)</label><input name="phone"><label>Event date</label><input name="date" type="date"><label>Event details</label><textarea name="details"></textarea><button class="primary">Send booking inquiry</button></form><div id="bookingStatus" role="status"></div></div></section><p id="feedback" role="status"></p><footer><a href="/venues">Find a venue</a> · <a href="/admin.html">Site administration</a> · REQUESTLINE · DJ-controlled song requests</footer></main>
+<section id="guestBooking" aria-label="Book this DJ"><div class="tabs guest-request-tabs guest-booking-tabs"><button type="button" id="bookingChoice" aria-expanded="false" aria-controls="bookingPanel"><span>Book this DJ</span><span class="guest-request-chevron" aria-hidden="true"></span></button></div><div class="panel guest-request-panel hidden" id="bookingPanel"><h2>Book this DJ</h2><form id="bookingForm"><label>Your name</label><input name="name" required><label>Email</label><input name="email" type="email" required><label>Phone (optional)</label><input name="phone"><label>Event date</label><input name="date" type="date"><label>Event details</label><textarea name="details"></textarea><button class="primary">Send booking inquiry</button></form><div id="bookingStatus" role="status"></div></div></section></section><p id="feedback" role="status"></p><footer><a href="/venues">Find a venue</a> · <a href="/admin.html">Site administration</a> · REQUESTLINE · DJ-controlled song requests</footer></main>
 <dialog id="passwordRecoveryDialog" class="request-dialog" aria-labelledby="passwordRecoveryTitle">
   <h2 id="passwordRecoveryTitle">Reset your password</h2>
   <form id="resetStart" hidden>
@@ -1134,6 +1135,7 @@ for (const link of homeMenu.querySelectorAll('nav a')) {
     homeMenu.close();
     if (guestSlug && target === 'songPanel') showGuestRequest(false);
     if (guestSlug && target === 'birthdayPanel') showGuestRequest(true);
+    if (guestSlug && target === 'guestBooking') showGuestBooking(true);
   });
 }
 
@@ -1491,7 +1493,7 @@ function alignGuestAction() {
   if (id === 'songPanel') showGuestRequest(false);
   if (id === 'birthdayPanel') showGuestRequest(true);
   if (id === 'songPanel' || id === 'birthdayPanel' || id === 'guestRequestOptions') $('guestRequestOptions').scrollIntoView();
-  if (id === 'guestBooking') $('guestBooking').scrollIntoView();
+  if (id === 'guestBooking') { showGuestBooking(true); $('guestBooking').scrollIntoView(); }
 }
 
 let openGuestRequest = null;
@@ -1511,6 +1513,12 @@ function showGuestRequest(birthday, toggle = false) {
 
 $('songChoice').onclick = () => showGuestRequest(false, true);
 $('birthdayChoice').onclick = () => showGuestRequest(true, true);
+function showGuestBooking(expanded) {
+  $('bookingPanel').classList.toggle('hidden', !expanded);
+  $('bookingChoice').classList.toggle('active', expanded);
+  $('bookingChoice').setAttribute('aria-expanded', String(expanded));
+}
+$('bookingChoice').onclick = () => showGuestBooking($('bookingChoice').getAttribute('aria-expanded') !== 'true');
 $('birthdayForm').onsubmit = async event => {
   event.preventDefault();
   if (birthdaySending || !guestRequestsOpen) return;
