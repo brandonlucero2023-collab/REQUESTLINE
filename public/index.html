@@ -109,7 +109,22 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #paymentButtons .rl-logo-paypal,#paymentButtons .rl-logo-cashapp,#paymentButtons .rl-logo-link,#paymentButtons .rl-logo-card{max-width:29px}
 @media(max-width:350px){#paymentButtons{gap:7px}#paymentButtons .rl-payment-button strong{font-size:.8rem}}
 </style>
-</head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
+<style>
+.rl-payments-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-color:#9e64c0}
+.rl-payments-overview p{margin:4px 0 0}
+.rl-payments-overview button{width:auto;min-width:90px;white-space:nowrap}
+.rl-connect-steps{list-style:none;counter-reset:rlstep;padding:0;display:grid;gap:10px;margin:18px 0}
+.rl-connect-steps li{display:flex;align-items:center;gap:10px;counter-increment:rlstep;color:#f5eaff;font-size:14px}
+.rl-connect-steps li:before{content:counter(rlstep);display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;background:#412657;color:#f1d9ff;font-weight:750}
+.rl-connect-wallets{display:flex;gap:9px;justify-content:center;margin:16px auto 4px}
+.rl-connect-wallets span{display:grid;place-items:center;background:#fff;color:#131313;border-radius:9px;width:72px;height:44px}
+.rl-connect-wallets svg{width:58px;height:34px}
+#rlActivatePayments:disabled{opacity:.55;cursor:not-allowed}
+#rlConnectStatus{text-align:center;margin:9px 0}
+.rl-other-payments{margin-top:18px;padding-top:14px;border-top:1px solid #68447e}
+.rl-other-payments summary{cursor:pointer;font-weight:700;color:#e5c5f7}
+@media(max-width:959px){.signed-in-dj #dashboard .dj-mobile-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.signed-in-dj #dashboard .dj-mobile-tools button{font-size:clamp(10px,2.7vw,13px)}}
+</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
 </nav></header>
@@ -300,10 +315,12 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <button type="button" data-desktop-tab="sets" aria-pressed="false">Venue sets</button>
   <button type="button" data-desktop-tab="profile" aria-pressed="false">Profile &amp; QR</button>
   <button type="button" data-desktop-tab="bookings" aria-pressed="false">Bookings</button>
+  <button type="button" data-desktop-tab="tips" aria-pressed="false">Payments</button>
   <button type="button" data-desktop-tab="settings" aria-pressed="false">Settings</button>
 </nav>
 
 <nav class="dj-mobile-tools" aria-label="DJ tools">
+  <button type="button" data-desktop-open="tips" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-13 5h3"/></svg><span>Payments</span></button>
   <button type="button" data-desktop-open="sets" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s7-5.2 7-12a7 7 0 0 0-14 0c0 6.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>
     <span>Venue Sets</span>
@@ -402,6 +419,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <h2>Quick actions</h2>
   <button type="button" class="btn" data-desktop-open="sets">Post a venue set <span aria-hidden="true">›</span></button>
   <button type="button" class="btn" data-desktop-open="profile">Edit your public profile <span aria-hidden="true">›</span></button>
+  <button type="button" class="btn" data-desktop-open="tips">Activate Apple Pay &amp; Google Pay <span aria-hidden="true">›</span></button>
 </section>
 <section class="panel tonight-panel dj-workspace-sets" data-desktop-view="sets" aria-labelledby="playingTonightTitle">
   <h2 id="playingTonightTitle">Playing tonight</h2>
@@ -436,7 +454,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <button type="submit" class="primary">Save username</button>
     <p class="small" id="usernameSaveStatus" role="status" hidden></p>
   </form>
-</section><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Your tipping section</h2><p>Add your payment link to display a prominent tip button on your public QR page.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
+</section><section class="panel rl-payments-overview" data-desktop-view="overview" aria-label="Activate payments"><div><strong>Get paid. Keep playing.</strong><p class="small">Accept tips directly from your guests.</p></div><button type="button" class="btn" data-desktop-open="tips">Payments ›</button></section><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Get paid. Keep playing.</h2><p>Start accepting tips in 3 easy steps.</p><ol class="rl-connect-steps"><li>Activate your payments</li><li>Verify your payout details</li><li>Start receiving tips</li></ol><div class="rl-connect-wallets" aria-label="Apple Pay and Google Pay"><span id="rlConnectApple"></span><span id="rlConnectGoogle"></span></div><button type="button" class="primary" id="rlActivatePayments" disabled>Activate Apple Pay &amp; Google Pay</button><p id="rlConnectStatus" class="small" role="status" aria-live="polite">Checking payment availability…</p><p class="small">One-time setup. Tips go to your own account, minus applicable processing fees. Wallet availability varies by device.</p><details class="rl-other-payments"><summary>Other payment methods</summary><p class="small">Optional: add your personal payment links.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <h3>Profile photo or logo</h3>
@@ -814,13 +832,14 @@ async function loadDJ({offerTour = true} = {}) {
   $('auth').classList.add('hidden');
   $('dashboard').classList.remove('hidden');
   window.dispatchEvent(new Event('requestline:dj-ready'));
-  if (qs.get('tab') === 'requests') window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: 'requests'}));
+  if (['requests','tips'].includes(qs.get('tab'))) window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: qs.get('tab')}));
   $('djTitle').textContent = current.name;
   updateDJHandleLinks();
   $('editUsername').value = current.slug;
   $('editName').value = current.name;
   $('tipUrl').value = current.tipUrl;
   renderPaymentFields();
+  refreshConnectStatus();
   renderFields();
   renderPhotoEditor(current);
   renderDJActivity(activity);
@@ -1528,6 +1547,32 @@ function renderPaymentFields(){
     }
   }
 }
+let connectStatusPending=false;
+async function refreshConnectStatus(){
+  const button=$('rlActivatePayments'),status=$('rlConnectStatus');
+  if(connectStatusPending||!current||guestSlug)return;
+  connectStatusPending=true;
+  button.disabled=true;
+  $('rlConnectApple').replaceChildren(paymentLogo('applepay'));
+  $('rlConnectGoogle').replaceChildren(paymentLogo('googlepay'));
+  try{
+    const result=await api('/api/me/connect/status');
+    button.textContent=result.active?'Tipping Active ✓':result.started?'Continue Apple Pay & Google Pay setup':'Activate Apple Pay & Google Pay';
+    button.disabled=!result.available||result.active;
+    status.textContent=result.active?'Your tipping checkout is active.':!result.available?'Automatic activation is not available yet. Existing payment links still work.':result.started?'Finish your secure verification to start accepting tips.':'Ready to activate. Secure setup powered by Stripe.';
+  }catch(e){status.textContent='Unable to check activation. Reopen Payments to try again.';}
+  finally{connectStatusPending=false;}
+}
+$('rlActivatePayments').onclick=async()=>{
+  const button=$('rlActivatePayments'),status=$('rlConnectStatus');
+  button.disabled=true;status.textContent='Opening secure setup…';
+  try{
+    const result=await api('/api/me/connect/activate','POST',{});
+    if(result.url){location.assign(result.url);return;}
+    await refreshConnectStatus();
+  }catch(e){status.textContent=e.message;button.disabled=false;}
+};
+$('dashboard').addEventListener('click',e=>{const b=e.target.closest('[data-desktop-open="tips"],[data-desktop-tab="tips"]');if(b)refreshConnectStatus();});
 let saveToastTimer;
 
 function showSaveToast(message) {
