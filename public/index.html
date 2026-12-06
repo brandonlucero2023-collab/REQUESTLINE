@@ -497,7 +497,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <a id="profilePhotoGuestLink" target="_blank" rel="noopener" hidden>View photo on guest page ↗</a>
   </div>
   <p class="small" id="photoSaveStatus" role="status" hidden></p>
-</div><p>These details appear to anyone scanning your QR code. Leave private details blank.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public profile</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><section class="panel" data-desktop-view="profile" id="myVenueRoster" style="padding:12px;margin-top:8px;border-radius:12px">
+</div><p>These details are public to anyone viewing your profile or scanning your QR code. Use business contact details only. Your private sign-in email, recovery contacts, bank details and payment account credentials are not shown here.</p><div id="profileFields"></div><button class="primary" onclick="saveProfile(this)">Save public profile</button><p class="small" id="contactSaveStatus" role="status" hidden></p></div><section class="panel" data-desktop-view="profile" id="myVenueRoster" style="padding:12px;margin-top:8px;border-radius:12px">
 <details id="myVenueRosterDetails"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:inherit">📍 MY VENUE ROSTER <span id="myVenueRosterCount" style="font-weight:400;font-size:11px;opacity:.75"></span></summary>
 <div id="myVenueRosterList" style="font-size:12px;margin-top:8px" aria-live="polite">Loading locations…</div></details>
 <a href="/venues" style="display:inline-block;font-size:12px;margin-top:8px;color:inherit;text-decoration:underline">＋ Add yourself to a location</a>
@@ -832,7 +832,9 @@ function returnToVenue() {
   else return false;
   return true;
 }
-function url(){return location.origin+'/?dj='+encodeURIComponent(current.slug)}async function shareConnectCard(){const link=url();if(navigator.share){try{await navigator.share({title:current.name+' | REQUESTLINE',url:link});return}catch(e){if(e.name==='AbortError')return}}copyLink()}function copyLink(){navigator.clipboard.writeText(url()).then(()=>msg('Request link copied')).catch(()=>prompt('Copy this link',url()))}async function logout(){if(window.disconnectDJPhone) await Promise.race([window.disconnectDJPhone(),new Promise(resolve=>setTimeout(resolve,1500))]);localStorage.removeItem('rl_token');sessionStorage.removeItem('rl_token');location.reload()}async function refreshMyVenueRoster(){
+function url(){return location.origin+'/?dj='+encodeURIComponent(current.slug)}async function shareConnectCard(){const link=url();if(navigator.share){try{await navigator.share({title:current.name+' | REQUESTLINE',url:link});return}catch(e){if(e.name==='AbortError')return}}copyLink()}function copyLink(){navigator.clipboard.writeText(url()).then(()=>msg('Request link copied')).catch(()=>prompt('Copy this link',url()))}async function logout(){if(window.disconnectDJPhone)await Promise.race([window.disconnectDJPhone(),new Promise(resolve=>setTimeout(resolve,1500))]);try{await api('/api/me/logout','POST',{});}catch(error){if(error.message!=='Sign in required'){msg('Could not securely sign out. Please retry.');return;}}clearDJSession();location.replace('/?view=dj')}
+function clearDJSession(){if(localStorage.getItem('rl_token')===session)localStorage.removeItem('rl_token');if(sessionStorage.getItem('rl_token')===session)sessionStorage.removeItem('rl_token');session=null;current=null;$('dashboard').classList.add('hidden')}
+window.addEventListener('storage',event=>{if(event.key==='rl_token'&&session&&event.oldValue===session&&event.newValue!==session){clearDJSession();if(!guestSlug)location.replace('/?view=dj');else location.reload();}});async function refreshMyVenueRoster(){
   const list=$('myVenueRosterList'), count=$('myVenueRosterCount');
   try{
     const result=await api('/api/venues/my-roster');
@@ -993,9 +995,11 @@ async function refreshDJ() {
     const {dj, activity} = await api('/api/me?dashboard=1');
     if (refreshId < displayedRefreshId) return;
     displayedRefreshId = refreshId;
-    current = dj;
+    if(!session||!current||dj.id!==current.id)return;
+    current=dj;
     renderDJActivity(activity);
-  } catch (error) {
+  }catch(error){
+    if(error.message==='Sign in required'){clearDJSession();location.replace('/?view=dj');return;}
     msg(error.message);
   }
 }
@@ -1582,7 +1586,7 @@ const paymentMethods={wallet:'Stripe / wallet checkout',cashapp:'Cash App',venmo
 function stripeTipLink(value) {
   try {
     const url = new URL(value);
-    return url.origin === 'https://buy.stripe.com' && !url.username && !url.password && url.pathname.length > 1 ? url.href : '';
+    return url.origin==='https://buy.stripe.com'&&!url.username&&!url.password&&/^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)&&!/^\/test_/i.test(url.pathname)?url.origin+url.pathname.replace(/\/$/,''):'';
   } catch { return ''; }
 }
 function renderPaymentFields(manualLinks){
@@ -1733,10 +1737,9 @@ function renderPaymentButtons(dj) {
   function appendPaymentTile(link, label, brand, opensInNewTab) {
     const anchor = document.createElement('a');
     anchor.href = link;
-    if (opensInNewTab) {
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-    }
+    anchor.referrerPolicy='no-referrer';
+    anchor.rel='noopener noreferrer';
+    if(opensInNewTab)anchor.target='_blank';
     anchor.className = 'rl-payment-button rl-payment-' + brand;
     const logo = document.createElement('span');
     logo.className = 'rl-payment-mark';
@@ -1755,7 +1758,7 @@ function renderPaymentButtons(dj) {
   const names = {venmo: 'Venmo', cashapp: 'Cash App', paypal: 'PayPal'};
   for (const [link, label] of options) {
     const brand = paymentBrand(link);
-    appendPaymentTile(link, names[brand] || label, brand, true);
+    appendPaymentTile(link,names[brand]||(brand==='link'?'External payment link · '+new URL(link).hostname:label),brand,true);
   }
 }
 const fields = {

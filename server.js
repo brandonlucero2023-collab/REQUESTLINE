@@ -1,4 +1,6 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
+const loginLimiter=createLoginLimiter();
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -43,7 +45,7 @@ async function save(state=db){if(pool){await pool.query('UPDATE requestline_priv
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
-const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
+const auth=req=>{const t=bearerToken(req.headers.authorization);return t?db.djs.find(d=>d.token===t):undefined;};
 
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
@@ -124,34 +126,43 @@ async function connectStatus(d) {
     const account=d.stripeConnectId, key='rl-connect-'+d.id;
     const price=await connectStripe('/v1/prices',{method:'POST',account,idempotency:key+'-price-v1',data:{currency:'usd','product_data[name]':'Optional DJ tip','custom_unit_amount[enabled]':'true','custom_unit_amount[minimum]':'100','custom_unit_amount[maximum]':'50000','custom_unit_amount[preset]':'500'}});
     const link=await connectStripe('/v1/payment_links',{method:'POST',account,idempotency:key+'-link-v1',data:{'line_items[0][price]':price.id,'line_items[0][quantity]':'1','after_completion[type]':'redirect','after_completion[redirect][url]':connectOrigin+'/?dj='+encodeURIComponent(d.slug)}});
-    const parsed=new URL(link.url);
-    if(parsed.origin!=='https://buy.stripe.com'||!link.active) throw Error('Invalid payment link');
-    d=await updateConnectRecord(d,{stripeConnectTipLink:parsed.href,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
+    const checkout=stripeCheckoutKey(link.url);
+    if(!checkout||!link.active||!/^plink_[A-Za-z0-9]+$/.test(link.id||''))throw Error('Invalid payment link');
+    const owner=managedCheckoutOwner(checkout,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
+    if(owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
+    d=await updateConnectRecord(d,{stripeConnectTipLink:checkout,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
   } else if (!d.stripeConnectReady) {
     d=await updateConnectRecord(d,{stripeConnectReady:true});
   }
   return {available:true,active:true,started:true};
 }
 
-function publicTipLinks(d) {
-  const links = {...(d.tipLinks || {})};
-  // Never let a generated connected-account URL survive as an ordinary manual link.
-  if (d.stripeConnectTipLink) for (const key of Object.keys(links)) {
-    if (links[key] === d.stripeConnectTipLink) delete links[key];
-  }
-  const configuredSlug = process.env.REQUESTLINE_STRIPE_TIP_DJ;
-  const configuredUrl = process.env.REQUESTLINE_STRIPE_TIP_URL;
-  // Only the configured owner profile receives this payment link.
-  if (configuredSlug && d.slug === configuredSlug && /^dj\s+enovate$/i.test(String(d.name || '').trim())) {
-    try {
-      const url = new URL(configuredUrl);
-      if (url.origin === 'https://buy.stripe.com' && !url.username && !url.password && url.pathname.length > 1) links.wallet = url.href;
-    } catch {}
-  }
-  if (connectAvailable() && d.stripeConnectReady && d.stripeConnectTipLink) links.wallet=d.stripeConnectTipLink;
+function legacyTipDJ(){
+  const d=findByHandle(db.djs,process.env.REQUESTLINE_STRIPE_TIP_DJ);
+  return d&&/^dj\s+enovate$/i.test(String(d.name||'').trim())?d:null;
+}
+function publicManualTipUrl(d){return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
+function publicTipLinks(d){
+  const legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL,links={};
+  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
+  const legacyKey=stripeCheckoutKey(legacyUrl),connectedKey=stripeCheckoutKey(d.stripeConnectTipLink);
+  if(legacy?.id===d.id&&legacyKey&&managedCheckoutOwner(legacyKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=legacyKey;
+  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
   return links;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl===d.stripeConnectTipLink?'':(d.tipUrl||''),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+function checkedManualPayment(value,d,key){
+  if(!value)return {link:''};
+  const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
+  if(stripe){
+    if(manualCheckoutConflict(stripe,d,db.djs,legacy,legacyUrl))return {error:'This Stripe checkout is already associated with another DJ. Use your own payment link.'};
+    if(managedCheckoutOwner(stripe,db.djs,legacy,legacyUrl))return {skip:true};
+    return {link:stripe};
+  }
+  if(key==='wallet'||stripeCheckoutHost(value))return {error:'Enter your own live Stripe Payment Link from buy.stripe.com.'};
+  if(!isHttpsLink(value,500)||!publicManualLink(value,d,db.djs,legacy,legacyUrl))return {error:'Enter a valid HTTPS payment link.'};
+  return {link:value};
+}
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -420,7 +431,7 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
       if (link.url !== dj.stripeConnectTipLink) return send(res, 200, {received:true});
     }
   } else {
-    dj = findByHandle(db.djs, stripeTips.djSlug);
+    dj = legacyTipDJ();
     if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   }
   const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now()}]};
@@ -653,7 +664,7 @@ if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
   res.writeHead(200, {'Content-Type': brandAssets[p]});
   return fs.createReadStream(path.join(__dirname, 'public', p.slice(1))).pipe(res);
 }
-if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
+if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(file).pipe(res)}
 if (p.startsWith('/api/recovery/')) {
   return await handleRecovery(req, res, p, db, {
     auth, send, body, token,
@@ -669,7 +680,10 @@ if (method === 'POST' && p === '/api/login') {
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
   const email = normalizeAccountEmail(identifier);
   const dj = email ? findEmailAccount(db.djs, email) : findByHandle(db.djs, identifier);
-  if (!verifyPassword(dj, input?.password)) return send(res, 401, {error: 'Invalid email or password'});
+  const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
+  if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
+  if(!verifyPassword(dj,input?.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}
+  loginLimiter.clear(loginKey);
   const nextDJ = {...dj, token: token()};
   const nextState = {...db, djs: db.djs.map(item => item === dj ? nextDJ : item)};
   await save(nextState);
@@ -763,6 +777,11 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
+if(p==='/api/me/logout'&&method==='POST'){
+  const next={...d};delete next.token;
+  const nextState={...db,djs:db.djs.map(item=>item.id===d.id?next:item)};
+  await save(nextState);db=nextState;return send(res,200,{ok:true});
+}
 if (p === '/api/me/connect/status' && method === 'GET') {
   try { return send(res,200,await connectStatus(d)); }
   catch { return send(res,503,{error:'Could not check payment activation. Please try again.'}); }
@@ -906,11 +925,9 @@ if (method === 'PATCH' && p === '/api/me') {
   }
 
   if (updates.tipUrl !== undefined) {
-    const link = String(updates.tipUrl).trim();
-    if (link && !isHttpsLink(link, 500)) {
-      return send(res, 400, {error: 'Enter a valid HTTPS tip link'});
-    }
-    if (!d.stripeConnectTipLink || link !== d.stripeConnectTipLink) nextDJ.tipUrl = link;
+    const checked=checkedManualPayment(String(updates.tipUrl??'').trim(),d,'other');
+    if(checked.error)return send(res,400,{error:checked.error});
+    if(!checked.skip)nextDJ.tipUrl=checked.link;
   }
 
   if (updates.tipLinks !== undefined) {
@@ -922,15 +939,11 @@ if (method === 'PATCH' && p === '/api/me') {
     for (const [key, label] of Object.entries(paymentFields)) {
       if (!Object.hasOwn(updates.tipLinks, key)) continue;
       const link = String(updates.tipLinks[key] ?? '').trim();
-      // Saving another method must not copy an automatically managed checkout into manual settings.
-      if (d.stripeConnectTipLink && link === d.stripeConnectTipLink) continue;
-      if (!link) {
-        delete nextDJ.tipLinks[key];
-      } else if (isHttpsLink(link, 500)) {
-        nextDJ.tipLinks[key] = link;
-      } else {
-        return send(res, 400, {error: label + ' must be a valid HTTPS link'});
-      }
+      const checked=checkedManualPayment(link,d,key);
+      if(checked.error)return send(res,400,{error:label+': '+checked.error});
+      if(checked.skip)continue;
+      if(!checked.link)delete nextDJ.tipLinks[key];
+      else nextDJ.tipLinks[key]=checked.link;
     }
   }
 
@@ -1099,5 +1112,16 @@ async function expireRequestSms() {
 setInterval(() => {
   queue = queue.then(expireRequestSms).catch(() => console.error('Could not expire request SMS details'));
 }, smsRateWindow).unref();
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url.startsWith('/api/track-preview/') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
+const server=http.createServer((req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security','max-age=31536000');
+  let p;try{p=new URL(req.url,'http://localhost').pathname;}catch{return send(res,400,{error:'Invalid request'});}
+  const readOnlyMap=(req.method==='GET'&&(p==='/api/place-search'||p.startsWith('/api/track-preview/')||p.startsWith('/api/map-venue/')))||(req.method==='POST'&&p==='/api/place-suggestions')||p.startsWith('/api/venue-directions/');
+  if(!p.startsWith('/api/')||readOnlyMap)return handle(req,res);
+  queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'});});
+});
+server.headersTimeout=15000;
+server.requestTimeout=30000;
 async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>{console.log('REQUESTLINE running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
