@@ -11,6 +11,11 @@
 .guest-profile-qr{margin:16px 0;background:#170b24 url('/violet-vinyl.webp') center/cover}
 .guest-profile-qr .dj-qr-hero-content{padding:16px}
 .guest-profile-qr .dj-qr-caption{margin:0}
+#guest .guest-request-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:52px;min-width:0;padding:10px 8px}
+#guest .guest-request-tabs button>span:first-child{min-width:0;overflow-wrap:break-word}
+#guest .guest-request-chevron{display:block;flex:0 0 8px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
+#guest .guest-request-tabs button[aria-expanded="true"] .guest-request-chevron{transform:translateY(2px) rotate(225deg)}
+@media(prefers-reduced-motion:reduce){#guest .guest-request-chevron{transition:none}}
 .song-tip-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .song-tip-amounts button{min-height:44px;padding:8px 4px}
 .song-tip-skip{width:100%;min-height:44px;margin-top:12px}
@@ -637,10 +642,10 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <button type="button" id="guestTip" class="guest-support-action" aria-haspopup="dialog" onclick="openTipOptions()">Send a tip <span aria-hidden="true">→</span></button>
 </section>
 <div id="guestRequestOptions" tabindex="-1" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
-  <button type="button" id="songChoice" class="active" aria-pressed="true" aria-controls="songPanel">Request a song</button>
-  <button type="button" id="birthdayChoice" aria-pressed="false" aria-controls="birthdayPanel">BIRTHDAY SHOUT-OUT</button>
+  <button type="button" id="songChoice" aria-expanded="false" aria-controls="songPanel"><span>Request a song</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
+  <button type="button" id="birthdayChoice" aria-expanded="false" aria-controls="birthdayPanel"><span>BIRTHDAY SHOUT-OUT</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
 </div>
-<div class="panel guest-request-panel" id="songPanel"><h2>Request a song</h2><p>Requests are free and do not guarantee a song will be played.</p><form id="requestForm"><label>Song title</label><input id="song" required maxlength="120"><label>Artist</label><input id="artist" required maxlength="120"><label>Your name (optional)</label><input id="guestName" maxlength="60"><label>Message (optional)</label><textarea id="message" maxlength="250"></textarea><div class="request-sms" id="songSmsOptions" hidden>
+<div class="panel guest-request-panel hidden" id="songPanel"><h2>Request a song</h2><p>Requests are free and do not guarantee a song will be played.</p><form id="requestForm"><label>Song title</label><input id="song" required maxlength="120"><label>Artist</label><input id="artist" required maxlength="120"><label>Your name (optional)</label><input id="guestName" maxlength="60"><label>Message (optional)</label><textarea id="message" maxlength="250"></textarea><div class="request-sms" id="songSmsOptions" hidden>
       <strong class="request-text-title">Get text notifications</strong>
       <p id="songSmsUnavailable" class="small" hidden>Text alerts are unavailable. You can follow this request on this page.</p>
       <label id="songSmsChoice" class="request-sms-choice" hidden><input type="checkbox" id="songSmsOptIn"> Text me if the DJ accepts (optional)</label>
@@ -1127,7 +1132,8 @@ for (const link of homeMenu.querySelectorAll('nav a')) {
   if (guestSlug && target) link.href = '#' + target;
   link.addEventListener('click', () => {
     homeMenu.close();
-    if (guestSlug && (target === 'songPanel' || target === 'guestTip')) showGuestRequest(false);
+    if (guestSlug && target === 'songPanel') showGuestRequest(false);
+    if (guestSlug && target === 'birthdayPanel') showGuestRequest(true);
   });
 }
 
@@ -1482,22 +1488,29 @@ function alignGuestAction() {
   if (guestActionAligned) return;
   guestActionAligned = true;
   const id = location.hash.slice(1);
+  if (id === 'songPanel') showGuestRequest(false);
   if (id === 'birthdayPanel') showGuestRequest(true);
   if (id === 'songPanel' || id === 'birthdayPanel' || id === 'guestRequestOptions') $('guestRequestOptions').scrollIntoView();
   if (id === 'guestBooking') $('guestBooking').scrollIntoView();
 }
 
-function showGuestRequest(birthday) {
-  $('birthdayPanel').classList.toggle('hidden', !birthday);
-  $('songPanel').classList.toggle('hidden', birthday);
-  for (const [button, selected] of [[$('songChoice'), !birthday], [$('birthdayChoice'), birthday]]) {
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-pressed', String(selected));
+let openGuestRequest = null;
+function showGuestRequest(birthday, toggle = false) {
+  const requested = birthday ? 'birthday' : 'song';
+  openGuestRequest = toggle && openGuestRequest === requested ? null : requested;
+  for (const [kind, buttonId, panelId] of [
+    ['song', 'songChoice', 'songPanel'],
+    ['birthday', 'birthdayChoice', 'birthdayPanel']
+  ]) {
+    const expanded = openGuestRequest === kind;
+    $(panelId).classList.toggle('hidden', !expanded);
+    $(buttonId).classList.toggle('active', expanded);
+    $(buttonId).setAttribute('aria-expanded', String(expanded));
   }
 }
 
-$('songChoice').onclick = () => showGuestRequest(false);
-$('birthdayChoice').onclick = () => showGuestRequest(true);
+$('songChoice').onclick = () => showGuestRequest(false, true);
+$('birthdayChoice').onclick = () => showGuestRequest(true, true);
 $('birthdayForm').onsubmit = async event => {
   event.preventDefault();
   if (birthdaySending || !guestRequestsOpen) return;
