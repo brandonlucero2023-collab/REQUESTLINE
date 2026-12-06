@@ -118,10 +118,13 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
       .map(row => row.subscription);
   }
 
-  async function send(djId, kind, endpoint) {
+  async function send(djId, kind, endpoint, cents) {
     const keys = await ready();
     const subscriptions = await subscriptionsFor(djId, endpoint);
-    const payload = JSON.stringify({...messages[kind], kind});
+    const message = kind === 'tip'
+      ? {title:'💜 Tip received!', body:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)+' confirmed on REQUESTLINE.'}
+      : messages[kind];
+    const payload = JSON.stringify({...message, kind});
     const results = await Promise.all(subscriptions.map(async subscription => {
       if (!validatedSubscription(subscription)) return false;
       try {

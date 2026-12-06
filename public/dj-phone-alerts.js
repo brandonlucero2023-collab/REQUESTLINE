@@ -74,7 +74,7 @@
       subscription = await registration.pushManager.getSubscription();
       const enabled = Boolean(subscription && owner() === current.id && Notification.permission === 'granted');
       renderPush(enabled);
-      pushStatus.textContent = enabled ? 'Phone banners are on for this device.' : 'Get a banner for new requests and shout-outs.';
+      pushStatus.textContent = enabled ? 'Phone banners are on for this device.' : 'Get a banner for new requests, shout-outs and confirmed tips.';
     } catch {
       pushStatus.textContent = 'Could not load phone banners. Tap Enable to try again.';
     } finally {

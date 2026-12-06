@@ -105,7 +105,7 @@ async function connectStatus(d) {
     const link=await connectStripe('/v1/payment_links',{method:'POST',account,idempotency:key+'-link-v1',data:{'line_items[0][price]':price.id,'line_items[0][quantity]':'1','after_completion[type]':'redirect','after_completion[redirect][url]':connectOrigin+'/?dj='+encodeURIComponent(d.slug)}});
     const parsed=new URL(link.url);
     if(parsed.origin!=='https://buy.stripe.com'||!link.active) throw Error('Invalid payment link');
-    d=await updateConnectRecord(d,{stripeConnectTipLink:parsed.href,stripeConnectReady:true});
+    d=await updateConnectRecord(d,{stripeConnectTipLink:parsed.href,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
   } else if (!d.stripeConnectReady) {
     d=await updateConnectRecord(d,{stripeConnectReady:true});
   }
@@ -329,6 +329,7 @@ function djRequestActivity(djId) {
   return {
     requests,
     tipAlerts: stripeTips.recentTipAlerts(db, djId),
+    tipSummary: stripeTips.tipSummary(db, djId),
     quickReplies,
     passReasons: {song: labels('song'), birthday: labels('birthday')}
   };
@@ -375,21 +376,36 @@ if(method==='GET'&&p==='/api/table-station'){
 if (p === '/api/schedule' || p.startsWith('/api/schedule/') || p.startsWith('/api/public-schedule/')) {
   return await handleSchedule(req,res,p,db,{auth,body,send,token,findByHandle,async saveState(state){await save(state);db=state;}});
 }
-if (method === 'POST' && p === '/api/stripe/tip-webhook') {
-  if (!stripeTips.enabled) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
+if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-webhook'].includes(p)) {
+  const connected = p === '/api/stripe/connect-tip-webhook';
+  if (!(connected ? stripeTips.connectEnabled : stripeTips.enabled)) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
   let event;
   try {
-    event = await stripeTips.readEvent(req);
+    event = await stripeTips.readEvent(req, Date.now(), connected);
   } catch {
     return send(res, 400, {error: 'Invalid Stripe event or signature'});
   }
-  const tip = stripeTips.confirmedTip(event);
+  const tip = stripeTips.confirmedTip(event, connected);
   if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
-  const dj = findByHandle(db.djs, stripeTips.djSlug);
-  if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {...tip, djId: dj.id, created: Date.now()}]};
+  let dj;
+  if (connected) {
+    dj = db.djs.find(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    if (!dj) return send(res, 200, {received:true});
+    if (dj.stripeConnectTipLinkId) {
+      if (dj.stripeConnectTipLinkId !== tip.paymentLink) return send(res, 200, {received:true});
+    } else {
+      // Older connected accounts have a saved URL rather than a payment-link ID.
+      const link = await connectStripe('/v1/payment_links/'+encodeURIComponent(tip.paymentLink), {account:tip.account});
+      if (link.url !== dj.stripeConnectTipLink) return send(res, 200, {received:true});
+    }
+  } else {
+    dj = findByHandle(db.djs, stripeTips.djSlug);
+    if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
+  }
+  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now()}]};
   await save(nextState);
   db = nextState;
+  void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
   return send(res, 200, {received: true});
 }
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);

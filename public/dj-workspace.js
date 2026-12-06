@@ -276,6 +276,7 @@
   const tipCurrency = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
   let tipOwner;
   let pendingTipCount = 0;
+  let tipStorageKey;
   let pendingTipCents = 0;
 
   function clearTipAlert() {
@@ -290,8 +291,9 @@
       tipOwner = current.id;
       clearTipAlert();
       seenTipIds.clear();
-      for (const tip of tips) seenTipIds.add(tip.id);
-      return;
+      tipStorageKey = 'requestline.tip-seen.' + current.id;
+      try { for (const id of JSON.parse(localStorage.getItem(tipStorageKey) || '[]')) seenTipIds.add(id); } catch {}
+      // Show recent unseen tips on reopen, including payments while the dashboard was closed.
     }
     const arrivals = tips.filter(tip => !seenTipIds.has(tip.id));
     if (!arrivals.length) return;
@@ -300,12 +302,30 @@
       pendingTipCount++;
       pendingTipCents += tip.cents;
     }
-    $('djTipAlertTitle').textContent = pendingTipCount === 1 ? '💜 Tip received' : '💜 ' + pendingTipCount + ' tips received';
+    try { localStorage.setItem(tipStorageKey, JSON.stringify([...seenTipIds].slice(-200))); } catch {}
+    $('djTipAlertTitle').textContent = pendingTipCount === 1 ? '💜 Tip received!' : '💜 ' + pendingTipCount + ' tips received';
     $('djTipAlertDetail').textContent = tipCurrency.format(pendingTipCents / 100);
     tipPanel.hidden = false;
     playAlertSound();
   }
 
+  function renderTipSummary(summary) {
+    if (!summary) return;
+    for (const suffix of ['Overview','Payments']) {
+      $('djTips24h'+suffix).textContent = tipCurrency.format(summary.last24hCents / 100);
+      $('djTipsTotal'+suffix).textContent = tipCurrency.format(summary.totalCents / 100);
+      const list = $('djTipsRecent'+suffix);
+      list.replaceChildren();
+      const rows = (summary.recent || []).slice(0, suffix === 'Overview' ? 3 : 10);
+      if (!rows.length) {const empty=document.createElement('p');empty.className='small';empty.textContent='No confirmed tips yet.';list.append(empty);}
+      for (const tip of rows) {
+        const row = document.createElement('div');row.className='rl-tip-row';
+        const when = document.createElement('span');when.textContent = new Date(tip.created).toLocaleString();
+        const amount = document.createElement('strong');amount.textContent = '+' + tipCurrency.format(tip.cents / 100);
+        row.append(when, amount);list.append(row);
+      }
+    }
+  }
   function drawChart(bins) {
     const key = bins.join(',');
     if (key === displayedBins) return;
@@ -382,6 +402,7 @@
     latestRequests = event.detail.requests;
     renderOverview();
     announceNewRequests(latestRequests);
+    renderTipSummary(event.detail.tipSummary);
     announceTips(event.detail.tipAlerts);
     showMetrics();
   });
