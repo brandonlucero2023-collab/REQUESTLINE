@@ -80,7 +80,14 @@ async function connectStripe(endpoint, {method='GET', data, account, idempotency
   if (data) headers['Content-Type'] = v2 ? 'application/json' : 'application/x-www-form-urlencoded';
   const response = await fetch('https://api.stripe.com' + endpoint, {method, headers, body:data ? (v2 ? JSON.stringify(data) : new URLSearchParams(data)) : undefined, signal:AbortSignal.timeout(12000)});
   const result = await response.json();
-  if (!response.ok) throw Error('Stripe could not complete the operation');
+  if (!response.ok) {
+    const error = new Error('Stripe could not complete the operation');
+    const code = result?.error?.code || result?.error?.type || 'unknown';
+    error.stripeCode = /^[a-z0-9_]{1,100}$/.test(code) ? code : 'unknown';
+    const operation = endpoint.split('?')[0].replace(/acct_[A-Za-z0-9]+/g,'[account]').replace(/plink_[A-Za-z0-9]+/g,'[link]');
+    console.warn('REQUESTLINE Connect API:',method,operation,response.status,error.stripeCode);
+    throw error;
+  }
   return result;
 }
 async function updateConnectRecord(d, patch) {
@@ -758,13 +765,27 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
       if(!/^acct_[A-Za-z0-9]+$/.test(a.id||'')) throw Error('Invalid account');
       d=await updateConnectRecord(d,{stripeConnectId:a.id,stripeConnectReady:false});
     }
-    const status=await connectStatus(d);
-    if(status.active) return send(res,200,status);
+    // Pending accounts can resume directly, without a status read blocking onboarding.
+    if (d.stripeConnectTipLink) {
+      const status=await connectStatus(d);
+      if(status.active) return send(res,200,status);
+    }
     const link=await connectStripe('/v2/core/account_links',{method:'POST',data:{account:d.stripeConnectId,use_case:{type:'account_onboarding',account_onboarding:{configurations:['merchant'],collection_options:{fields:'eventually_due'},return_url:connectOrigin+'/?view=dj&tab=tips&connect=return',refresh_url:connectOrigin+'/?view=dj&tab=tips&connect=refresh'}}}});
     const next=new URL(link.url);
-    if(next.protocol!=='https:'||next.hostname!=='connect.stripe.com') throw Error('Invalid onboarding link');
+    // Accounts v2 returns accounts.stripe.com; older hosted onboarding uses connect.stripe.com.
+    if(next.protocol!=='https:'||!['accounts.stripe.com','connect.stripe.com'].includes(next.hostname)||next.username||next.password||next.port) {
+      console.warn('REQUESTLINE Connect: unexpected hosted onboarding URL origin');
+      throw Error('Invalid onboarding link');
+    }
     return send(res,200,{url:next.href});
-  } catch { return send(res,503,{error:'Could not activate payments. Please try again or contact support.'}); }
+  } catch (error) {
+    const code = error.stripeCode || 'unknown';
+    if (['account_create_activation_required','cannot_create_connected_account','cannot_create_new_account_rejected','account_creation_blocked_due_to_suspicious_activity','accounts_v2_access_blocked','account_creation_liability_unacknowledged','account_creation_requirement_collection_unacknowledged','permission_denied'].includes(code)) {
+      return send(res,503,{error:'Stripe setup is temporarily unavailable. REQUESTLINE support needs to finish platform activation. You can still use existing manual payment links.'});
+    }
+    console.warn('REQUESTLINE Connect: onboarding did not open',code);
+    return send(res,503,{error:'Secure setup could not open. Tap Activate again to resume. No payment was made.'});
+  }
 }
 if (method === 'GET' && p === '/api/me/phone-alerts') {
   return send(res, 200, {text: djTextState(d)});

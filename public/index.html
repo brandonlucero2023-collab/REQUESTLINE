@@ -471,7 +471,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <button type="submit" class="primary">Save username</button>
     <p class="small" id="usernameSaveStatus" role="status" hidden></p>
   </form>
-</section><section class="panel rl-payments-overview" data-desktop-view="overview" aria-label="Activate payments"><div><strong>Get paid. Keep playing.</strong><p class="small">Accept tips directly from your guests.</p></div><button type="button" class="btn" data-desktop-open="tips">Payments ›</button></section><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Get paid. Keep playing.</h2><p>Start accepting tips in 3 easy steps.</p><ol class="rl-connect-steps"><li>Activate your payments</li><li>Verify your payout details</li><li>Start receiving tips</li></ol><div class="rl-connect-wallets" aria-label="Apple Pay and Google Pay"><span id="rlConnectApple"></span><span id="rlConnectGoogle"></span></div><button type="button" class="primary" id="rlActivatePayments" disabled>Activate Apple Pay &amp; Google Pay</button><p id="rlConnectStatus" class="small" role="status" aria-live="polite">Checking payment availability…</p><p class="small">One-time setup. Tips go to your own account, minus applicable processing fees. Wallet availability varies by device.</p><details class="rl-other-payments"><summary>Other payment methods</summary><p class="small">Optional: add your personal payment links.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
+</section><section class="panel rl-payments-overview" data-desktop-view="overview" aria-label="Activate payments"><div><strong>Get paid. Keep playing.</strong><p class="small">Accept tips directly from your guests.</p></div><button type="button" class="btn" data-desktop-open="tips">Payments ›</button></section><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Get paid. Keep playing.</h2><p>One button. One secure setup. Get tipped directly.</p><ol class="rl-connect-steps"><li>Tap Activate</li><li>Confirm your identity and payout details securely with Stripe</li><li>Return to REQUESTLINE and start accepting tips</li></ol><div class="rl-connect-wallets" aria-label="Apple Pay and Google Pay"><span id="rlConnectApple"></span><span id="rlConnectGoogle"></span></div><button type="button" class="primary" id="rlActivatePayments" disabled>Activate Apple Pay &amp; Google Pay</button><p id="rlConnectStatus" class="small" role="status" aria-live="polite">Checking payment availability…</p><p class="small">No manual payment links or separate wallet setup needed. Guests can tip using Apple Pay, Google Pay or a card when available. Tips go to your connected account, minus processing fees.</p><details class="rl-other-payments"><summary>Other payment methods</summary><p class="small">Optional: add your personal payment links.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <h3>Profile photo or logo</h3>
@@ -1591,10 +1591,10 @@ async function refreshConnectStatus(){
   $('rlConnectGoogle').replaceChildren(paymentLogo('googlepay'));
   try{
     const result=await api('/api/me/connect/status');
-    button.textContent=result.active?'Tipping Active ✓':result.started?'Continue Apple Pay & Google Pay setup':'Activate Apple Pay & Google Pay';
-    button.disabled=!result.available||result.active;
-    status.textContent=result.active?'Your tipping checkout is active.':!result.available?'Automatic activation is coming soon. You can still use your existing payment methods below.':result.started?'Finish your secure verification to start accepting tips.':'Ready to activate. Secure setup powered by Stripe.';
-  }catch(e){status.textContent='Unable to check activation. Reopen Payments to try again.';}
+    button.textContent=result.active?'Tipping Active ✓':result.started?'Continue secure setup':'Activate Apple Pay & Google Pay';
+    button.disabled=result.active;
+    status.textContent=result.active?'You’re ready! Your tipping checkout is active.':!result.available?'Automatic setup is temporarily unavailable. Tap to retry or use your existing payment links.':result.started?(qs.get('connect')==='return'?'Stripe has returned you to REQUESTLINE. If verification is incomplete, tap Continue secure setup.':'Your setup is saved. Tap to resume securely with Stripe.'):'Secure one-time setup powered by Stripe.';
+  }catch(e){button.disabled=false;button.textContent='Continue secure setup';status.textContent='Could not check setup status. Tap to resume or retry securely.';}
   finally{connectStatusPending=false;}
 }
 $('rlActivatePayments').onclick=async()=>{
@@ -1602,7 +1602,8 @@ $('rlActivatePayments').onclick=async()=>{
   button.disabled=true;status.textContent='Opening secure setup…';
   try{
     const result=await api('/api/me/connect/activate','POST',{});
-    if(result.url){location.assign(result.url);return;}
+    if(result.url){status.textContent='Continue on Stripe’s secure page. You’ll return here when finished.';location.assign(result.url);return;}
+    if(result.active){button.textContent='Tipping Active ✓';status.textContent='You’re ready! Your tipping checkout is active.';return;}
     await refreshConnectStatus();
   }catch(e){status.textContent=e.message;button.disabled=false;}
 };
