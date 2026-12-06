@@ -824,7 +824,7 @@ const dashboardScriptsReady = new Promise(resolve => {
 });
 
 async function loadDJ({offerTour = true} = {}) {
-  const {dj, activity, dashboardTourPending} = await api('/api/me?dashboard=1');
+  const {dj, activity, dashboardTourPending, manualTipLinks} = await api('/api/me?dashboard=1');
   await dashboardScriptsReady;
   current = dj;
   $('landingStage').hidden = true;
@@ -838,7 +838,7 @@ async function loadDJ({offerTour = true} = {}) {
   $('editUsername').value = current.slug;
   $('editName').value = current.name;
   $('tipUrl').value = current.tipUrl;
-  renderPaymentFields();
+  renderPaymentFields(manualTipLinks || dj.tipLinks || {});
   refreshConnectStatus();
   renderFields();
   renderPhotoEditor(current);
@@ -1532,11 +1532,11 @@ function stripeTipLink(value) {
     return url.origin === 'https://buy.stripe.com' && !url.username && !url.password && url.pathname.length > 1 ? url.href : '';
   } catch { return ''; }
 }
-function renderPaymentFields(){
+function renderPaymentFields(manualLinks){
   const box=$('paymentFields');box.replaceChildren();
   for(const [k,label] of Object.entries(paymentMethods)){
     const l=document.createElement('label');l.textContent=label;l.htmlFor='pay_'+k;
-    const i=document.createElement('input');i.id='pay_'+k;i.type='url';i.placeholder=k==='wallet'?'https://buy.stripe.com/...':'https://';i.value=current.tipLinks?.[k]||'';
+    const i=document.createElement('input');i.id='pay_'+k;i.type='url';i.placeholder=k==='wallet'?'https://buy.stripe.com/...':'https://';i.value=manualLinks[k]||'';
     box.append(l,i);
     if(k==='wallet'){
       const help=document.createElement('p');help.className='small';
@@ -1559,7 +1559,7 @@ async function refreshConnectStatus(){
     const result=await api('/api/me/connect/status');
     button.textContent=result.active?'Tipping Active ✓':result.started?'Continue Apple Pay & Google Pay setup':'Activate Apple Pay & Google Pay';
     button.disabled=!result.available||result.active;
-    status.textContent=result.active?'Your tipping checkout is active.':!result.available?'Automatic activation is not available yet. Existing payment links still work.':result.started?'Finish your secure verification to start accepting tips.':'Ready to activate. Secure setup powered by Stripe.';
+    status.textContent=result.active?'Your tipping checkout is active.':!result.available?'Automatic activation is coming soon. You can still use your existing payment methods below.':result.started?'Finish your secure verification to start accepting tips.':'Ready to activate. Secure setup powered by Stripe.';
   }catch(e){status.textContent='Unable to check activation. Reopen Payments to try again.';}
   finally{connectStatusPending=false;}
 }
@@ -1573,6 +1573,8 @@ $('rlActivatePayments').onclick=async()=>{
   }catch(e){status.textContent=e.message;button.disabled=false;}
 };
 $('dashboard').addEventListener('click',e=>{const b=e.target.closest('[data-desktop-open="tips"],[data-desktop-tab="tips"]');if(b)refreshConnectStatus();});
+window.addEventListener('pageshow',e=>{if(e.persisted && current && $('djWorkspace').dataset.desktopCurrent==='tips')refreshConnectStatus();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && current && $('djWorkspace').dataset.desktopCurrent==='tips')refreshConnectStatus();});
 let saveToastTimer;
 
 function showSaveToast(message) {
