@@ -130,7 +130,7 @@ function publicTipLinks(d) {
   if (connectAvailable() && d.stripeConnectReady && d.stripeConnectTipLink) links.wallet=d.stripeConnectTipLink;
   return links;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl===d.stripeConnectTipLink?'':(d.tipUrl||''),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl===d.stripeConnectTipLink?'':(d.tipUrl||''),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -412,8 +412,8 @@ if (method === 'GET' && contactRoute) {
   const dj = findByHandle(db.djs, slug);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
 
-  const name = escapeContactField(dj.name);
   const profile = dj.profile || {};
+  const name = escapeContactField(profile.realName || dj.name);
   const publicUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
   publicUrl.searchParams.set('dj', dj.slug);
   const fields = [
@@ -423,6 +423,7 @@ if (method === 'GET' && contactRoute) {
     'N:;' + name + ';;;',
     'URL:' + escapeContactField(publicUrl.href)
   ];
+  if (profile.realName && profile.realName !== dj.name) fields.push('NICKNAME:' + escapeContactField(dj.name));
   if (profile.phone) fields.push('TEL;TYPE=VOICE:' + escapeContactField(profile.phone));
   if (profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(profile.email));
   if (dj.photo) fields.push('PHOTO;ENCODING=b;TYPE=JPEG:' + dj.photo);
@@ -890,6 +891,12 @@ if (method === 'PATCH' && p === '/api/me') {
       const city = input.replace(/\s+/g, ' ').trim();
       if (city.length > 80) return send(res, 400, {error: 'City must be 80 characters or fewer'});
       nextDJ.profile.city = city;
+    }
+    if (Object.hasOwn(updates.profile, 'realName')) {
+      if (typeof updates.profile.realName !== 'string') return send(res, 400, {error: 'Enter a real name or leave it blank'});
+      const realName = updates.profile.realName.replace(/\s+/g, ' ').trim();
+      if (realName.length > 80) return send(res, 400, {error: 'Real name must be 80 characters or fewer'});
+      nextDJ.profile.realName = realName;
     }
     const socialFields = {instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube', website: 'Website'};
     for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio', 'headline']) {
