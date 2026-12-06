@@ -88,10 +88,11 @@ async function connectStripe(endpoint, {method='GET', data, account, idempotency
     const requestId = response.headers.get('request-id') || '';
     error.stripeRequestId = /^req_[A-Za-z0-9]+$/.test(requestId) ? requestId : '';
     error.stripeStatus = response.status;
+    error.stripeOperation = operation;
     const param = String(result?.error?.param || '');
     const safeParam = /^[A-Za-z0-9_.\[\]-]{1,120}$/.test(param) ? param : '';
     const description = String(result?.error?.message || '');
-    error.stripeCategory = /signed up for connect|register your platform|activate.*(?:connect|platform)|platform.*(?:not registered|not activated)/i.test(description) ? 'platform_registration' :
+    error.stripeCategory = /complete your platform profile|signed up for connect|register your platform|activate.*(?:connect|platform)|platform.*(?:not registered|not activated)/i.test(description) ? 'platform_registration' :
       /permission|not authorized|not allowed to access/i.test(description) ? 'permission' :
       /capabilit|controller/i.test(description) ? 'account_configuration' :
       /idempotency/i.test(description) ? 'idempotency' : 'other';
@@ -776,7 +777,8 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
       // Stripe's documented defaults for Accounts v1 give the connected
       // account its full Dashboard, its own fees, and Stripe-collected KYC.
       // Omit optional controller/capability overrides during initial creation.
-      const a=await connectStripe('/v1/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-default-account-v1',data:{country:'US'}});
+      const attempt = Number.isSafeInteger(d.stripeConnectProfileRetry) ? d.stripeConnectProfileRetry : 0;
+      const a=await connectStripe('/v1/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-profile-account-v1-'+attempt,data:{country:'US'}});
       if(!/^acct_[A-Za-z0-9]+$/.test(a.id||'')) throw Error('Invalid account');
       d=await updateConnectRecord(d,{stripeConnectId:a.id,stripeConnectVersion:'v1',stripeConnectReady:false});
     }
@@ -799,6 +801,16 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
     return send(res,200,{url:next.href});
   } catch (error) {
     const code = error.stripeCode || 'unknown';
+    if (error.stripeStatus === 400 && error.stripeOperation === '/v1/accounts' && error.stripeCategory === 'platform_registration') {
+      // Stripe caches even definitive failures for an idempotency key.
+      // Only rotate after a known pre-creation rejection; preserve the key for
+      // timeouts, ambiguous errors, and successful account creation.
+      const latest = db.djs.find(item=>item.id===d.id);
+      if (latest && !latest.stripeConnectId && (latest.stripeConnectProfileRetry || 0) === (d.stripeConnectProfileRetry || 0)) {
+        await updateConnectRecord(latest,{stripeConnectProfileRetry:(latest.stripeConnectProfileRetry || 0)+1});
+      }
+      return send(res,503,{error:'REQUESTLINE must finish its Stripe Connect platform profile before DJs can activate payments. No payment was made.'});
+    }
     if (error.stripeStatus === 403 || ['account_create_activation_required','cannot_create_connected_account','cannot_create_new_account_rejected','account_creation_blocked_due_to_suspicious_activity','accounts_v2_access_blocked','account_creation_liability_unacknowledged','account_creation_requirement_collection_unacknowledged','permission_denied'].includes(code)) {
       return send(res,503,{error:'Stripe has blocked account setup. REQUESTLINE support needs to resolve the platform permissions.'+(error.stripeRequestId?' Reference: '+error.stripeRequestId: '')+' No payment was made.'});
     }
