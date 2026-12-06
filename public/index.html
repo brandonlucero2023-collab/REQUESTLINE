@@ -17,8 +17,9 @@
 #guest .guest-photo-frame{position:relative;align-self:center;display:flex;flex-direction:column;align-items:center;max-width:100%;min-width:0;width:fit-content}
 #guest .guest-photo-frame[hidden]{display:none!important}
 #guest .guest-photo-frame.is-empty{width:min(100%,180px);aspect-ratio:1;border:1px dashed #b56ce3;border-radius:16px;background:#170e20}
-#guest .guest-photo-edit{position:absolute;right:10px;bottom:10px;z-index:1;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #d5a3f3;border-radius:50%;background:#241331ed;color:#fff;box-shadow:0 2px 12px #0008}
-#guest .guest-photo-edit svg{width:20px;height:20px}
+#guest .guest-photo-edit{position:absolute;right:5px;bottom:5px;z-index:1;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#fff;box-shadow:none;isolation:isolate}
+#guest .guest-photo-edit::before{content:'';position:absolute;inset:6px;border:1px solid #d5a3f3;border-radius:50%;background:#241331ed;box-shadow:0 2px 8px #0008;z-index:-1}
+#guest .guest-photo-edit svg{width:15px;height:15px}
 #guest .guest-photo-frame.is-empty .guest-photo-edit{right:50%;bottom:50%;transform:translate(50%,50%)}
 #guest .guest-photo-edit:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #guest .guest-photo-edit[hidden],#guest .guest-photo-status[hidden]{display:none!important}
