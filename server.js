@@ -44,6 +44,53 @@ const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
+
+// Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
+// Account IDs and generated tip links are stored only on the authenticated DJ's private record.
+const connectOrigin = 'https://requestline-ylof.onrender.com';
+function connectAvailable() {
+  return process.env.REQUESTLINE_CONNECT_ENABLED === 'true' && /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || '');
+}
+async function connectStripe(endpoint, {method='GET', data, account, idempotency}={}) {
+  const v2 = endpoint.startsWith('/v2/');
+  const headers = {Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY, 'Stripe-Version':'2026-11-18.endive'};
+  if (account) headers['Stripe-Account'] = account;
+  if (idempotency) headers['Idempotency-Key'] = idempotency;
+  if (data) headers['Content-Type'] = v2 ? 'application/json' : 'application/x-www-form-urlencoded';
+  const response = await fetch('https://api.stripe.com' + endpoint, {method, headers, body:data ? (v2 ? JSON.stringify(data) : new URLSearchParams(data)) : undefined, signal:AbortSignal.timeout(12000)});
+  const result = await response.json();
+  if (!response.ok) throw Error('Stripe could not complete the operation');
+  return result;
+}
+async function updateConnectRecord(d, patch) {
+  const next = {...d, ...patch};
+  const nextState = {...db, djs:db.djs.map(item=>item.id===d.id ? next : item)};
+  await save(nextState);
+  db=nextState;
+  return next;
+}
+async function connectStatus(d) {
+  if (!connectAvailable()) return {available:false, active:false};
+  if (!d.stripeConnectId) return {available:true, active:false};
+  const a=await connectStripe('/v2/core/accounts/'+encodeURIComponent(d.stripeConnectId)+'?include%5B%5D=configuration.merchant');
+  const ready=a.configuration?.merchant?.capabilities?.card_payments?.status==='active';
+  if (!ready) {
+    if (d.stripeConnectReady) await updateConnectRecord(d,{stripeConnectReady:false});
+    return {available:true, active:false, started:true};
+  }
+  if (!d.stripeConnectTipLink) {
+    const account=d.stripeConnectId, key='rl-connect-'+d.id;
+    const price=await connectStripe('/v1/prices',{method:'POST',account,idempotency:key+'-price-v1',data:{currency:'usd','product_data[name]':'Optional DJ tip','custom_unit_amount[enabled]':'true','custom_unit_amount[minimum]':'100','custom_unit_amount[maximum]':'50000','custom_unit_amount[preset]':'500'}});
+    const link=await connectStripe('/v1/payment_links',{method:'POST',account,idempotency:key+'-link-v1',data:{'line_items[0][price]':price.id,'line_items[0][quantity]':'1','after_completion[type]':'redirect','after_completion[redirect][url]':connectOrigin+'/?dj='+encodeURIComponent(d.slug)}});
+    const parsed=new URL(link.url);
+    if(parsed.origin!=='https://buy.stripe.com'||!link.active) throw Error('Invalid payment link');
+    d=await updateConnectRecord(d,{stripeConnectTipLink:parsed.href,stripeConnectReady:true});
+  } else if (!d.stripeConnectReady) {
+    d=await updateConnectRecord(d,{stripeConnectReady:true});
+  }
+  return {available:true,active:true,started:true};
+}
+
 function publicTipLinks(d) {
   const links = {...(d.tipLinks || {})};
   const configuredSlug = process.env.REQUESTLINE_STRIPE_TIP_DJ;
@@ -55,6 +102,7 @@ function publicTipLinks(d) {
       if (url.origin === 'https://buy.stripe.com' && !url.username && !url.password && url.pathname.length > 1) links.wallet = url.href;
     } catch {}
   }
+  if (connectAvailable() && d.stripeConnectReady && d.stripeConnectTipLink) links.wallet=d.stripeConnectTipLink;
   return links;
 }
 const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
@@ -652,6 +700,30 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
+if (p === '/api/me/connect/status' && method === 'GET') {
+  try { return send(res,200,await connectStatus(d)); }
+  catch { return send(res,503,{error:'Could not check payment activation. Please try again.'}); }
+}
+if (p === '/api/me/connect/activate' && method === 'POST') {
+  if(!connectAvailable()) return send(res,503,{error:'Automatic payment activation is not available yet.'});
+  try {
+    if(!d.stripeConnectId) {
+      const a=await connectStripe('/v2/core/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-account-v1',data:{
+        dashboard:'full',identity:{country:'US'},
+        defaults:{responsibilities:{fees_collector:'stripe',losses_collector:'stripe'}},
+        configuration:{merchant:{capabilities:{card_payments:{requested:true}}}}
+      }});
+      if(!/^acct_[A-Za-z0-9]+$/.test(a.id||'')) throw Error('Invalid account');
+      d=await updateConnectRecord(d,{stripeConnectId:a.id,stripeConnectReady:false});
+    }
+    const status=await connectStatus(d);
+    if(status.active) return send(res,200,status);
+    const link=await connectStripe('/v2/core/account_links',{method:'POST',data:{account:d.stripeConnectId,use_case:{type:'account_onboarding',account_onboarding:{configurations:['merchant'],collection_options:{fields:'eventually_due'},return_url:connectOrigin+'/?view=dj&tab=tips&connect=return',refresh_url:connectOrigin+'/?view=dj&tab=tips&connect=refresh'}}}});
+    const next=new URL(link.url);
+    if(next.protocol!=='https:'||next.hostname!=='connect.stripe.com') throw Error('Invalid onboarding link');
+    return send(res,200,{url:next.href});
+  } catch { return send(res,503,{error:'Could not activate payments. Please try again or contact support.'}); }
+}
 if (method === 'GET' && p === '/api/me/phone-alerts') {
   return send(res, 200, {text: djTextState(d)});
 }
