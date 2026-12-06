@@ -93,6 +93,10 @@ async function connectStatus(d) {
 
 function publicTipLinks(d) {
   const links = {...(d.tipLinks || {})};
+  // Never let a generated connected-account URL survive as an ordinary manual link.
+  if (d.stripeConnectTipLink) for (const key of Object.keys(links)) {
+    if (links[key] === d.stripeConnectTipLink) delete links[key];
+  }
   const configuredSlug = process.env.REQUESTLINE_STRIPE_TIP_DJ;
   const configuredUrl = process.env.REQUESTLINE_STRIPE_TIP_URL;
   // Only the configured owner profile receives this payment link.
@@ -105,7 +109,7 @@ function publicTipLinks(d) {
   if (connectAvailable() && d.stripeConnectReady && d.stripeConnectTipLink) links.wallet=d.stripeConnectTipLink;
   return links;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl===d.stripeConnectTipLink?'':(d.tipUrl||''),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -768,7 +772,8 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   return send(res, 200, {qrScans});
 }
 if (method === 'GET' && p === '/api/me') {
-  const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null};
+  const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null, manualTipLinks: {...(d.tipLinks || {})}};
+  if (d.stripeConnectTipLink) for (const key of Object.keys(profile.manualTipLinks)) if (profile.manualTipLinks[key] === d.stripeConnectTipLink) delete profile.manualTipLinks[key];
   if (url.searchParams.get('dashboard') === '1') {
     profile.activity = djRequestActivity(d.id);
     profile.dashboardTourPending = d.dashboardTourPending === true;
@@ -811,7 +816,7 @@ if (method === 'PATCH' && p === '/api/me') {
     if (link && !isHttpsLink(link, 500)) {
       return send(res, 400, {error: 'Enter a valid HTTPS tip link'});
     }
-    nextDJ.tipUrl = link;
+    if (!d.stripeConnectTipLink || link !== d.stripeConnectTipLink) nextDJ.tipUrl = link;
   }
 
   if (updates.tipLinks !== undefined) {
@@ -823,6 +828,8 @@ if (method === 'PATCH' && p === '/api/me') {
     for (const [key, label] of Object.entries(paymentFields)) {
       if (!Object.hasOwn(updates.tipLinks, key)) continue;
       const link = String(updates.tipLinks[key] ?? '').trim();
+      // Saving another method must not copy an automatically managed checkout into manual settings.
+      if (d.stripeConnectTipLink && link === d.stripeConnectTipLink) continue;
       if (!link) {
         delete nextDJ.tipLinks[key];
       } else if (isHttpsLink(link, 500)) {
