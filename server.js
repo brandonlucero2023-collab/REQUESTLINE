@@ -48,12 +48,33 @@ const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');re
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
 const connectOrigin = 'https://requestline-ylof.onrender.com';
+const connectApiKey = (process.env.STRIPE_SECRET_KEY || process.env.REQUESTLINECONNECT || '').trim();
+let connectCredentialVerified = false;
 function connectAvailable() {
-  return process.env.REQUESTLINE_CONNECT_ENABLED === 'true' && /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY || '');
+  return process.env.REQUESTLINE_CONNECT_ENABLED === 'true' && connectCredentialVerified;
+}
+async function verifyConnectCredential() {
+  if (process.env.REQUESTLINE_CONNECT_ENABLED !== 'true') return;
+  if (!/^(sk|rk)_live_/.test(connectApiKey)) {
+    console.warn('REQUESTLINE Connect: live secret credential missing or invalid format');
+    return;
+  }
+  try {
+    const platform = await connectStripe('/v1/account');
+    if (platform.id !== 'acct_1UiVbqCCF6otbTXY') {
+      console.warn('REQUESTLINE Connect: credential belongs to a different Stripe account');
+      return;
+    }
+    await connectStripe('/v2/core/accounts?limit=1');
+    connectCredentialVerified = true;
+    console.log('REQUESTLINE Connect: live Stripe credential verified; account read access confirmed');
+  } catch {
+    console.warn('REQUESTLINE Connect: credential or Connect account read access could not be verified');
+  }
 }
 async function connectStripe(endpoint, {method='GET', data, account, idempotency}={}) {
   const v2 = endpoint.startsWith('/v2/');
-  const headers = {Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY, 'Stripe-Version':'2026-11-18.endive'};
+  const headers = {Authorization: 'Bearer ' + connectApiKey, 'Stripe-Version':'2026-11-18.endive'};
   if (account) headers['Stripe-Account'] = account;
   if (idempotency) headers['Idempotency-Key'] = idempotency;
   if (data) headers['Content-Type'] = v2 ? 'application/json' : 'application/x-www-form-urlencoded';
@@ -1000,4 +1021,4 @@ setInterval(() => {
   queue = queue.then(expireRequestSms).catch(() => console.error('Could not expire request SMS details'));
 }, smsRateWindow).unref();
 const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url.startsWith('/api/track-preview/') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
-async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>{console.log('REQUESTLINE running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
