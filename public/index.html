@@ -18,6 +18,7 @@
 .guest-profile-qr .dj-qr-hero-content{padding:16px}
 .guest-profile-qr .dj-qr-caption{margin:0}
 #guest .guest-request-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:52px;min-width:0;padding:10px 8px}
+#guest #guestRequestOptions button{font-family:inherit;font-size:15px;font-weight:750;letter-spacing:normal;text-transform:none;text-align:center;line-height:1.22}
 #guest .guest-request-tabs button>span:first-child{min-width:0;overflow-wrap:break-word}
 #guest .guest-request-chevron{display:block;flex:0 0 8px;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
 #guest .guest-request-tabs button[aria-expanded="true"] .guest-request-chevron{transform:translateY(2px) rotate(225deg)}
@@ -621,7 +622,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <div id="guestNow" class="track-card" aria-live="polite"></div>
 <div id="guestRequestOptions" tabindex="-1" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
   <button type="button" id="songChoice" aria-expanded="false" aria-controls="songPanel"><span>Request a song</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
-  <button type="button" id="birthdayChoice" aria-expanded="false" aria-controls="birthdayPanel"><span>BIRTHDAY SHOUT-OUT</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
+  <button type="button" id="birthdayChoice" aria-expanded="false" aria-controls="birthdayPanel"><span>Birthday shout-out</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
 </div>
 <div class="panel guest-request-panel hidden" id="songPanel"><h2>Request a song</h2><p>Requests are free and do not guarantee a song will be played.</p><form id="requestForm"><label>Song title</label><input id="song" required maxlength="120"><label>Artist</label><input id="artist" required maxlength="120"><label>Your name (optional)</label><input id="guestName" maxlength="60"><label>Message (optional)</label><textarea id="message" maxlength="250"></textarea><div class="request-sms" id="songSmsOptions" hidden>
       <strong class="request-text-title">Get text notifications</strong>
