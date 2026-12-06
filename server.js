@@ -88,7 +88,14 @@ async function connectStripe(endpoint, {method='GET', data, account, idempotency
     const requestId = response.headers.get('request-id') || '';
     error.stripeRequestId = /^req_[A-Za-z0-9]+$/.test(requestId) ? requestId : '';
     error.stripeStatus = response.status;
-    console.warn('REQUESTLINE Connect API:',method,operation,response.status,error.stripeCode,error.stripeRequestId);
+    const param = String(result?.error?.param || '');
+    const safeParam = /^[A-Za-z0-9_.\[\]-]{1,120}$/.test(param) ? param : '';
+    const description = String(result?.error?.message || '');
+    error.stripeCategory = /signed up for connect|register your platform|activate.*(?:connect|platform)|platform.*(?:not registered|not activated)/i.test(description) ? 'platform_registration' :
+      /permission|not authorized|not allowed to access/i.test(description) ? 'permission' :
+      /capabilit|controller/i.test(description) ? 'account_configuration' :
+      /idempotency/i.test(description) ? 'idempotency' : 'other';
+    console.warn('REQUESTLINE Connect API:',method,operation,response.status,error.stripeCode,error.stripeRequestId,safeParam,error.stripeCategory);
     throw error;
   }
   return result;
@@ -766,15 +773,10 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
       // Supported Accounts v1 controller model: Stripe collects requirements, fees
       // and negative-balance responsibility; each DJ owns their direct charges.
       // No alternate credentials or retries across API versions on permission errors.
-      const a=await connectStripe('/v1/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-controller-account-v1',data:{
-        country:'US',
-        'controller[fees][payer]':'account',
-        'controller[losses][payments]':'stripe',
-        'controller[requirement_collection]':'stripe',
-        'controller[stripe_dashboard][type]':'full',
-        'capabilities[card_payments][requested]':'true',
-        'capabilities[transfers][requested]':'true'
-      }});
+      // Stripe's documented defaults for Accounts v1 give the connected
+      // account its full Dashboard, its own fees, and Stripe-collected KYC.
+      // Omit optional controller/capability overrides during initial creation.
+      const a=await connectStripe('/v1/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-default-account-v1',data:{country:'US'}});
       if(!/^acct_[A-Za-z0-9]+$/.test(a.id||'')) throw Error('Invalid account');
       d=await updateConnectRecord(d,{stripeConnectId:a.id,stripeConnectVersion:'v1',stripeConnectReady:false});
     }
@@ -801,7 +803,11 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
       return send(res,503,{error:'Stripe has blocked account setup. REQUESTLINE support needs to resolve the platform permissions.'+(error.stripeRequestId?' Reference: '+error.stripeRequestId: '')+' No payment was made.'});
     }
     console.warn('REQUESTLINE Connect: onboarding did not open',code);
-    return send(res,503,{error:'Secure setup could not open. Tap Activate again to resume. No payment was made.'});
+    const reference = error.stripeRequestId ? ' Reference: '+error.stripeRequestId+'.' : '';
+    const explanation = error.stripeCategory === 'platform_registration' ? 'Stripe requires REQUESTLINE to finish Connect platform registration.' :
+      error.stripeStatus === 400 ? 'Stripe rejected the account setup details. REQUESTLINE support needs to inspect this request.' :
+      'Secure setup could not open. Tap Activate again to resume.';
+    return send(res,503,{error:explanation+reference+' No payment was made.'});
   }
 }
 if (method === 'GET' && p === '/api/me/phone-alerts') {
