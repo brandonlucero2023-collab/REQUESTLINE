@@ -96,22 +96,17 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #paymentButtons .rl-payment-button:hover{filter:brightness(1.12)}
 #paymentButtons .rl-payment-button:active{transform:scale(.98)}
 #paymentButtons .rl-payment-button:last-child:nth-child(odd){grid-column:1/-1;width:calc(50% - 5px);justify-self:center}
-#paymentButtons .rl-payment-stripe{grid-column:1/-1;width:100%;background:linear-gradient(155deg,#f5e1ff,#bd8aec);border-color:#efcfff;color:#241032;min-height:104px;padding:12px 8px}
-#paymentButtons .rl-payment-stripe:last-child{width:100%}
-#paymentButtons .rl-payment-stripe ~ .rl-payment-button:last-child:nth-child(even){grid-column:1/-1;width:calc(50% - 5px);justify-self:center}
-#paymentButtons .rl-payment-stripe ~ .rl-payment-button:last-child:nth-child(odd){grid-column:auto;width:100%;justify-self:stretch}
-#paymentButtons .rl-wallet-marks{display:flex;align-items:center;justify-content:center;gap:7px;width:100%}
-#paymentButtons .rl-wallet-mark{display:grid;place-items:center;width:clamp(49px,17vw,65px);height:35px;background:#fff;border:1px solid #0002;border-radius:7px;color:#161616}
-#paymentButtons .rl-wallet-mark .rl-payment-logo{width:85%;height:30px}
-#paymentButtons .rl-wallet-mark .rl-logo-card{width:26px}
-#paymentButtons .rl-stripe-tip small{color:#422957;font-size:.69rem;line-height:1.35;text-wrap:balance}
+#paymentButtons .rl-payment-button:only-child{width:100%}
+#paymentButtons .rl-payment-applepay{background:#111014}
+#paymentButtons .rl-payment-googlepay{background:#f6f2ff;color:#262033;border-color:#e3d3f3}
+#paymentButtons .rl-payment-card{background:linear-gradient(145deg,#513069,#271536)}
 #paymentButtons .rl-payment-mark{display:grid;place-items:center;width:62px;height:32px;max-width:100%}
 #paymentButtons .rl-payment-mark .rl-payment-logo{width:100%;height:32px}
 #paymentButtons .rl-logo-venmo{transform:scale(1.25)}
 #paymentButtons .rl-payment-venmo{background:linear-gradient(145deg,#179be7,#0074c5)}
 #paymentButtons .rl-payment-cashapp{background:linear-gradient(145deg,#08ca59,#007c39)}
 #paymentButtons .rl-payment-paypal{background:linear-gradient(145deg,#137bd7,#003087)}
-#paymentButtons .rl-logo-paypal,#paymentButtons .rl-logo-cashapp,#paymentButtons .rl-logo-link{max-width:29px}
+#paymentButtons .rl-logo-paypal,#paymentButtons .rl-logo-cashapp,#paymentButtons .rl-logo-link,#paymentButtons .rl-logo-card{max-width:29px}
 @media(max-width:350px){#paymentButtons{gap:7px}#paymentButtons .rl-payment-button strong{font-size:.8rem}}
 </style>
 </head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
@@ -1612,7 +1607,6 @@ function renderPaymentButtons(dj) {
   }
   // Prefer a Stripe link belonging to this DJ, never a platform-wide payment link.
   const stripe = stripeTipLink(dj.tipLinks?.wallet) || stripeTipLink(dj.tipUrl) || stripeTipLink(dj.tipLinks?.other);
-  if (stripe) addPaymentLink(stripe, 'Pay with Stripe');
   for (const [key, label] of Object.entries(paymentMethods)) {
     const value = dj.tipLinks?.[key];
     if (stripeTipLink(value)) continue;
@@ -1620,43 +1614,47 @@ function renderPaymentButtons(dj) {
   }
   if (!stripeTipLink(dj.tipUrl)) addPaymentLink(dj.tipUrl, 'DJ payment link');
 
-  $('guestSupport').hidden = !options.size;
-  $('requestTip').hidden = !options.size;
-  if (!options.size && $('tipDialog').open) $('tipDialog').close();
+  const hasOptions = Boolean(stripe || options.size);
+  $('guestSupport').hidden = !hasOptions;
+  $('requestTip').hidden = !hasOptions;
+  if (!hasOptions && $('tipDialog').open) $('tipDialog').close();
 
-  const signature = JSON.stringify([...options]);
+  const signature = JSON.stringify([stripe, [...options]]);
   if (displayedTipOptions === signature) return;
   displayedTipOptions = signature;
   const buttons = $('paymentButtons');
   buttons.replaceChildren();
-  $('tipHelp').textContent = options.size
-    ? 'Choose a payment option and enter your tip on the secure payment page. Tipping is always optional.'
+  $('tipHelp').textContent = hasOptions
+    ? 'Choose how to tip. Enter your amount at checkout.' +
+      (stripe ? ' Wallet availability depends on your device and the DJ’s Stripe settings.' : '')
     : 'This DJ hasn’t added a payment link yet.';
 
-  for (const [link, label] of options) {
+  function appendPaymentTile(link, label, brand, opensInNewTab) {
     const anchor = document.createElement('a');
     anchor.href = link;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    const brand = paymentBrand(link);
-    anchor.className = 'rl-payment-button rl-payment-'+brand;
-    if (brand === 'stripe') {
-      anchor.classList.add('rl-stripe-tip');
-      anchor.removeAttribute('target');
-      const marks = document.createElement('span');marks.className='rl-wallet-marks';
-      for (const key of ['applepay','googlepay','card']) {
-        const mark=document.createElement('span');mark.className='rl-wallet-mark';mark.append(paymentLogo(key));marks.append(mark);
-      }
-      const title=document.createElement('strong');title.textContent='Pay securely with Stripe';
-      const safe=document.createElement('small');safe.textContent='Apple Pay · Google Pay · Card, when available';
-      anchor.append(marks,title,safe);
-    } else {
-      const names={venmo:'Venmo',cashapp:'Cash App',paypal:'PayPal'};
-      const logo=document.createElement('span');logo.className='rl-payment-mark';logo.append(paymentLogo(brand));
-      const title=document.createElement('strong');title.textContent=names[brand]||label;
-      anchor.append(logo,title);
+    if (opensInNewTab) {
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
     }
+    anchor.className = 'rl-payment-button rl-payment-' + brand;
+    const logo = document.createElement('span');
+    logo.className = 'rl-payment-mark';
+    logo.append(paymentLogo(brand));
+    const title = document.createElement('strong');
+    title.textContent = label;
+    anchor.append(logo, title);
     buttons.append(anchor);
+  }
+
+  if (stripe) {
+    appendPaymentTile(stripe, 'Apple Pay', 'applepay', false);
+    appendPaymentTile(stripe, 'Google Pay', 'googlepay', false);
+    appendPaymentTile(stripe, 'Credit or debit card', 'card', false);
+  }
+  const names = {venmo: 'Venmo', cashapp: 'Cash App', paypal: 'PayPal'};
+  for (const [link, label] of options) {
+    const brand = paymentBrand(link);
+    appendPaymentTile(link, names[brand] || label, brand, true);
   }
 }
 const fields = {
