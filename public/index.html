@@ -618,41 +618,6 @@ window.addEventListener('beforeinstallprompt', function(event) {
     </div>
     <div id="guestNow" class="track-card" aria-live="polite"></div>
     <div id="publicProfile"></div>
-<section id="publicSchedule" class="public-schedule" hidden><h3>Upcoming appearances</h3><div id="publicScheduleList"></div></section>
-  </div>
-</section>
-<dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp selectedTipHelp">
-  <form method="dialog" class="tip-close-form">
-    <button type="submit" aria-label="Close tip options" autofocus>×</button>
-  </form>
-  <h2 id="tipTitle">TIP THE DJ</h2>
-  <p id="tipHelp">Checking for payment options…</p>
-  <p id="selectedTipHelp" hidden></p>
-  <div id="paymentButtons" class="payment-buttons"></div>
-</dialog>
-<dialog id="songTipPrompt" class="guest-tip-dialog" aria-labelledby="songTipTitle" aria-describedby="songTipHelp">
-  <form method="dialog" class="tip-close-form">
-    <button type="submit" aria-label="Return to song request">×</button>
-  </form>
-  <h2 id="songTipTitle">Add a tip?</h2>
-  <p id="songTipHelp">Tipping is optional. Choose an amount to send your request and open payment options.</p>
-  <form id="songTipChoice">
-    <div class="song-tip-amounts" role="group" aria-label="Suggested tip amounts">
-      <button type="submit" class="btn" value="2">$2</button>
-      <button type="submit" class="btn" value="5">$5</button>
-      <button type="submit" class="btn" value="10">$10</button>
-    </div>
-    <button type="submit" class="btn song-tip-skip" value="0" autofocus>Send without tip</button>
-  </form>
-</dialog>
-<div id="guestAvailabilityNotice" class="panel" hidden style="text-align:center;color:#e8ccff;background:#281a35;border-radius:14px;padding:20px" role="status"></div>
-<section id="guestSupport" class="guest-support-card" aria-labelledby="guestSupportTitle" hidden>
-  <div class="guest-support-copy">
-    <h2 id="guestSupportTitle">Tip &amp; Donate to Your DJ</h2>
-    <p>Feeling the set? Show your DJ some love.</p>
-  </div>
-  <button type="button" id="guestTip" class="guest-support-action" aria-haspopup="dialog" onclick="openTipOptions()">Send a tip <span aria-hidden="true">→</span></button>
-</section>
 <div id="guestRequestOptions" tabindex="-1" class="tabs guest-request-tabs" role="group" aria-label="Guest request options">
   <button type="button" id="songChoice" aria-expanded="false" aria-controls="songPanel"><span>Request a song</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
   <button type="button" id="birthdayChoice" aria-expanded="false" aria-controls="birthdayPanel"><span>BIRTHDAY SHOUT-OUT</span><span class="guest-request-chevron" aria-hidden="true"></span></button>
@@ -688,6 +653,41 @@ window.addEventListener('beforeinstallprompt', function(event) {
   </form>
   <div id="birthdayStatus" class="notice hidden" role="status"></div>
 </div>
+<section id="publicSchedule" class="public-schedule" hidden><h3>Upcoming appearances</h3><div id="publicScheduleList"></div></section>
+  </div>
+</section>
+<dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp selectedTipHelp">
+  <form method="dialog" class="tip-close-form">
+    <button type="submit" aria-label="Close tip options" autofocus>×</button>
+  </form>
+  <h2 id="tipTitle">TIP THE DJ</h2>
+  <p id="tipHelp">Checking for payment options…</p>
+  <p id="selectedTipHelp" hidden></p>
+  <div id="paymentButtons" class="payment-buttons"></div>
+</dialog>
+<dialog id="songTipPrompt" class="guest-tip-dialog" aria-labelledby="songTipTitle" aria-describedby="songTipHelp">
+  <form method="dialog" class="tip-close-form">
+    <button type="submit" aria-label="Return to song request">×</button>
+  </form>
+  <h2 id="songTipTitle">Add a tip?</h2>
+  <p id="songTipHelp">Tipping is optional. Choose an amount to send your request and open payment options.</p>
+  <form id="songTipChoice">
+    <div class="song-tip-amounts" role="group" aria-label="Suggested tip amounts">
+      <button type="submit" class="btn" value="2">$2</button>
+      <button type="submit" class="btn" value="5">$5</button>
+      <button type="submit" class="btn" value="10">$10</button>
+    </div>
+    <button type="submit" class="btn song-tip-skip" value="0" autofocus>Send without tip</button>
+  </form>
+</dialog>
+<div id="guestAvailabilityNotice" class="panel" hidden style="text-align:center;color:#e8ccff;background:#281a35;border-radius:14px;padding:20px" role="status"></div>
+<section id="guestSupport" class="guest-support-card" aria-labelledby="guestSupportTitle" hidden>
+  <div class="guest-support-copy">
+    <h2 id="guestSupportTitle">Tip &amp; Donate to Your DJ</h2>
+    <p>Feeling the set? Show your DJ some love.</p>
+  </div>
+  <button type="button" id="guestTip" class="guest-support-action" aria-haspopup="dialog" onclick="openTipOptions()">Send a tip <span aria-hidden="true">→</span></button>
+</section>
 <section id="guestRequestReplies" class="panel" aria-labelledby="guestRequestRepliesTitle" hidden>
   <h2 id="guestRequestRepliesTitle" tabindex="-1">Your Requests</h2>
   <div class="dj-alert-settings">
