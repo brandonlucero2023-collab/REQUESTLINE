@@ -9,6 +9,12 @@
 .dj-qr-hero #qr{width:220px;max-width:92%;padding:14px;background:#fff!important;opacity:1;filter:none;border-radius:14px;margin:0 auto 20px;box-shadow:0 0 0 1px #ecc1ff,0 0 25px #bd58f48c;display:block}
 .dj-qr-caption{text-align:center;font-size:10px;font-weight:800;letter-spacing:2px;color:#eab6ff;text-shadow:0 1px 5px #000}
 .guest-profile-qr{margin:16px 0;background:#170b24 url('/violet-vinyl.webp') center/cover}
+#guest .guest-profile-card .guest-profile-identity{display:flex;flex-direction:column;align-items:stretch;gap:16px}
+#guest .guest-profile-card .guest-profile-photo{width:100%;max-width:none;height:auto;aspect-ratio:16/10;max-height:320px;object-fit:contain;object-position:center;background:radial-gradient(ellipse,#351747,#100914 75%);border:1px solid #c17ae4;border-radius:16px;box-shadow:0 0 18px #a64bcd38}
+#guest .guest-profile-card .guest-profile-name{width:100%}
+#guest .guest-real-name{margin:4px 0;color:#f2e4ff;font-size:17px;font-weight:650;overflow-wrap:anywhere}
+#guest .guest-artist-title{margin:4px 0;color:#c9b6d9;font-size:14px;overflow-wrap:anywhere}
+#guest .guest-profile-card .guest-headline{font-size:13px;color:#c9b6d9;font-weight:500}
 .guest-profile-qr .dj-qr-hero-content{padding:16px}
 .guest-profile-qr .dj-qr-caption{margin:0}
 #guest .guest-request-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:52px;min-width:0;padding:10px 8px}
@@ -467,7 +473,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <h3>Profile photo or logo</h3>
-  <p class="small" id="profilePhotoHelp">Your photo appears beside your name on your public QR page.</p>
+  <p class="small" id="profilePhotoHelp">Your uploaded photo or logo appears as the large banner on your public QR page.</p>
   <input id="profilePhoto" type="file" accept="image/*" hidden>
   <div class="actions">
     <button type="button" id="profilePhotoChange" aria-describedby="profilePhotoHelp"><span aria-hidden="true">📷</span> <span id="profilePhotoAction">Add Photo</span></button>
@@ -594,6 +600,8 @@ window.addEventListener('beforeinstallprompt', function(event) {
       <div class="guest-profile-name">
         <div class="eyebrow">YOUR DJ</div>
         <h1 id="guestTitle"></h1>
+        <p id="guestRealName" class="guest-real-name hidden"></p>
+        <p id="guestArtistTitle" class="guest-artist-title hidden"></p>
         <p id="guestCity" class="guest-headline hidden"></p><p id="guestAvailabilityBadge" style="font-size:12px;font-weight:600;margin:6px 0" role="status"></p>
         <button type="button" id="favoriteGuestDJ" class="guest-favorite-toggle" aria-pressed="false" aria-describedby="guestFollowNote" hidden>♡ Follow DJ</button>
         <p id="guestFollowNote" class="small" style="margin:2px 0 4px" hidden>Follow for their next public set and request alerts.</p>
@@ -1729,7 +1737,7 @@ function renderPaymentButtons(dj) {
   }
 }
 const fields = {
-  city: 'City / hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
+  realName: 'Real name (optional, public)', city: 'City / hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
   facebook: 'Facebook', youtube: 'YouTube', website: 'Website',
   email: 'Public booking email', phone: 'Public booking phone', bio: 'DJ biography'
 };
@@ -1831,6 +1839,16 @@ function renderFields() {
     box.append(heading, cards);
   }
 
+  const realName = makeField('realName');
+  realName.maxLength = 80;
+  realName.autocomplete = 'name';
+  realName.placeholder = 'First and last name';
+  realName.setAttribute('aria-describedby', 'profileRealNameHelp');
+  const realNameHelp = document.createElement('p');
+  realNameHelp.id = 'profileRealNameHelp';
+  realNameHelp.className = 'small';
+  realNameHelp.textContent = 'Optional. Only enter a name you want guests to see and save to their contacts. Your DJ name stays the same.';
+  box.append(makeLabel(realName, fields.realName), realName, realNameHelp);
   const city = makeField('city');
   city.maxLength = 80;
   city.placeholder = 'e.g. Montclair, CA';
@@ -1851,6 +1869,7 @@ async function saveProfile(button) {
     'Public DJ profile saved.');
   if (!saved) return;
   $('profile_city').value = saved.profile?.city || '';
+  $('profile_realName').value = saved.profile?.realName || '';
   for (const key of [...Object.keys(socialPlatforms), ...Object.keys(profileContactIcons)]) {
     $('profile_value_' + key).textContent = profileCardValue(key, saved.profile?.[key]);
   }
@@ -1937,6 +1956,12 @@ function renderGuestIdentity(dj) {
   const title = $('guestTitle');
   const nameChanged = title.textContent !== dj.name;
   if (nameChanged) title.textContent = dj.name;
+  const realName = dj.profile?.realName || '';
+  $('guestRealName').textContent = realName;
+  $('guestRealName').classList.toggle('hidden', !realName || realName === dj.name);
+  const headline = dj.profile?.headline || '';
+  $('guestArtistTitle').textContent = headline;
+  $('guestArtistTitle').classList.toggle('hidden', !headline);
   const city = dj.profile?.city || '';
   $('guestCity').textContent = city;
   $('guestCity').classList.toggle('hidden', !city);
