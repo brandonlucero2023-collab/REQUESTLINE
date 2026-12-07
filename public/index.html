@@ -68,7 +68,12 @@ window.addEventListener('beforeinstallprompt', function(event) {
 </script>
 <style>
 .rl-install-shortcut{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid #56436c;background:linear-gradient(115deg,#21182e,#191522);color:#f4edff;border-radius:13px;padding:10px 12px;margin-top:12px;cursor:pointer;font:inherit}
-.rl-install-shortcut[hidden]{display:none!important}
+.rl-install-shortcut[hidden],#guestInstallOwner[hidden]{display:none!important}
+.rl-dj-install-shortcut{background:linear-gradient(120deg,#6330a3,#9a43c5);border:1px solid #bd88eb;color:#fff;min-height:58px;box-shadow:0 4px 18px #5b249c30;margin:12px 0}
+.rl-dj-install-shortcut strong{font-size:13px;letter-spacing:.035em}
+.rl-dj-install-shortcut small,.rl-dj-install-shortcut .rl-install-arrow{color:#f3e2ff}
+.rl-dj-install-shortcut:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#guestInstallOwner{width:100%}
 .rl-install-shortcut img,.rl-install-icon{width:40px;height:40px;border-radius:11px;flex:none}
 .rl-install-shortcut strong,.rl-install-shortcut small{display:block}
 .rl-install-shortcut strong{font-size:13px}.rl-install-shortcut small{font-size:11px;color:#b9aacb;margin-top:3px}
@@ -353,6 +358,11 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <span>Settings</span>
   </button>
 </nav>
+<button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="djInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
+  <img src="/requestline-icon-180.png" alt="" width="40" height="40">
+  <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
+  <span class="rl-install-arrow" aria-hidden="true">＋</span>
+</button>
 <section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
   <h2 id="djPhoneAlertsTitle">Get notifications on your phone</h2>
   <div class="dj-phone-alert-actions">
@@ -629,6 +639,11 @@ window.addEventListener('beforeinstallprompt', function(event) {
         <a id="guestFavoriteShortcut" class="small" href="/#guestFavorites" hidden>Following &amp; alerts</a>
       </div>
     </div>
+    <div id="guestInstallOwner" hidden><button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="guestOwnerInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
+  <img src="/requestline-icon-180.png" alt="" width="40" height="40">
+  <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
+  <span class="rl-install-arrow" aria-hidden="true">＋</span>
+</button></div>
     <div id="guestProfileQr" class="dj-qr-hero guest-profile-qr hidden">
       <img id="guestQrCover" class="dj-qr-cover hidden" alt="" aria-hidden="true">
       <div class="dj-qr-hero-shade"></div>
@@ -1990,6 +2005,7 @@ function renderGuestPhotoEdit() {
   const image = $('guestPhoto');
   const button = $('guestPhotoEdit');
   button.hidden = !owner;
+  $('guestInstallOwner').hidden = !owner;
   button.disabled = guestPhotoSaving;
   image.classList.toggle('is-owner-editable', owner && !guestPhotoSaving);
   if (owner) image.title = 'Tap to change your profile photo';
@@ -2363,12 +2379,13 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
 </dialog>
 <script>
 (function(){
-  var button=document.getElementById('rlInstallButton'),dialog=document.getElementById('rlInstallDialog'),steps=document.getElementById('rlInstallSteps'),description=document.getElementById('rlInstallDescription');
-  if(!button||!dialog||!steps)return;
+  var buttons=Array.from(document.querySelectorAll('#rlInstallButton,#djInstallButton,#guestOwnerInstallButton')),dialog=document.getElementById('rlInstallDialog'),steps=document.getElementById('rlInstallSteps'),description=document.getElementById('rlInstallDescription');
+  if(!buttons.length||!dialog||!steps)return;
   function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}
-  function update(){button.hidden=standalone();}
+  var installed=false;
+  function update(){buttons.forEach(function(button){button.hidden=installed||standalone();});}
   update();
-  window.addEventListener('appinstalled',function(){window.requestlineInstallPrompt=null;button.hidden=true;if(dialog.open)dialog.close();});
+  window.addEventListener('appinstalled',function(){window.requestlineInstallPrompt=null;installed=true;update();if(dialog.open)dialog.close();});
   var mode=matchMedia('(display-mode: standalone)');if(mode.addEventListener)mode.addEventListener('change',update);
   var icons={
     share:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>',
@@ -2382,7 +2399,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     var entries;
     if(ios){
       description.textContent='Open REQUESTLINE in Safari first if you are in Instagram or another in-app browser.';
-      entries=[['share','1. Tap Share (in Safari, you may need to tap More first).'],['add','2. Choose Add to Home Screen. Turn on Open as Web App if shown.'],['home','3. Tap Add. REQUESTLINE will appear on your home screen.']];
+      entries=[['share','1. In Safari, tap the Share icon (square with an up arrow). If it is hidden, tap More first.'],['add','2. Scroll through the Share menu and tap Add to Home Screen. Turn on Open as Web App if shown.'],['home','3. Tap Add in the top-right corner. Open the REQUESTLINE icon on your iPhone Home Screen.']];
     }else if(android){
       description.textContent='Open REQUESTLINE in Chrome if you are using an in-app browser.';
       entries=[['menu','1. Tap the three-dot browser menu.'],['add','2. Choose Add to Home screen or Install app.'],['home','3. Confirm. Open REQUESTLINE from your home screen.']];
@@ -2394,14 +2411,15 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     entries.forEach(function(entry){var li=document.createElement('li');li.innerHTML=icons[entry[0]];var span=document.createElement('span');span.textContent=entry[1];li.append(span);steps.append(li);});
     if(!dialog.open)dialog.showModal();
   }
-  button.addEventListener('click',async function(){
+  buttons.forEach(function(button){button.addEventListener('click',async function(){
+    var ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var prompt=window.requestlineInstallPrompt;
-    if(prompt){
+    if(prompt&&!ios){
       window.requestlineInstallPrompt=null;
-      try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted')button.hidden=true;return;}catch(error){}
+      try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted'){installed=true;update();}return;}catch(error){}
     }
     guide();
-  });
+  });});
 })();
 </script>
 
