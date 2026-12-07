@@ -88,6 +88,20 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #rlInstallSteps li{display:flex;align-items:center;gap:11px;border:1px solid #40314f;background:#211a2c;border-radius:13px;padding:11px;font-size:13px;line-height:1.4}
 #rlInstallSteps svg{flex:none;width:23px;height:23px;color:#c3a0ff}
 #rlInstallDialog .rl-install-done{width:100%;padding:13px;border:0;border-radius:12px;background:#bd9bff;color:#181021;font-weight:800}
+#rlInstallDialog{box-sizing:border-box}
+#rlInstallDialog h2{font-size:21px}
+#rlInstallDialog .rl-install-icon{width:50px;height:50px}
+#rlInstallSteps.rl-ios-visual{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
+#rlInstallSteps.rl-ios-visual li{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;text-align:center;padding:7px 4px 9px;min-width:0;line-height:1.25}
+#rlInstallSteps.rl-ios-visual li svg{display:block;width:100%;height:auto;max-width:112px;flex:none}
+#rlInstallSteps.rl-ios-visual .rl-step-caption{font-size:12px;font-weight:750;color:#fff;overflow-wrap:anywhere}
+#rlInstallSteps.rl-ios-visual .rl-step-number{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#bd9bff;color:#211331;font-size:11px;font-weight:800}
+#rlInstallDialog .rl-install-browser{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid #a77cde;border-radius:12px;text-decoration:none;color:#f3e5ff;background:#332148;font-size:13px;font-weight:750;margin-bottom:8px}
+#rlInstallDialog .rl-install-browser-actions{margin:0 0 12px}
+#rlInstallDialog .rl-install-browser-actions[hidden]{display:none!important}
+#rlInstallDialog .rl-install-browser-note{font-size:11px;line-height:1.35;text-align:center;margin:0 0 4px}
+#rlInstallDialog .rl-install-copy{display:block;min-height:38px;margin:auto;border:0;background:transparent;color:#dcc2ff;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+#rlInstallDialog .rl-install-copy-status{font-size:11px;text-align:center;min-height:0;margin:0;overflow-wrap:anywhere}
 </style>
 
 <style>
@@ -2388,8 +2402,14 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
 <dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
   <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
   <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
-  <h2 id="rlInstallTitle">REQUESTLINE, one tap away.</h2>
-  <p id="rlInstallDescription">Add the app to your home screen. No app store needed.</p>
+  <h2 id="rlInstallTitle">Add REQUESTLINE to your phone</h2>
+  <p id="rlInstallDescription">Three quick steps. No App Store needed.</p>
+  <div id="rlInstallBrowserActions" class="rl-install-browser-actions" hidden>
+    <a id="rlInstallBrowserLink" class="rl-install-browser" href="/?install=1" target="_blank" rel="noopener noreferrer"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m16.5 7.5-3 6-6 3 3-6z"/></svg> OPEN REQUESTLINE ↗</a>
+    <p class="rl-install-browser-note">Use Safari. If this stays in an in-app browser, tap its compass icon or copy the link into Safari.</p>
+    <button id="rlInstallCopy" class="rl-install-copy" type="button">Copy link</button>
+    <p id="rlInstallCopyStatus" class="rl-install-copy-status" role="status"></p>
+  </div>
   <ol id="rlInstallSteps"></ol>
   <form method="dialog"><button class="rl-install-done" type="submit">Got it</button></form>
 </dialog>
@@ -2409,13 +2429,31 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     home:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v11H3z"/><path d="M9 21v-7h6v7"/></svg>',
     menu:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>'
   };
+  var browserActions=document.getElementById('rlInstallBrowserActions'),browserLink=document.getElementById('rlInstallBrowserLink'),copyButton=document.getElementById('rlInstallCopy'),copyStatus=document.getElementById('rlInstallCopyStatus');
+  browserLink.href=new URL('/?install=1',location.origin).href;
+  copyButton.addEventListener('click',async function(){
+    try{await navigator.clipboard.writeText(browserLink.href);copyStatus.textContent='Link copied. Paste it in Safari.';}
+    catch(error){copyStatus.textContent=browserLink.href;}
+  });
+  // Small original phone illustrations, not screenshots; highlight the actual iOS controls.
+  function phoneArt(inner){
+    return '<svg aria-hidden="true" viewBox="0 0 100 142" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="2" width="88" height="138" rx="15" fill="#090810" stroke="#8e75ad" stroke-width="1.5"/><rect x="10" y="6" width="80" height="130" rx="12" fill="#1d1928"/><rect x="36" y="9" width="28" height="5" rx="3" fill="#090810"/>'+inner+'<path d="M38 131h24" stroke="#f4ecff" stroke-width="2.5" stroke-linecap="round"/></svg>';
+  }
+  var phoneImages={
+    share:phoneArt('<rect x="16" y="25" width="68" height="12" rx="5" fill="#332945"/><circle cx="22" cy="31" r="2" fill="#b897f0"/><path d="M30 31h45" stroke="#9b8cb0" stroke-width="2"/><rect x="17" y="43" width="66" height="52" rx="7" fill="#2b1a43"/><circle cx="50" cy="63" r="12" fill="#8151cd"/><path d="m47 57 9 6-9 6z" fill="#fff"/><path d="M29 82h42" stroke="#bda7e0" stroke-width="2"/><rect x="13" y="102" width="74" height="23" rx="8" fill="#332d40"/><path d="m21 110-4 4 4 4m7-8 4 4-4 4" fill="none" stroke="#9c92ab" stroke-width="1.5"/><circle cx="50" cy="113" r="12" fill="#6741b5" stroke="#d7b6ff" stroke-width="1.5"/><path d="M50 114v-10m-3 3 3-3 3 3m-6 5h-3v7h12v-7h-3" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M69 111h10m-10 4h10" stroke="#9c92ab" stroke-width="1.5"/>'),
+    add:phoneArt('<rect x="16" y="22" width="68" height="16" rx="5" fill="#332945"/><rect x="12" y="45" width="76" height="83" rx="10" fill="#ded9e6"/><rect x="39" y="49" width="22" height="2" rx="1" fill="#aaa0b6"/><rect x="17" y="57" width="66" height="14" rx="4" fill="#faf7ff"/><path d="M23 64h37" stroke="#a99dbb" stroke-width="2"/><rect x="17" y="76" width="66" height="23" rx="5" fill="#efe3ff" stroke="#8b4cd9" stroke-width="2"/><rect x="21" y="82" width="11" height="11" rx="2" fill="none" stroke="#753eb8" stroke-width="1.4"/><path d="M24 87.5h5m-2.5-2.5v5" stroke="#753eb8" stroke-width="1.1"/><text x="36" y="86" font-size="6.8" font-weight="700" fill="#372147">Add to</text><text x="36" y="93" font-size="6.8" font-weight="700" fill="#372147">Home Screen</text><rect x="17" y="104" width="66" height="12" rx="4" fill="#faf7ff"/><path d="M23 110h40" stroke="#a99dbb" stroke-width="2"/>'),
+    home:phoneArt('<rect x="13" y="23" width="74" height="103" rx="7" fill="#ece7f3"/><text x="17" y="33" font-size="6.5" fill="#756486">Cancel</text><rect x="63" y="26" width="20" height="11" rx="4" fill="#7041c1"/><text x="67" y="34" font-size="7" font-weight="700" fill="#fff">Add</text><rect x="18" y="45" width="64" height="25" rx="5" fill="#fff"/><image href="/requestline-icon-180.png" x="23" y="49" width="17" height="17"/><text x="44" y="59" font-size="6.8" font-weight="700" fill="#30233b">REQUESTLINE</text><text x="19" y="82" font-size="7" font-weight="700" fill="#30233b">Open as Web App</text><rect x="65" y="75" width="17" height="9" rx="4.5" fill="#37a36b"/><circle cx="77" cy="79.5" r="3.5" fill="#fff"/><rect x="31" y="93" width="38" height="26" rx="7" fill="#b68ae9"/><image href="/requestline-icon-180.png" x="40" y="95" width="20" height="20"/>')
+  };
   function guide(){
     var ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var android=/Android/i.test(navigator.userAgent);
     var entries;
+    browserActions.hidden=!ios;
+    copyStatus.textContent='';
+    steps.classList.toggle('rl-ios-visual',ios);
     if(ios){
-      description.textContent='Open REQUESTLINE in Safari first if you are in Instagram or another in-app browser.';
-      entries=[['share','1. In Safari, tap the Share icon (square with an up arrow). If it is hidden, tap More first.'],['add','2. Scroll through the Share menu and tap Add to Home Screen. Turn on Open as Web App if shown.'],['home','3. Tap Add in the top-right corner. Open the REQUESTLINE icon on your iPhone Home Screen.']];
+      description.textContent='Install in 3 easy steps.';
+      entries=[['share','Tap Share'],['add','Add to Home Screen'],['home','Turn on Web App · Tap Add']];
     }else if(android){
       description.textContent='Open REQUESTLINE in Chrome if you are using an in-app browser.';
       entries=[['menu','1. Tap the three-dot browser menu.'],['add','2. Choose Add to Home screen or Install app.'],['home','3. Confirm. Open REQUESTLINE from your home screen.']];
@@ -2424,7 +2462,22 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
       entries=[['menu','1. Open the browser menu or look for the install icon in the address bar.'],['add','2. Choose Install app or a similar option if available.'],['home','3. Confirm the installation.']];
     }
     steps.replaceChildren();
-    entries.forEach(function(entry){var li=document.createElement('li');li.innerHTML=icons[entry[0]];var span=document.createElement('span');span.textContent=entry[1];li.append(span);steps.append(li);});
+    entries.forEach(function(entry,index){
+      var li=document.createElement('li'),span=document.createElement('span');
+      if(ios){
+        var number=document.createElement('span');number.className='rl-step-number';number.textContent=String(index+1);li.append(number);
+        li.insertAdjacentHTML('beforeend',phoneImages[entry[0]]);
+        span.className='rl-step-caption';
+      }else{li.innerHTML=icons[entry[0]];}
+      span.textContent=entry[1];li.append(span);steps.append(li);
+    });
+    if(ios){
+      description.textContent='In Safari: Share → Add to Home Screen → Add.';
+      if(!document.getElementById('rlInstallExtraNote')){
+        var note=document.createElement('p');note.id='rlInstallExtraNote';note.className='rl-install-browser-note';note.textContent='No Share button? Tap More first. Missing Add to Home Screen? Scroll to Edit Actions.';steps.insertAdjacentElement('afterend',note);
+      }
+      document.getElementById('rlInstallExtraNote').hidden=false;
+    }else if(document.getElementById('rlInstallExtraNote')){document.getElementById('rlInstallExtraNote').hidden=true;}
     if(!dialog.open)dialog.showModal();
   }
   buttons.forEach(function(button){button.addEventListener('click',async function(){
@@ -2436,6 +2489,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     }
     guide();
   });});
+  if(new URLSearchParams(location.search).get('install')==='1'&&!standalone())guide();
 })();
 </script>
 
