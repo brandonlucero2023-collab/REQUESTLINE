@@ -72,6 +72,9 @@ window.addEventListener('beforeinstallprompt', function(event) {
 .rl-dj-install-shortcut{background:linear-gradient(120deg,#6330a3,#9a43c5);border:1px solid #bd88eb;color:#fff;min-height:58px;box-shadow:0 4px 18px #5b249c30;margin:12px 0}
 .rl-dj-install-shortcut strong{font-size:13px;letter-spacing:.035em}
 .rl-dj-install-shortcut .rl-home-r-icon{display:block;width:40px;height:40px;flex:0 0 40px}
+#djPhoneAlertsOverview[hidden],#djPhoneAlertsSettings[hidden],#djPhoneAlertsMoved[hidden]{display:none!important}
+#djPhoneAlertsSettings{min-width:0}
+#djPhoneAlertsMoved{color:#d8baff;padding:6px 10px}
 .rl-dj-install-shortcut small,.rl-dj-install-shortcut .rl-install-arrow{color:#f3e2ff}
 .rl-dj-install-shortcut:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #guestInstallOwner{width:100%}
@@ -378,7 +381,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
   <span class="rl-install-arrow" aria-hidden="true">＋</span>
 </button>
-<section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
+<div id="djPhoneAlertsOverview"><section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
   <h2 id="djPhoneAlertsTitle">Get notifications on your phone</h2>
   <div class="dj-phone-alert-layout">
     <div class="dj-phone-alert-controls">
@@ -416,7 +419,8 @@ window.addEventListener('beforeinstallprompt', function(event) {
       <button class="btn" value="enable">Enable texts</button>
     </form>
   </dialog>
-</section>
+</section></div>
+<p id="djPhoneAlertsMoved" class="small" role="status" hidden>Live phone pop-ups enabled. Manage them in Settings.</p>
 <aside id="djRequestAlert" class="dj-request-alert" aria-label="New requests" hidden>
   <div class="dj-request-alert-copy" role="status" aria-atomic="true">
     <strong id="djRequestAlertTitle"></strong>
@@ -511,6 +515,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <button type="button" data-dj-status="live" onclick="setDJAvailability('live')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#b657f5;box-shadow:0 0 6px #b657f566"></span>DJing Live</button>
 <button type="button" data-dj-status="offline" onclick="setDJAvailability('offline')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#85818d;box-shadow:0 0 6px #85818d66"></span>Offline</button>
 </div><p id="djAvailabilityBadge" role="status" style="font-size:11px;color:#d4bce9;text-align:center;margin:6px 0 0;line-height:1.3"></p><p id="djAvailabilityMessage" role="status" style="font-size:11px;text-align:center;margin:0;line-height:1.3"></p></section>
+<div id="djPhoneAlertsSettings" data-desktop-view="settings" hidden></div>
 <section class="panel" data-desktop-view="settings" aria-labelledby="djSoundSettingsTitle">
   <h2 id="djSoundSettingsTitle">Sound alerts</h2>
 <div class="dj-alert-settings" style="display:flex!important;align-items:center;flex-wrap:wrap;gap:5px 9px!important;margin:6px 0!important;padding:0!important;min-height:0!important">
@@ -2403,7 +2408,7 @@ function renderPublic(dj) {
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=confirmed-tips" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
-<script src="/dj-phone-alerts.js?v=live-phone-popups" defer></script>
+<script src="/dj-phone-alerts.js?v=settings-move-v1" defer></script>
 <dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
   <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
   <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
