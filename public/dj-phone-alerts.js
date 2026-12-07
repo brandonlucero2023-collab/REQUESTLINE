@@ -24,7 +24,7 @@
     } catch {}
   }
   function renderPush(enabled) {
-    pushToggle.textContent = enabled ? 'Turn off phone banners' : 'Enable phone banners';
+    pushToggle.textContent = enabled ? 'Turn off live phone pop-ups' : 'Enable live phone pop-ups';
     testButton.hidden = !enabled;
   }
   function renderText(settings) {
@@ -51,10 +51,10 @@
       const link = document.createElement('button');
       link.type = 'button';
       link.className = 'btn';
-      link.textContent = 'How to add to Home Screen';
-      link.addEventListener('click', () => $('rlInstallButton').click());
+      link.textContent = 'Enable live phone pop-ups';
+      link.addEventListener('click', () => ($('djInstallButton') || $('rlInstallButton')).click());
       pushToggle.after(link);
-      pushStatus.textContent = 'On iPhone, add REQUESTLINE to your Home Screen and open it there to enable banners.';
+      pushStatus.textContent = 'Add REQUESTLINE to your Home Screen to get live request, shout-out and tip alerts.';
       return;
     }
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
