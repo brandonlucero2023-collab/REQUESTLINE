@@ -13,6 +13,23 @@
   let applicationServerKey;
   let subscription;
   let textSettings;
+  const phoneCard = $('djPhoneAlerts');
+  const overviewSlot = $('djPhoneAlertsOverview');
+  const settingsSlot = $('djPhoneAlertsSettings');
+  const workspace = $('djWorkspace');
+  let pushEnabled = false;
+
+  function placePhoneCard() {
+    if (!phoneCard || !overviewSlot || !settingsSlot || !workspace) return;
+    const view = workspace.dataset.desktopCurrent || 'overview';
+    const inSettings = pushEnabled || view === 'settings';
+    const target = inSettings ? settingsSlot : overviewSlot;
+    if (phoneCard.parentElement !== target) target.append(phoneCard);
+    overviewSlot.hidden = inSettings || view !== 'overview';
+    settingsSlot.hidden = !inSettings;
+  }
+  if (workspace) new MutationObserver(placePhoneCard).observe(workspace, {attributes: true, attributeFilter: ['data-desktop-current']});
+  placePhoneCard();
 
   function owner() {
     try { return localStorage.getItem(ownerKey); } catch { return null; }
@@ -26,6 +43,8 @@
   function renderPush(enabled) {
     pushToggle.textContent = enabled ? 'Turn off live phone pop-ups' : 'Enable live phone pop-ups';
     testButton.hidden = !enabled;
+    pushEnabled = enabled;
+    placePhoneCard();
   }
   function renderText(settings) {
     textSettings = settings;
@@ -47,8 +66,11 @@
   async function preparePush() {
     const homeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (ios && !homeScreen) {
+      renderPush(false);
       pushToggle.hidden = true;
+      if ($('djPushInstallGuide')) return;
       const link = document.createElement('button');
+      link.id = 'djPushInstallGuide';
       link.type = 'button';
       link.className = 'btn';
       link.textContent = 'Enable live phone pop-ups';
@@ -58,6 +80,7 @@
       return;
     }
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      renderPush(false);
       pushToggle.hidden = true;
       pushStatus.textContent = 'Phone banners are unavailable in this browser.';
       return;
@@ -113,6 +136,11 @@
       saveOwner(current.id);
       renderPush(true);
       pushStatus.textContent = 'Phone banners are on. Send a test to check delivery.';
+      const notice = $('djPhoneAlertsMoved');
+      if (notice && workspace?.dataset.desktopCurrent !== 'settings') {
+        notice.hidden = false;
+        setTimeout(() => { notice.hidden = true; }, 6500);
+      }
     } catch (error) {
       pushStatus.textContent = Notification.permission === 'denied'
         ? 'Notifications are blocked. Allow REQUESTLINE in your device’s notification settings and try again.'
