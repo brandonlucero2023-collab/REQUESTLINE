@@ -71,6 +71,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 .rl-install-shortcut[hidden],#guestInstallOwner[hidden]{display:none!important}
 .rl-dj-install-shortcut{background:linear-gradient(120deg,#6330a3,#9a43c5);border:1px solid #bd88eb;color:#fff;min-height:58px;box-shadow:0 4px 18px #5b249c30;margin:12px 0}
 .rl-dj-install-shortcut strong{font-size:13px;letter-spacing:.035em}
+.rl-dj-install-shortcut .rl-home-r-icon{display:block;width:40px;height:40px;flex:0 0 40px}
 .rl-dj-install-shortcut small,.rl-dj-install-shortcut .rl-install-arrow{color:#f3e2ff}
 .rl-dj-install-shortcut:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #guestInstallOwner{width:100%}
@@ -373,7 +374,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   </button>
 </nav>
 <button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="djInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
-  <img src="/requestline-icon-180.png" alt="" width="40" height="40">
+  <svg class="rl-home-r-icon" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="rlDashRMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#dedde0"/><stop offset="1" stop-color="#8c8b91"/></linearGradient></defs><rect x=".7" y=".7" width="38.6" height="38.6" rx="10" fill="#09080b" stroke="#68656e" stroke-width="1.1"/><path d="M14.1 11.5h6.7c4.4 0 6.4 2.3 6.4 5.6 0 2.8-1.5 4.8-4.5 5.4l5.4 7h-4.4l-5-6.8h-1v6.8h-3.6zM17.7 14.9v4.6h3.1c1.8 0 2.7-.8 2.7-2.3s-.9-2.3-2.7-2.3z" fill="url(#rlDashRMetal)"/></svg>
   <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
   <span class="rl-install-arrow" aria-hidden="true">＋</span>
 </button>
@@ -382,7 +383,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <div class="dj-phone-alert-layout">
     <div class="dj-phone-alert-controls">
       <div class="dj-phone-alert-actions">
-        <button type="button" class="btn" id="djPushToggle">Enable phone banners</button>
+        <button type="button" class="btn" id="djPushToggle">Enable live phone pop-ups</button>
         <button type="button" class="btn" id="djPushTest" hidden>Send test banner</button>
         <button type="button" class="btn" id="djTextToggle" hidden>Get text notifications</button>
         <button type="button" class="btn" id="djTextSetup" hidden>Verify mobile number</button>
@@ -674,7 +675,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
       </div>
     </div>
     <div id="guestInstallOwner" hidden><button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="guestOwnerInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
-  <img src="/requestline-icon-180.png" alt="" width="40" height="40">
+  <svg class="rl-home-r-icon" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="rlGuestRMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#dedde0"/><stop offset="1" stop-color="#8c8b91"/></linearGradient></defs><rect x=".7" y=".7" width="38.6" height="38.6" rx="10" fill="#09080b" stroke="#68656e" stroke-width="1.1"/><path d="M14.1 11.5h6.7c4.4 0 6.4 2.3 6.4 5.6 0 2.8-1.5 4.8-4.5 5.4l5.4 7h-4.4l-5-6.8h-1v6.8h-3.6zM17.7 14.9v4.6h3.1c1.8 0 2.7-.8 2.7-2.3s-.9-2.3-2.7-2.3z" fill="url(#rlGuestRMetal)"/></svg>
   <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
   <span class="rl-install-arrow" aria-hidden="true">＋</span>
 </button></div>
@@ -2402,7 +2403,7 @@ function renderPublic(dj) {
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=confirmed-tips" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
-<script src="/dj-phone-alerts.js?v=tip-alerts" defer></script>
+<script src="/dj-phone-alerts.js?v=live-phone-popups" defer></script>
 <dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
   <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
   <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
