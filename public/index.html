@@ -398,7 +398,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <span><strong>ADD HOME SCREEN ICON</strong><small id="djInstallHint">View the illustrated setup guide</small></span>
   <span class="rl-install-arrow" aria-hidden="true">＋</span>
 </button>
-<div id="djPhoneAlertsOverview"><section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
+<div id="djPhoneAlertsOverview" hidden><section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
   <h2 id="djPhoneAlertsTitle">Get notifications on your phone</h2>
   <span id="djPushEnabledBadge" class="rl-setup-check" hidden>✓ Enabled on this device</span>
   <div class="dj-phone-alert-layout">
@@ -2442,7 +2442,7 @@ function renderPublic(dj) {
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
-<script src="/dj-phone-alerts.js?v=setup-confirm-v2" defer></script>
+<script src="/dj-phone-alerts.js?v=hide-enabled-v3" defer></script>
 <dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
   <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
   <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
