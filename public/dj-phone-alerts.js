@@ -23,6 +23,7 @@
   let accountStatusRevision = 0;
   let notificationOwner = null;
   let confirmationTimer;
+  let preparingPush = false;
 
   function placePhoneCard() {
     if (!phoneCard || !overviewSlot || !settingsSlot || !workspace) return;
@@ -92,6 +93,8 @@
   }
 
   async function preparePush() {
+    if (preparingPush || !current?.id) return;
+    const djId = current.id;
     const homeScreen = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     if (ios && !homeScreen) {
       renderPush(false);
@@ -113,6 +116,7 @@
       pushStatus.textContent = 'Phone banners are unavailable in this browser.';
       return;
     }
+    preparingPush = true;
     pushToggle.disabled = true;
     try {
       const [result] = await Promise.all([
@@ -123,26 +127,55 @@
       applicationServerKey = Uint8Array.from(atob(key.padEnd(Math.ceil(key.length / 4) * 4, '=')), byte => byte.charCodeAt(0));
       registration = await navigator.serviceWorker.ready;
       subscription = await registration.pushManager.getSubscription();
-      const enabled = Boolean(subscription && owner() === current.id && Notification.permission === 'granted');
-      renderPush(enabled);
-      pushStatus.textContent = enabled ? 'Phone banners are on for this device.' : 'Get a banner for new requests, shout-outs and confirmed tips.';
+      if (current?.id !== djId) return;
+      // A subscription belongs to one DJ on this browser/app. Never silently
+      // transfer an existing opt-in to a different account on a shared phone.
+      if (subscription && owner() !== djId) {
+        const removed = await subscription.unsubscribe();
+        if (!removed && await registration.pushManager.getSubscription()) throw Error('Could not disconnect the previous device registration.');
+        subscription = null;
+        saveOwner(null);
+        try { for (const notice of await registration.getNotifications()) notice.close(); } catch {}
+      }
+      if (owner() === djId && Notification.permission === 'granted') {
+        // Restore a previously opted-in device if its subscription expired.
+        subscription ||= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+        if (current?.id !== djId) return;
+        await api('/api/me/phone-push/subscription', 'POST', subscription.toJSON());
+        if (current?.id !== djId) return;
+        accountPushRegistered = true;
+        accountPushChecked = true;
+        accountStatusRevision++;
+        renderPush(true);
+        pushStatus.textContent = 'Phone banners stay on for this device, even after signing out. Turn them off here in Settings.';
+      } else {
+        renderPush(false);
+        pushStatus.textContent = Notification.permission === 'denied'
+          ? 'Notifications are blocked. Allow REQUESTLINE in your device settings to resume.'
+          : 'Get a banner for new requests, shout-outs and confirmed tips.';
+      }
     } catch {
-      pushStatus.textContent = 'Could not load phone banners. Tap Enable to try again.';
+      if (current?.id === djId) {
+        renderPush(false);
+        pushStatus.textContent = 'Could not restore phone banners. Tap Enable to retry.';
+      }
     } finally {
+      preparingPush = false;
       pushToggle.disabled = false;
     }
   }
 
   async function disconnect() {
     const existing = subscription;
-    if (!existing || owner() !== current?.id) return;
-    const results = await Promise.allSettled([
-      existing.unsubscribe(),
-      api('/api/me/phone-push/subscription', 'DELETE', {endpoint: existing.endpoint})
-    ]);
-    if (results.every(result => result.status === 'rejected')) throw Error('Could not turn off banners. Try again.');
-    subscription = null;
+    if (owner() !== current?.id) return;
+    // Confirm removal on the server before reporting that alerts are off.
+    if (existing) await api('/api/me/phone-push/subscription', 'DELETE', {endpoint: existing.endpoint});
     saveOwner(null);
+    if (existing) {
+      try { await existing.unsubscribe(); } catch {}
+    }
+    subscription = null;
+    try { for (const notice of await registration.getNotifications()) notice.close(); } catch {}
     renderPush(false);
     await refreshText();
   }
@@ -154,20 +187,32 @@
     }
     pushToggle.disabled = true;
     try {
-      if (subscription && owner() === current.id) {
+      if (pushEnabled && owner() === current.id) {
         await disconnect();
         pushStatus.textContent = 'Phone banners are off for this device.';
         return;
       }
 
+      const djId = current?.id;
+      if (!djId) return;
+      // Recheck the live subscription in case the browser rotated it.
+      subscription = await registration.pushManager.getSubscription();
+      if (subscription && owner() !== djId) {
+        const removed = await subscription.unsubscribe();
+        if (!removed && await registration.pushManager.getSubscription()) throw Error('Could not disconnect the previous device registration.');
+        subscription = null;
+        saveOwner(null);
+      }
       subscription ||= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+      if (current?.id !== djId) return;
       await api('/api/me/phone-push/subscription', 'POST', subscription.toJSON());
-      saveOwner(current.id);
+      if (current?.id !== djId) return;
+      saveOwner(djId);
       accountPushRegistered = true;
       accountPushChecked = true;
       accountStatusRevision++;
       renderPush(true);
-      pushStatus.textContent = 'Phone banners are on. Send a test to check delivery.';
+      pushStatus.textContent = 'Phone banners stay on for this device, even after signing out. Send a test to check delivery.';
       if (typeof window.requestlineSetupNotice === 'function') window.requestlineSetupNotice('phone');
       else if ($('djPhoneAlertsMoved')) $('djPhoneAlertsMoved').hidden = false;
       clearTimeout(confirmationTimer);
@@ -228,5 +273,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current?.id) void refreshText(); });
   window.addEventListener('focus', () => { if (current?.id) void refreshText(); });
   window.addEventListener('requestline:recovery-contact-verified', refreshText);
-  window.disconnectDJPhone = () => disconnect().catch(() => {});
+  // Signing out ends the web session, not the opted-in device registration.
 })();
