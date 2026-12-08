@@ -674,7 +674,7 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -1127,4 +1127,14 @@ const server=http.createServer((req,res)=>{
 });
 server.headersTimeout=15000;
 server.requestTimeout=30000;
-async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>{console.log('REQUESTLINE running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}
+  // One-time rollout: open requests for existing DJ accounts. Do not reset
+  // manually chosen Offline or DJing Live statuses on subsequent restarts.
+  if (!db.defaultOnlineRolloutV1) {
+    const nextState = {...db, defaultOnlineRolloutV1:true, djs:db.djs.map(dj =>
+      (dj.accountType ?? 'dj') === 'dj' ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
+    await save(nextState);
+    db = nextState;
+    console.log('Default-online DJ rollout applied');
+  }
+  server.listen(PORT,()=>{console.log('REQUESTLINE running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
