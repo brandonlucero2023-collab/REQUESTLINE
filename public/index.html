@@ -172,6 +172,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <style>
 .rl-payments-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-color:#9e64c0}
 .rl-payments-overview p{margin:4px 0 0}
+#rlPaymentSetupOverview[hidden],#rlPaymentQuickAction[hidden],#rlManageTipping[hidden],#djPaymentsMoved[hidden],#rlPaymentSetupCard[data-desktop-hidden],#rlPaymentSetupCard [hidden]{display:none!important}
 .rl-payments-overview button{width:auto;min-width:90px;white-space:nowrap}
 .rl-connect-steps{list-style:none;counter-reset:rlstep;padding:0;display:grid;gap:10px;margin:18px 0}
 .rl-connect-steps li{display:flex;align-items:center;gap:10px;counter-increment:rlstep;color:#f5eaff;font-size:14px}
@@ -439,6 +440,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   </dialog>
 </section></div>
 <div id="djHomeScreenMoved" class="rl-setup-confirm" hidden><span class="rl-setup-check" aria-hidden="true">✓</span><div class="rl-setup-confirm-copy"><div role="status" aria-live="polite"><strong>Home Screen icon added!</strong><small>Your setup guide is now in Settings → Home Screen &amp; app setup.</small></div><div class="rl-setup-confirm-actions"><button type="button" data-desktop-open="settings" data-setup-settings="djHomeScreenMoved">Open Settings ›</button></div></div><button type="button" class="rl-setup-confirm-dismiss" data-setup-dismiss="djHomeScreenMoved" aria-label="Dismiss confirmation">×</button></div>
+<div id="djPaymentsMoved" class="rl-setup-confirm" hidden><span class="rl-setup-check" aria-hidden="true">✓</span><div class="rl-setup-confirm-copy"><div role="status" aria-live="polite"><strong>Tipping activated!</strong><small>Manage your payment setup in Settings. Incoming tips stay in your dashboard.</small></div><div class="rl-setup-confirm-actions"><button type="button" data-desktop-open="settings" data-setup-settings="djPaymentsMoved">Open Settings ›</button></div></div><button type="button" class="rl-setup-confirm-dismiss" data-setup-dismiss="djPaymentsMoved" aria-label="Dismiss confirmation">×</button></div>
 <div id="djPhoneAlertsMoved" class="rl-setup-confirm" hidden><span class="rl-setup-check" aria-hidden="true">✓</span><div class="rl-setup-confirm-copy"><div role="status" aria-live="polite"><strong>Live phone pop-ups enabled!</strong><small>Manage or test your notifications in Settings.</small></div><div class="rl-setup-confirm-actions"><button type="button" data-desktop-open="settings" data-setup-settings="djPhoneAlertsMoved">Open Settings ›</button></div></div><button type="button" class="rl-setup-confirm-dismiss" data-setup-dismiss="djPhoneAlertsMoved" aria-label="Dismiss confirmation">×</button></div>
 <aside id="djRequestAlert" class="dj-request-alert" aria-label="New requests" hidden>
   <div class="dj-request-alert-copy" role="status" aria-atomic="true">
@@ -478,7 +480,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   </figure>
 </section>
 <section class="panel rl-tip-summary" data-desktop-view="overview" aria-label="Incoming confirmed tips"><div class="rl-tip-heading"><h2>Incoming tips</h2><button type="button" class="btn" data-desktop-open="tips">View tips ›</button></div><div class="rl-tip-totals"><div><span>Last 24 hours</span><strong id="djTips24hOverview">—</strong></div><div><span>All recorded tips</span><strong id="djTipsTotalOverview">—</strong></div></div><p class="small">Confirmed Stripe tips · before fees, refunds and payouts</p><div id="djTipsRecentOverview" aria-label="Recent tips"></div></section>
-<section class="panel rl-tip-summary" data-desktop-view="tips" aria-label="Incoming confirmed tips"><div class="rl-tip-heading"><h2>Incoming tips</h2></div><div class="rl-tip-totals"><div><span>Last 24 hours</span><strong id="djTips24hPayments">—</strong></div><div><span>All recorded tips</span><strong id="djTipsTotalPayments">—</strong></div></div><p class="small">Confirmed Stripe tips · before fees, refunds and payouts</p><div id="djTipsRecentPayments" aria-label="Recent tips"></div></section>
+<section class="panel rl-tip-summary" data-desktop-view="tips" aria-label="Incoming confirmed tips"><div class="rl-tip-heading"><h2>Incoming tips</h2><button id="rlManageTipping" type="button" class="btn" data-desktop-open="settings" hidden>Payment settings ›</button></div><div class="rl-tip-totals"><div><span>Last 24 hours</span><strong id="djTips24hPayments">—</strong></div><div><span>All recorded tips</span><strong id="djTipsTotalPayments">—</strong></div></div><p class="small">Confirmed Stripe tips · before fees, refunds and payouts</p><div id="djTipsRecentPayments" aria-label="Recent tips"></div></section>
 <div class="dj-overview-extra" id="djOverviewExtra">
   <section class="panel dj-overview-card">
     <div class="dj-overview-heading"><span class="dj-overview-icon" aria-hidden="true">♫</span><div><h2>Recent requests</h2><p>Latest from your guests</p></div><button class="btn" type="button" data-desktop-open="requests">View queue ›</button></div>
@@ -503,7 +505,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <h2>Quick actions</h2>
   <button type="button" class="btn" data-desktop-open="sets">Post a venue set <span aria-hidden="true">›</span></button>
   <button type="button" class="btn" data-desktop-open="profile">Edit your public profile <span aria-hidden="true">›</span></button>
-  <button type="button" class="btn" data-desktop-open="tips">Activate Apple Pay &amp; Google Pay <span aria-hidden="true">›</span></button>
+  <button id="rlPaymentQuickAction" type="button" class="btn" data-desktop-open="tips">Activate Apple Pay &amp; Google Pay <span aria-hidden="true">›</span></button>
 </section>
 <section class="panel dj-schedule-hub" data-desktop-view="schedule" aria-labelledby="djScheduleHubTitle">
   <div class="eyebrow">DJ WORKSPACE</div>
@@ -569,7 +571,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <button type="submit" class="primary">Save username</button>
     <p class="small" id="usernameSaveStatus" role="status" hidden></p>
   </form>
-</section><section class="panel rl-payments-overview" data-desktop-view="overview" aria-label="Activate payments"><div><strong>Get paid. Keep playing.</strong><p class="small">Accept tips directly from your guests.</p></div><button type="button" class="btn" data-desktop-open="tips">Payments ›</button></section><div class="panel tip-card" data-desktop-view="tips"><div class="eyebrow">GET TIPPED</div><h2>Get paid. Keep playing.</h2><p>One button. One secure setup. Get tipped directly.</p><ol class="rl-connect-steps"><li>Tap Activate</li><li>Confirm your identity and payout details securely with Stripe</li><li>Return to REQUESTLINE and start accepting tips</li></ol><div class="rl-connect-wallets" aria-label="Apple Pay and Google Pay"><span id="rlConnectApple"></span><span id="rlConnectGoogle"></span></div><button type="button" class="primary" id="rlActivatePayments" disabled>Activate Apple Pay &amp; Google Pay</button><p id="rlConnectStatus" class="small" role="status" aria-live="polite">Checking payment availability…</p><p class="small">No manual payment links or separate wallet setup needed. Guests can tip using Apple Pay, Google Pay or a card when available. Tips go to your connected account, minus processing fees.</p><details class="rl-other-payments"><summary>Other payment methods</summary><p class="small">Optional: add your personal payment links.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
+</section><section id="rlPaymentSetupOverview" class="panel rl-payments-overview" data-desktop-view="overview" aria-label="Activate payments"><div><strong>Get paid. Keep playing.</strong><p class="small">Accept tips directly from your guests.</p></div><button type="button" class="btn" data-desktop-open="tips">Payments ›</button></section><div id="rlPaymentSetupCard" class="panel tip-card" data-desktop-view="tips" aria-labelledby="rlPaymentSetupTitle"><div class="eyebrow" id="rlPaymentSetupEyebrow">GET TIPPED</div><h2 id="rlPaymentSetupTitle">Get paid. Keep playing.</h2><p id="rlPaymentSetupIntro">One button. One secure setup. Get tipped directly.</p><ol class="rl-connect-steps"><li>Tap Activate</li><li>Confirm your identity and payout details securely with Stripe</li><li>Return to REQUESTLINE and start accepting tips</li></ol><div class="rl-connect-wallets" aria-label="Apple Pay and Google Pay"><span id="rlConnectApple"></span><span id="rlConnectGoogle"></span></div><button type="button" class="primary" id="rlActivatePayments" disabled>Activate Apple Pay &amp; Google Pay</button><p id="rlConnectStatus" class="small" role="status" aria-live="polite">Checking payment availability…</p><p class="small">No manual payment links or separate wallet setup needed. Guests can tip using Apple Pay, Google Pay or a card when available. Tips go to your connected account, minus processing fees.</p><details class="rl-other-payments"><summary>Other payment methods</summary><p class="small">Optional: add your personal payment links.</p><label for="tipUrl">Payment link (HTTPS)</label><input id="tipUrl" placeholder="https://cash.app/$YourHandle"><div id="paymentFields"></div><button class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></div><div class="panel dj-workspace-contact" data-desktop-view="profile"><h2>Public contact card</h2>
 <div class="profile-image-editor">
   <img id="profilePhotoPreview" class="profile-photo-preview hidden" alt="Your current profile photo or logo">
   <h3>Profile photo or logo</h3>
@@ -1694,6 +1696,34 @@ function renderPaymentFields(manualLinks){
   }
 }
 let connectStatusPending=false;
+const tippingNoticeShown=new Set();
+function movePaymentSetup(active){
+  const card=$('rlPaymentSetupCard'),workspace=$('djWorkspace');
+  card.dataset.desktopView=active?'settings':'tips';
+  card.toggleAttribute('data-desktop-hidden',card.dataset.desktopView!==workspace.dataset.desktopCurrent);
+  $('rlPaymentSetupOverview').hidden=active;
+  $('rlPaymentQuickAction').hidden=active;
+  $('rlManageTipping').hidden=!active;
+  $('rlPaymentSetupTitle').textContent=active?'Payment settings':'Get paid. Keep playing.';
+  $('rlPaymentSetupEyebrow').textContent=active?'PAYMENTS':'GET TIPPED';
+  $('rlPaymentSetupIntro').textContent=active?'Your secure tipping setup is complete. Manage your payment methods below.':'One button. One secure setup. Get tipped directly.';
+  card.querySelector('.rl-connect-steps').hidden=active;
+  if(!current?.id)return;
+  const key='requestline.tipping-confirmed.'+current.id;
+  if(!active){
+    $('djPaymentsMoved').hidden=true;
+    tippingNoticeShown.delete(key);
+    try{localStorage.removeItem(key);}catch(error){}
+    return;
+  }
+  let shown=tippingNoticeShown.has(key);
+  try{shown=shown||localStorage.getItem(key)==='1';}catch(error){}
+  if(!shown){
+    $('djPaymentsMoved').hidden=false;
+    tippingNoticeShown.add(key);
+    try{localStorage.setItem(key,'1');}catch(error){}
+  }
+}
 async function refreshConnectStatus(){
   const button=$('rlActivatePayments'),status=$('rlConnectStatus');
   if(connectStatusPending||!current||guestSlug)return;
@@ -1705,6 +1735,7 @@ async function refreshConnectStatus(){
     const result=await api('/api/me/connect/status');
     button.textContent=result.active?'Tipping Active ✓':result.started?'Continue secure setup':'Activate Apple Pay & Google Pay';
     button.disabled=result.active;
+    if(result.active || result.available)movePaymentSetup(result.active===true);
     status.textContent=result.active?'You’re ready! Your tipping checkout is active.':!result.available?'Automatic setup is temporarily unavailable. Tap to retry or use your existing payment links.':result.started?(qs.get('connect')==='return'?'Stripe has returned you to REQUESTLINE. If verification is incomplete, tap Continue secure setup.':'Your setup is saved. Tap to resume securely with Stripe.'):'Secure one-time setup powered by Stripe.';
   }catch(e){button.disabled=false;button.textContent='Continue secure setup';status.textContent='Could not check setup status. Tap to resume or retry securely.';}
   finally{connectStatusPending=false;}
@@ -1715,13 +1746,13 @@ $('rlActivatePayments').onclick=async()=>{
   try{
     const result=await api('/api/me/connect/activate','POST',{});
     if(result.url){status.textContent='Continue on Stripe’s secure page. You’ll return here when finished.';location.assign(result.url);return;}
-    if(result.active){button.textContent='Tipping Active ✓';status.textContent='You’re ready! Your tipping checkout is active.';return;}
+    if(result.active){button.textContent='Tipping Active ✓';status.textContent='You’re ready! Your tipping checkout is active.';movePaymentSetup(true);return;}
     await refreshConnectStatus();
   }catch(e){status.textContent=e.message;button.disabled=false;}
 };
-$('dashboard').addEventListener('click',e=>{const b=e.target.closest('[data-desktop-open="tips"],[data-desktop-tab="tips"]');if(b)refreshConnectStatus();});
-window.addEventListener('pageshow',e=>{if(e.persisted && current && $('djWorkspace').dataset.desktopCurrent==='tips')refreshConnectStatus();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden && current && $('djWorkspace').dataset.desktopCurrent==='tips')refreshConnectStatus();});
+$('dashboard').addEventListener('click',e=>{const b=e.target.closest('[data-desktop-open="tips"],[data-desktop-tab="tips"],[data-desktop-open="settings"],[data-desktop-tab="settings"]');if(b)refreshConnectStatus();});
+window.addEventListener('pageshow',e=>{if(e.persisted && current && ['tips','settings'].includes($('djWorkspace').dataset.desktopCurrent))refreshConnectStatus();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && current && ['tips','settings'].includes($('djWorkspace').dataset.desktopCurrent))refreshConnectStatus();});
 let saveToastTimer;
 
 function showSaveToast(message) {
