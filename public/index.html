@@ -74,7 +74,17 @@ window.addEventListener('beforeinstallprompt', function(event) {
 .rl-dj-install-shortcut .rl-home-r-icon{display:block;width:40px;height:40px;flex:0 0 40px}
 #djPhoneAlertsOverview[hidden],#djPhoneAlertsSettings[hidden],#djPhoneAlertsMoved[hidden]{display:none!important}
 #djPhoneAlertsSettings{min-width:0}
-#djPhoneAlertsMoved{color:#d8baff;padding:6px 10px}
+#djPhoneAlertsMoved[hidden],#djHomeScreenMoved[hidden],.rl-setup-check[hidden]{display:none!important}
+.rl-setup-confirm{display:flex;align-items:flex-start;gap:10px;border:1px solid #427959;border-radius:13px;background:#17291f;color:#e3f9eb;padding:11px;margin:9px 0;min-width:0}
+.rl-setup-confirm .rl-setup-check,.rl-setup-check{color:#8be8a9;font-weight:750;font-size:12px}
+.rl-setup-confirm .rl-setup-check{width:22px;height:22px;border-radius:50%;background:#28583b;display:grid;place-items:center;flex:none;font-size:15px}
+.rl-setup-confirm-copy{flex:1;min-width:0;line-height:1.35}
+.rl-setup-confirm-copy strong{display:block;font-size:13px;color:#e9fff0}
+.rl-setup-confirm-copy small{display:block;font-size:12px;color:#c3dec9;margin-top:3px}
+.rl-setup-confirm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:7px}
+.rl-setup-confirm-actions button{background:none!important;border:0!important;min-height:36px;color:#a9ecc0!important;padding:3px 0!important;font-size:12px;font-weight:750;cursor:pointer;text-decoration:underline}
+.rl-setup-confirm-dismiss{border:0!important;background:transparent!important;color:#b8d9c3!important;padding:0 5px!important;min-height:32px;font-size:20px;cursor:pointer}
+.rl-setup-check{display:inline-flex;align-items:center;gap:5px;margin:0 0 8px}
 .rl-dj-install-shortcut small,.rl-dj-install-shortcut .rl-install-arrow{color:#f3e2ff}
 .rl-dj-install-shortcut:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #guestInstallOwner{width:100%}
@@ -384,6 +394,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 </button>
 <div id="djPhoneAlertsOverview"><section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
   <h2 id="djPhoneAlertsTitle">Get notifications on your phone</h2>
+  <span id="djPushEnabledBadge" class="rl-setup-check" hidden>✓ Enabled on this device</span>
   <div class="dj-phone-alert-layout">
     <div class="dj-phone-alert-controls">
       <div class="dj-phone-alert-actions">
@@ -421,7 +432,8 @@ window.addEventListener('beforeinstallprompt', function(event) {
     </form>
   </dialog>
 </section></div>
-<p id="djPhoneAlertsMoved" class="small" role="status" hidden>Live phone pop-ups enabled. Manage them in Settings.</p>
+<div id="djHomeScreenMoved" class="rl-setup-confirm" hidden><span class="rl-setup-check" aria-hidden="true">✓</span><div class="rl-setup-confirm-copy"><div role="status" aria-live="polite"><strong>Home Screen icon added!</strong><small>Your setup guide is now in Settings → Home Screen &amp; app setup.</small></div><div class="rl-setup-confirm-actions"><button type="button" data-desktop-open="settings" data-setup-settings="djHomeScreenMoved">Open Settings ›</button></div></div><button type="button" class="rl-setup-confirm-dismiss" data-setup-dismiss="djHomeScreenMoved" aria-label="Dismiss confirmation">×</button></div>
+<div id="djPhoneAlertsMoved" class="rl-setup-confirm" hidden><span class="rl-setup-check" aria-hidden="true">✓</span><div class="rl-setup-confirm-copy"><div role="status" aria-live="polite"><strong>Live phone pop-ups enabled!</strong><small>Manage or test your notifications in Settings.</small></div><div class="rl-setup-confirm-actions"><button type="button" data-desktop-open="settings" data-setup-settings="djPhoneAlertsMoved">Open Settings ›</button></div></div><button type="button" class="rl-setup-confirm-dismiss" data-setup-dismiss="djPhoneAlertsMoved" aria-label="Dismiss confirmation">×</button></div>
 <aside id="djRequestAlert" class="dj-request-alert" aria-label="New requests" hidden>
   <div class="dj-request-alert-copy" role="status" aria-atomic="true">
     <strong id="djRequestAlertTitle"></strong>
@@ -517,7 +529,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <button type="button" data-dj-status="offline" onclick="setDJAvailability('offline')" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:6px 3px;margin:0;border-radius:9px;color:#f0dcff;background:#23162e;border:1px solid #64437e;font-size:12px;line-height:1.2;font-weight:600;white-space:nowrap"><span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;background:#85818d;box-shadow:0 0 6px #85818d66"></span>Offline</button>
 </div><p id="djAvailabilityBadge" role="status" style="font-size:11px;color:#d4bce9;text-align:center;margin:6px 0 0;line-height:1.3"></p><p id="djAvailabilityMessage" role="status" style="font-size:11px;text-align:center;margin:0;line-height:1.3"></p></section>
 <div id="djPhoneAlertsSettings" data-desktop-view="settings" hidden></div>
-<section class="panel" data-desktop-view="settings" aria-labelledby="djInstallHelpTitle"><h2 id="djInstallHelpTitle">Home Screen &amp; app setup</h2><button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="djInstallHelpButton" aria-haspopup="dialog" aria-controls="rlInstallDialog"><img src="/requestline-icon-180.png" alt="" width="40" height="40"><span><strong>ADD HOME SCREEN GUIDE</strong><small>View the four illustrated iPhone steps</small></span><span class="rl-install-arrow" aria-hidden="true">›</span></button></section>
+<section class="panel" data-desktop-view="settings" aria-labelledby="djInstallHelpTitle"><h2 id="djInstallHelpTitle">Home Screen &amp; app setup</h2><span id="djHomeScreenInstalledBadge" class="rl-setup-check" hidden>✓ Added to Home Screen</span><button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="djInstallHelpButton" aria-haspopup="dialog" aria-controls="rlInstallDialog"><img src="/requestline-icon-180.png" alt="" width="40" height="40"><span><strong>ADD HOME SCREEN GUIDE</strong><small>View the four illustrated iPhone steps</small></span><span class="rl-install-arrow" aria-hidden="true">›</span></button></section>
 <section class="panel" data-desktop-view="settings" aria-labelledby="djSoundSettingsTitle">
   <h2 id="djSoundSettingsTitle">Sound alerts</h2>
 <div class="dj-alert-settings" style="display:flex!important;align-items:center;flex-wrap:wrap;gap:5px 9px!important;margin:6px 0!important;padding:0!important;min-height:0!important">
@@ -2410,7 +2422,7 @@ function renderPublic(dj) {
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=confirmed-tips" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
-<script src="/dj-phone-alerts.js?v=settings-move-v1" defer></script>
+<script src="/dj-phone-alerts.js?v=setup-confirm-v2" defer></script>
 <dialog id="rlInstallDialog" aria-labelledby="rlInstallTitle">
   <form method="dialog"><button class="rl-install-close" type="submit" aria-label="Close">×</button></form>
   <img class="rl-install-icon" src="/requestline-icon-180.png" alt="" width="62" height="62">
@@ -2431,14 +2443,38 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   if(!buttons.length||!dialog||!steps)return;
   function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}
   var installed=false;
+  var shownForDj=new Set();
+  var dashboard=document.getElementById('dashboard');
+  window.requestlineSetupNotice=function(kind){
+    if(!dashboard||dashboard.classList.contains('hidden'))return;
+    var notice=document.getElementById(kind==='home'?'djHomeScreenMoved':'djPhoneAlertsMoved');
+    if(notice)notice.hidden=false;
+  };
+  dashboard.addEventListener('click',function(event){
+    var dismiss=event.target.closest('[data-setup-dismiss],[data-setup-settings]');
+    if(!dismiss)return;
+    var id=dismiss.dataset.setupDismiss||dismiss.dataset.setupSettings;
+    var notice=document.getElementById(id);
+    if(notice)notice.hidden=true;
+  });
   function update(){
     var onHomeScreen=installed||standalone();
-    // DJs can reopen the guide from Overview, including in the installed app.
-    buttons.forEach(function(button){button.hidden=onHomeScreen&&button.id!=='djInstallButton';});
-    var hint=document.getElementById('djInstallHint');
-    if(hint)hint.textContent=onHomeScreen?'Already added? View the setup guide':'View the illustrated setup guide';
+    buttons.forEach(function(button){button.hidden=onHomeScreen;});
+    var badge=document.getElementById('djHomeScreenInstalledBadge');
+    if(badge)badge.hidden=!onHomeScreen;
+    if(!onHomeScreen||!dashboard||dashboard.classList.contains('hidden')||typeof current==='undefined'||!current||!current.id)return;
+    var key='requestline.home-screen-confirmed.'+current.id;
+    var already=shownForDj.has(key);
+    try{already=already||localStorage.getItem(key)==='1';}catch(error){}
+    if(!already){
+      window.requestlineSetupNotice('home');
+      shownForDj.add(key);
+      try{localStorage.setItem(key,'1');}catch(error){}
+    }
   }
   update();
+  window.addEventListener('requestline:dj-ready',update);
+  window.addEventListener('pageshow',update);
   window.addEventListener('appinstalled',function(){window.requestlineInstallPrompt=null;installed=true;update();if(dialog.open)dialog.close();});
   var mode=matchMedia('(display-mode: standalone)');if(mode.addEventListener)mode.addEventListener('change',update);
   var icons={
@@ -2504,7 +2540,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     var prompt=window.requestlineInstallPrompt;
     if(prompt&&!ios&&!standalone()&&!installed){
       window.requestlineInstallPrompt=null;
-      try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted'){installed=true;update();}return;}catch(error){}
+      try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted'){if(standalone())update();}return;}catch(error){}
     }
     guide();
   });});
