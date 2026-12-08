@@ -151,7 +151,16 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
     return send(djId, 'test', endpoint);
   }
 
-  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test};
+  async function hasSubscription(djId) {
+    await ready();
+    if (pool) {
+      const result = await pool.query('SELECT EXISTS (SELECT 1 FROM requestline_private.push_subscriptions WHERE dj_id = $1) AS enabled', [djId]);
+      return result.rows[0].enabled === true;
+    }
+    return local.subscriptions.some(row => row.djId === djId);
+  }
+
+  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription};
 }
 
 module.exports = {createPhonePush, pushEndpoint, validatedSubscription};
