@@ -73,7 +73,7 @@ async function handleDirections(req, res, venue, {send, body}) {
     const url = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/' + start + ';' + end + '?steps=true&overview=false';
     const response = await fetch(url, {
       signal: AbortSignal.timeout(7000),
-      headers: {'User-Agent': 'REQUESTDROP venue directions (+https://requestline-ylof.onrender.com/venues)'}
+      headers: {'User-Agent': 'REQUESTDROP venue directions (+https://requestdrop.us/venues)'}
     });
     if (!response.ok) return send(res, 503, {error: 'Driving directions are temporarily unavailable.'});
     const data = await response.json();

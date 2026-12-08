@@ -87,7 +87,7 @@ async function run() {
 
     publishing = true;
     try {
-      const response = await fetch('https://requestline-ylof.onrender.com/api/bridge/now-playing', {
+      const response = await fetch('https://requestdrop.us/api/bridge/now-playing', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Bridge-Key': bridgeKey},
         body: JSON.stringify(track || {song: '', artist: ''}),

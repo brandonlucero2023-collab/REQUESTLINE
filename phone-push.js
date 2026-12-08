@@ -129,7 +129,7 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
       if (!validatedSubscription(subscription)) return false;
       try {
         await sendNotification(subscription, payload, {
-          vapidDetails: {...keys, subject: 'https://requestline-ylof.onrender.com/'},
+          vapidDetails: {...keys, subject: 'https://requestdrop.us/'},
           TTL: 300,
           urgency: 'high',
           timeout: 8000

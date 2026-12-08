@@ -120,8 +120,9 @@ to confirm delivery and sign-in with the new password.
 
 Use a dedicated live USD Stripe Payment Link for tips and save its public checkout URL
 under the DJ's payment methods. In Stripe Workbench, register a snapshot event
-destination at `https://requestline-ylof.onrender.com/api/stripe/tip-webhook`
+destination at `https://requestdrop.us/api/stripe/tip-webhook`
 for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+Existing legacy webhook URLs remain supported; keep their signing secrets and do not register a duplicate destination without planning a migration.
 Set these Render environment variables:
 
 - `REQUESTLINE_STRIPE_TIP_WEBHOOK_SECRET`: the endpoint's signing secret

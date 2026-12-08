@@ -357,7 +357,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section class="home-scan-card" aria-labelledby="homeScanTitle">
   <h2 id="homeScanTitle">At the venue?</h2>
   <p>Open your camera and scan a venue or DJ’s REQUESTDROP QR code.</p>
-  <a id="openVenueScanner" class="home-scan-action" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code <span aria-hidden="true">→</span></a>
+  <a id="openVenueScanner" class="home-scan-action" href="/venues" data-scan-action="profile" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code <span aria-hidden="true">→</span></a>
 </section>
 <section class="guest-tools" aria-labelledby="guestToolsTitle">
   <h2 id="guestToolsTitle">Guest Tools &amp; Shortcuts</h2>
@@ -443,6 +443,12 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
   <video id="venueQrVideo" muted playsinline hidden></video>
   <p id="venueQrStatus" role="status"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+        <button type="button" class="btn" id="venueQrRetry">Restart camera</button>
+        <label class="btn" style="cursor:pointer;display:inline-flex;align-items:center" for="venueQrPhoto">Choose QR photo</label>
+        <input id="venueQrPhoto" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-label="Choose a QR code photo">
+      </div>
+      <p class="small" style="opacity:.75">QR codes are read on your device. No camera photos are uploaded.</p>
 </dialog>
 </div>
 <section id="auth" class="hidden" aria-labelledby="djAuthTitle">
@@ -2884,7 +2890,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=profile-now-playing-v1" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=requestdrop-v3" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=profile-now-playing-v1" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=requestdrop-domain-v4" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>

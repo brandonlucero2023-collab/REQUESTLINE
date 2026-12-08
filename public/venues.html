@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/violet.css?v=guest-tools">
   <link rel="stylesheet" href="/violet-texture.css?v=matte-black">
   <script src="/venues.js?v=booking-venue-handoff" defer></script>
-  <script src="/venue-qr-scanner.js?v=1" defer></script>
+  <script src="/venue-qr-scanner.js?v=requestdrop-domain-v4" defer></script>
 <link rel="stylesheet" href="/requestdrop-desktop.css?v=1" media="(min-width: 960px)">
 </head>
 <body class="venue-page">
@@ -97,6 +97,12 @@
       <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
       <video id="venueQrVideo" muted playsinline hidden></video>
       <p id="venueQrStatus" role="status"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+        <button type="button" class="btn" id="venueQrRetry">Restart camera</button>
+        <label class="btn" style="cursor:pointer;display:inline-flex;align-items:center" for="venueQrPhoto">Choose QR photo</label>
+        <input id="venueQrPhoto" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-label="Choose a QR code photo">
+      </div>
+      <p class="small" style="opacity:.75">QR codes are read on your device. No camera photos are uploaded.</p>
     </dialog>
     <p id="venueSignIn" hidden><a href="/?view=dj">Sign in to register a DJ set.</a></p>
     <section class="venue-guide">
