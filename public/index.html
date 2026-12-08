@@ -183,7 +183,17 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #rlConnectStatus{text-align:center;margin:9px 0}
 .rl-other-payments{margin-top:18px;padding-top:14px;border-top:1px solid #68447e}
 .rl-other-payments summary{cursor:pointer;font-weight:700;color:#e5c5f7}
-@media(max-width:959px){.signed-in-dj #dashboard .dj-mobile-tools{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.signed-in-dj #dashboard .dj-mobile-tools button{font-size:clamp(9px,2.45vw,12px);padding:7px 1px;min-height:53px;min-width:0;letter-spacing:-.12px}.signed-in-dj #dashboard .dj-mobile-tools button span{max-width:100%;white-space:nowrap;line-height:1.15}.signed-in-dj #dashboard .dj-mobile-tools svg{width:17px;height:17px;flex:none}}
+#dashboard [data-schedule-hidden],#djScheduleCombined[hidden]{display:none!important}
+.dj-schedule-hub{min-width:0}
+.dj-schedule-hub h2{margin:6px 0}
+.dj-schedule-hub>p{margin:4px 0 13px}
+.dj-schedule-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:#150e20;border:1px solid #604275;border-radius:13px}
+.dj-schedule-filters button{min-width:0;min-height:42px;padding:6px 3px;background:transparent;border:1px solid transparent;border-radius:9px;color:#d8c2ea;font-size:clamp(11px,3.1vw,14px);font-weight:750;text-align:center}
+.dj-schedule-filters button[aria-pressed="true"]{background:linear-gradient(140deg,#73349d,#422257);border-color:#bd86e1;color:#fff}
+.dj-schedule-filters button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#djScheduleCombined h3{font-size:15px;margin:15px 0 6px}
+#djScheduleCombined .dj-overview-list{min-width:0}
+@media(max-width:959px){.signed-in-dj #dashboard .dj-mobile-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.signed-in-dj #dashboard .dj-mobile-tools button{font-size:clamp(10px,2.8vw,13px);padding:7px 2px;min-height:53px;min-width:0;letter-spacing:-.12px}.signed-in-dj #dashboard .dj-mobile-tools button span{max-width:100%;white-space:nowrap;line-height:1.15}.signed-in-dj #dashboard .dj-mobile-tools svg{width:17px;height:17px;flex:none}}
 </style><style>.rl-tip-summary{background:linear-gradient(145deg,#26163c,#17101f);border:1px solid #8152a5}.rl-tip-heading,.rl-tip-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.rl-tip-heading h2{margin:0}.rl-tip-totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.rl-tip-totals div{padding:12px;background:#100a19;border-radius:12px}.rl-tip-totals span,.rl-tip-row span{font-size:12px;color:#c5b4d6}.rl-tip-totals strong{display:block;font-size:clamp(19px,4vw,29px);color:#baf6ca;overflow-wrap:anywhere}.rl-tip-row{border-top:1px solid #513b62;padding:10px 0}.rl-tip-row strong{color:#baf6ca;white-space:nowrap}</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
@@ -365,9 +375,8 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <nav class="desktop-dj-tabs" aria-label="DJ dashboard views">
   <button type="button" data-desktop-tab="overview" aria-pressed="true">Overview</button>
   <button type="button" data-desktop-tab="requests" aria-pressed="false">Requests</button>
-  <button type="button" data-desktop-tab="sets" aria-pressed="false">Venue sets</button>
+  <button type="button" data-desktop-tab="schedule" aria-pressed="false">Schedule</button>
   <button type="button" data-desktop-tab="profile" aria-pressed="false">Profile &amp; QR</button>
-  <button type="button" data-desktop-tab="bookings" aria-pressed="false">Bookings</button>
   <button type="button" data-desktop-tab="tips" aria-pressed="false">Payments</button>
   <button type="button" data-desktop-tab="settings" aria-pressed="false">Settings</button>
 </nav>
@@ -375,13 +384,9 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <nav class="dj-mobile-tools" aria-label="DJ tools">
   <button type="button" data-desktop-open="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.7"/><rect x="13" y="3" width="8" height="8" rx="1.7"/><rect x="3" y="13" width="8" height="8" rx="1.7"/><rect x="13" y="13" width="8" height="8" rx="1.7"/></svg><span>Dashboard</span></button>
   <button type="button" data-desktop-open="tips" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-13 5h3"/></svg><span>Payments</span></button>
-  <button type="button" data-desktop-open="sets" aria-pressed="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s7-5.2 7-12a7 7 0 0 0-14 0c0 6.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-    <span>Venue Sets</span>
-  </button>
-  <button type="button" data-desktop-open="bookings" aria-pressed="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-4"/></svg>
-    <span>Bookings</span>
+  <button type="button" data-desktop-open="schedule" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h2m3 0h1M7 17h2m3 0h2"/></svg>
+    <span>Schedule</span>
   </button>
   <button type="button" data-desktop-open="settings" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
@@ -484,7 +489,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <div id="djOverviewMetrics"></div>
   </section>
   <section class="panel dj-overview-card">
-    <div class="dj-overview-heading"><span class="dj-overview-icon" aria-hidden="true">▦</span><div><h2>Upcoming bookings</h2><p>Your bookings and venue sets</p></div><button class="btn" type="button" data-desktop-open="bookings">Manage ›</button></div>
+    <div class="dj-overview-heading"><span class="dj-overview-icon" aria-hidden="true">▦</span><div><h2>Upcoming bookings</h2><p>Your bookings and venue sets</p></div><button class="btn" type="button" data-desktop-open="schedule">Manage ›</button></div>
     <div id="djOverviewSets" class="dj-overview-list"><p class="small">Loading venue sets…</p></div>
     <button class="dj-overview-link" type="button" data-desktop-open="bookings" id="djOverviewBookings">View booking inquiries ›</button>
   </section>
@@ -500,8 +505,22 @@ window.addEventListener('beforeinstallprompt', function(event) {
   <button type="button" class="btn" data-desktop-open="profile">Edit your public profile <span aria-hidden="true">›</span></button>
   <button type="button" class="btn" data-desktop-open="tips">Activate Apple Pay &amp; Google Pay <span aria-hidden="true">›</span></button>
 </section>
-<section class="panel tonight-panel dj-workspace-sets" data-desktop-view="sets" aria-labelledby="playingTonightTitle">
-  <h2 id="playingTonightTitle">Playing tonight</h2>
+<section class="panel dj-schedule-hub" data-desktop-view="schedule" aria-labelledby="djScheduleHubTitle">
+  <div class="eyebrow">DJ WORKSPACE</div>
+  <h2 id="djScheduleHubTitle">MY SCHEDULE</h2>
+  <p class="small">All your bookings and venue sets, in one place.</p>
+  <div class="dj-schedule-filters" role="group" aria-label="Filter schedule">
+    <button type="button" data-schedule-filter="all" aria-pressed="true">All events</button>
+    <button type="button" data-schedule-filter="sets" aria-pressed="false">Venue Sets</button>
+    <button type="button" data-schedule-filter="bookings" aria-pressed="false">Bookings</button>
+  </div>
+  <div id="djScheduleCombined">
+    <h3>Upcoming events</h3>
+    <div id="djScheduleCombinedList" class="dj-overview-list"><p class="small">Loading your schedule…</p></div>
+  </div>
+</section>
+<section class="panel tonight-panel dj-workspace-sets" data-desktop-view="schedule" data-schedule-kind="sets" aria-labelledby="playingTonightTitle">
+  <h2 id="playingTonightTitle">Venue Sets</h2><p class="small">Post a public venue appearance or manage your current set.</p>
   <form id="tonightSearchForm">
     <label for="tonightSearch">Find your venue</label>
     <div class="tonight-search-row">
@@ -585,12 +604,12 @@ window.addEventListener('beforeinstallprompt', function(event) {
     <button class="primary">Verify recovery contact</button>
   </form>
   <p id="recoverySetupStatus" role="status"></p>
-</details><section class="panel dj-schedule" data-desktop-view="bookings" aria-labelledby="scheduleTitle">
+</details><section class="panel dj-schedule" data-desktop-view="schedule" data-schedule-kind="bookings" aria-labelledby="scheduleTitle">
 <div class="schedule-head"><div><div class="eyebrow">DJ WORKSPACE</div><h2 id="scheduleTitle">MY BOOKINGS</h2><p>Your schedule. Your control.</p></div><div class="schedule-actions"><button type="button" class="primary" id="scheduleAdd">＋ Add booking</button><button type="button" class="btn" id="scheduleSync">Sync calendar</button></div></div>
 <div class="schedule-connect" id="scheduleConnect" hidden><div class="eyebrow">CONNECT YOUR CALENDAR</div><button type="button" class="btn schedule-provider" id="scheduleApple"><span class="schedule-provider-icon">▦</span><span><strong>Apple Calendar</strong><small>Device sync requires the native app</small></span><span>›</span></button><button type="button" class="btn schedule-provider" id="scheduleGoogle"><span class="schedule-provider-icon">G</span><span><strong>Google Calendar</strong><small>Select events to import</small></span><span>›</span></button><p id="scheduleConnectStatus" role="status" class="small"></p><form id="scheduleImport" hidden><p class="small">Select events from your primary calendar for the next 90 days. Everything you import starts private.</p><div id="scheduleChoices"></div><button class="primary" type="submit">Import selected bookings</button></form></div>
 <form id="scheduleForm" hidden><h3 id="scheduleFormTitle">New booking</h3><label for="scheduleName">Event name (private)</label><input id="scheduleName" maxlength="120" required><div class="schedule-dates"><div><label for="scheduleStart">Start</label><input id="scheduleStart" type="datetime-local" required></div><div><label for="scheduleEnd">End</label><input id="scheduleEnd" type="datetime-local" required></div></div><label for="scheduleLocation">Venue or address (private)</label><div class="schedule-map-row"><input id="scheduleLocation" maxlength="240" placeholder="Venue name or address"><button type="button" class="btn" id="scheduleMap">Find venue</button></div><div id="schedulePlaces"></div><label for="scheduleNotes">Private notes</label><textarea id="scheduleNotes" maxlength="1000"></textarea><label for="scheduleVisibility">Booking visibility</label><select id="scheduleVisibility"><option value="private">🔒 Private — only you</option><option value="public">🌐 Public — DJ profile</option></select><div id="schedulePublicFields" hidden><p class="small">Guests see only the date and the details you explicitly choose below. Your private event name, address and notes never appear automatically.</p><label for="schedulePublicTitle">Guest-facing event name</label><input id="schedulePublicTitle" maxlength="120"><label for="schedulePublicLocation">Public venue / city (optional)</label><input id="schedulePublicLocation" maxlength="240"><label class="schedule-check"><input type="checkbox" id="scheduleShowTime"> Show start and end times to guests</label></div><div class="schedule-actions"><button class="primary" type="submit">Save booking</button><button class="btn" type="button" id="scheduleCancel">Cancel</button></div></form>
 <p id="scheduleStatus" class="small" role="status"></p><div class="schedule-list-head"><h3>Upcoming bookings</h3><button type="button" class="btn" id="scheduleHistory">Show past</button></div><div id="scheduleList"><p class="small">Loading bookings…</p></div>
-</section><div class="panel" data-desktop-view="bookings"><h2>Booking inquiries</h2><div id="bookings"></div></div><div class="panel dj-workspace-announcements" data-desktop-view="overview"><h2>Announcements</h2><div id="djAnnouncements"></div></div><section class="panel dj-workspace-queue" data-desktop-view="overview requests" aria-labelledby="djQueueTitle">
+</section><div class="panel" data-desktop-view="schedule" data-schedule-kind="bookings"><h2>Booking inquiries</h2><div id="bookings"></div></div><div class="panel dj-workspace-announcements" data-desktop-view="overview"><h2>Announcements</h2><div id="djAnnouncements"></div></div><section class="panel dj-workspace-queue" data-desktop-view="overview requests" aria-labelledby="djQueueTitle">
   <div class="dj-queue-kicker"><span aria-hidden="true"></span> DJ WORKSPACE</div>
   <h2 id="djQueueTitle">Guest Queue</h2>
   <div class="dj-queue-filters" role="group" aria-label="Filter guest requests">
@@ -2420,7 +2439,7 @@ function renderPublic(dj) {
   if (tiles.childElementCount) section.append(tiles);
   card.append(section);
 }
-async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=confirmed-tips" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=setup-confirm-v2" defer></script>
