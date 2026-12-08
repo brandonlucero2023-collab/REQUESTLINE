@@ -104,7 +104,7 @@
       for(const v of found){const item=make('div',null,'schedule-place');const pick=make('button',v.name+' · '+v.address,'btn');pick.type='button';pick.onclick=()=>{el('scheduleLocation').value=[v.name,v.address].filter(Boolean).join(', ');box.replaceChildren();box.append(make('p','Location selected. Save your booking to keep it.','small'));if(/^[a-f0-9]{48}$/.test(v.id)){if(!directory.some(d=>d.id===v.id))directory.push(v);const e={start:new Date(el('scheduleStart').value).getTime(),end:new Date(el('scheduleEnd').value).getTime()};venueActions(box,e,v);}else if(x.provider==='google'){box.append(link('View Maps venue / register on REQUESTLINE','/venues?place='+encodeURIComponent(v.id)));}};item.append(pick);box.append(item);}
     }catch(e){box.textContent=e.message;}finally{b.disabled=false;}
   };
-  el('scheduleSync').onclick=()=>{el('scheduleConnect').hidden=!el('scheduleConnect').hidden;};
+  // Calendar sync now opens its dedicated Schedule category through the workspace navigation.
   el('scheduleApple').onclick=()=>{conn.textContent='Direct Apple device calendar access requires the future native app. You can add an Apple Calendar event manually today.';};
   const googleButton=el('scheduleGoogle');
   async function receiveToken(result){
