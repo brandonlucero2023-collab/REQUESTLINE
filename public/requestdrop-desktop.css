@@ -1,0 +1,98 @@
+/* REQUESTDROP desktop layout — loaded exclusively at widths >= 960px. */
+@media (min-width:960px) {
+  body.home main:has(> .home-landing > #landingStage:not([hidden])),
+  body.home main:has(> #auth:not(.hidden)) {
+    width:calc(100% - 64px);max-width:1440px;margin:24px auto 40px;
+    padding:24px clamp(24px,3vw,44px) 36px;
+    border:1px solid #382342;border-radius:22px;
+    background:linear-gradient(155deg,#100b15,#080609 65%);
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
+    grid-template-columns:minmax(120px,1fr) minmax(0,440px) minmax(120px,1fr);
+    gap:16px;align-items:center;margin:0 0 22px;padding:0 0 14px;
+    border-bottom:1px solid #382342;
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {
+    grid-column:2;grid-row:1;width:100%;max-width:400px;
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {
+    grid-column:1;grid-row:1;justify-self:start;
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {
+    grid-column:3;grid-row:1;justify-self:end;
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {
+    min-width:132px;padding:12px 20px;font-size:13px;
+  }
+  body.home .home-landing {
+    grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
+    grid-template-areas:'hero scan' 'hero tools' 'benefits benefits';
+    grid-template-rows:auto 1fr auto;gap:18px;align-items:stretch;
+  }
+  .home-landing #landingStage {grid-area:hero;min-width:0;min-height:460px;padding:36px;justify-content:flex-end;}
+  .home-landing .guest-home-hero .home-slide :is(h1,h2) {font-size:clamp(38px,4vw,60px);line-height:1.03;}
+  .home-landing .guest-home-hero .home-slide p {max-width:48ch;font-size:16px;line-height:1.6;}
+  .home-landing .home-scan-card {grid-area:scan;min-width:0;min-height:0;margin:0;padding:24px;display:flex;flex-direction:column;justify-content:center;}
+  body.home .home-landing .guest-tools {grid-area:tools;min-width:0;margin:0;padding:24px;}
+  .home-landing .guest-tool-tabs {gap:6px;}
+  .home-landing .guest-tool-tabs button {font-size:13px;line-height:1.3;min-width:0;overflow-wrap:anywhere;}
+  body.home .home-landing .home-benefits {grid-area:benefits;min-width:0;margin:0;}
+  #auth:not(.hidden) {max-width:1120px;margin:0 auto;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:24px;}
+  #auth .dj-auth-card {min-width:0;padding:clamp(24px,3vw,40px);}
+  #auth .dj-auth-visual {min-width:0;min-height:430px;}
+  body.home.signed-in-dj main {width:calc(100% - 48px);max-width:1600px;margin:0 auto;padding:18px 0 56px;}
+  body.home.signed-in-dj .home-menu-header {margin-bottom:18px;padding-inline:54px;}
+  body.home.signed-in-dj .home-menu-header .brand-lockup {width:clamp(240px,26vw,380px);}
+  .signed-in-dj #dashboard:not(.hidden) {
+    display:grid;grid-template-columns:clamp(162px,15vw,214px) minmax(0,1fr);
+    grid-template-areas:'top top' 'nav content';gap:16px;align-items:start;
+  }
+  .signed-in-dj #dashboard > .desktop-dj-bar {
+    grid-area:top;min-width:0;margin:0;padding:18px 24px;border-radius:16px;
+    background:linear-gradient(105deg,#21132a,#130d1a);
+  }
+  #dashboard > .desktop-dj-bar .desktop-dj-title h1 {font-size:clamp(23px,2.3vw,34px);line-height:1.2;}
+  .signed-in-dj #dashboard > .desktop-dj-tabs {
+    grid-area:nav;position:sticky;top:16px;display:flex;flex-direction:column;align-items:stretch;
+    justify-content:flex-start;gap:5px;min-width:0;margin:0;padding:12px;
+    border:1px solid #51345f;border-radius:16px;background:#120c19;
+    max-height:calc(100vh - 32px);overflow-y:auto;
+  }
+  #dashboard > .desktop-dj-tabs::before {content:'DJ WORKSPACE';color:#b99cc9;font-size:10px;font-weight:750;letter-spacing:.14em;padding:9px 10px 12px;}
+  #dashboard > .desktop-dj-tabs button {min-width:0;width:100%;min-height:46px;text-align:left;padding:10px 13px;font-size:14px;white-space:normal;overflow-wrap:anywhere;border-radius:9px;}
+  #dashboard > .desktop-dj-tabs button[aria-pressed="true"] {background:#30203d;border-color:#8b58a3;box-shadow:inset 3px 0 #e0a5f5;}
+  #dashboard .rd-dashboard-content {display:block;grid-area:content;min-width:0;width:100%;}
+  #dashboard .rd-dashboard-content > :not([hidden]):not(.hidden) {min-width:0;max-width:100%;}
+  #dashboard .rd-dashboard-content > .dj-mobile-tools,#dashboard .rd-dashboard-content > .dj-mobile-nav {display:none;}
+  #dashboard .rd-dashboard-content > #djInstallButton {margin:0 0 14px;}
+  .signed-in-dj #dashboard .dj-workspace {min-width:0;gap:16px;grid-template-columns:minmax(0,1fr);}
+  .signed-in-dj #dashboard .dj-workspace.dj-overview-arranged {grid-template-columns:minmax(0,1fr) minmax(220px,.42fr);grid-template-areas:none;grid-template-rows:auto;}
+  #dashboard .dj-overview-column {min-width:0;gap:16px;}
+  #dashboard .dj-overview-arranged .dj-overview-extra {gap:12px;}
+  #dashboard .dj-workspace > .panel,#dashboard .dj-overview-column > .panel {min-width:0;overflow-wrap:anywhere;}
+  .signed-in-dj #dashboard .dj-workspace[data-desktop-current="profile"] {grid-template-columns:minmax(230px,.72fr) minmax(0,1fr);}
+  .signed-in-dj #dashboard .dj-workspace[data-desktop-current="settings"] {grid-template-columns:minmax(0,1fr);}
+  #dashboard #rlSettingsList {width:100%;max-width:900px;}
+  #dashboard .dj-workspace[data-desktop-current="schedule"] .tonight-panel,#dashboard .dj-workspace[data-desktop-current="tips"] .tip-card {max-width:none;}
+  #dashboard .dj-schedule-filters button {font-size:14px;}
+  body.home main:has(> #guest:not(.hidden)) {width:calc(100% - 64px);max-width:1000px;padding:24px 0 48px;}
+  #guest .guest-profile-card {padding:clamp(22px,3vw,34px);}
+  #guest .guest-profile-identity {align-items:center;}
+  #guest .guest-request-tabs {gap:12px;}
+  #guest .guest-contact-grid {grid-template-columns:repeat(auto-fit,minmax(125px,1fr));}
+  body.venue-page main {width:calc(100% - 64px);max-width:1120px;padding:26px 0 48px;}
+  body.venue-page main > header {margin:0 0 22px;}
+  .venue-page .venue-card,.venue-page .venue-guide {padding:24px;min-width:0;}
+  .venue-page .venue-browse-rows {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;}
+  .venue-page .venue-browse-row {min-width:0;overflow-wrap:anywhere;}
+  .venue-page .venue-map {min-height:340px;}
+  @media (max-width:1199px) {
+    .signed-in-dj #dashboard .dj-workspace.dj-overview-arranged {grid-template-columns:minmax(0,1fr);}
+    #dashboard .dj-overview-arranged .dj-overview-extra {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .home-landing #landingStage {padding:26px;min-height:420px;}
+    .home-landing .home-scan-card,body.home .home-landing .guest-tools {padding:18px;}
+  }
+  @media (min-width:1400px) {
+    .signed-in-dj #dashboard .dj-workspace.dj-overview-arranged {grid-template-columns:minmax(0,1fr) minmax(270px,.45fr);}
+  }
+}
