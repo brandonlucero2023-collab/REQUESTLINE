@@ -172,6 +172,39 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <style>
 .rl-payments-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-color:#9e64c0}
 .rl-payments-overview p{margin:4px 0 0}
+
+#rlSettingsList[data-desktop-hidden]{display:none!important}
+#rlSettingsList{grid-column:1/-1;width:100%;max-width:760px;margin:0 auto 18px;min-width:0}
+#rlSettingsList .rl-settings-heading{padding:4px 4px 12px}
+#rlSettingsList .rl-settings-heading h2{font-size:clamp(23px,5vw,30px);margin:0 0 4px;letter-spacing:-.025em}
+#rlSettingsList .rl-settings-heading p{font-size:13px;margin:0;color:#bda8cf}
+#rlSettingsList .rl-settings-stack{display:grid;gap:8px}
+#rlSettingsList details.rl-settings-row{display:block!important;min-width:0;margin:0!important;padding:0!important;border:1px solid #5e3d77!important;border-radius:15px!important;background:linear-gradient(135deg,#21152c,#15101e)!important;box-shadow:none!important;overflow:hidden}
+#rlSettingsList details.rl-settings-row[open]{border-color:#9d64c4!important}
+#rlSettingsList .rl-settings-row>summary{display:flex!important;align-items:center;gap:12px;min-height:68px;cursor:pointer;list-style:none;padding:12px 14px!important;box-sizing:border-box;color:#f5eaff;font-weight:600;line-height:1.3}
+#rlSettingsList .rl-settings-row>summary::-webkit-details-marker{display:none}
+#rlSettingsList .rl-settings-row>summary::marker{content:''}
+#rlSettingsList .rl-settings-row>summary:focus-visible{outline:2px solid #dfacff;outline-offset:-4px}
+#rlSettingsList .rl-settings-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;background:#3a2350;border:1px solid #67488a;border-radius:11px;color:#e1b9ff}
+#rlSettingsList .rl-settings-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#rlSettingsList .rl-settings-copy{flex:1;min-width:0;text-align:left}
+#rlSettingsList .rl-settings-copy strong{display:block;font-size:15px;color:#f5eaff;font-weight:700}
+#rlSettingsList .rl-settings-copy small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:#c2aecf;overflow-wrap:anywhere}
+#rlSettingsList .rl-settings-copy small[data-ready]{color:#a3e8b7}
+#rlSettingsList .rl-settings-chevron{color:#d4acee;font-size:24px;line-height:1;transition:transform .16s;flex:none}
+#rlSettingsList .rl-settings-row[open]>summary .rl-settings-chevron{transform:rotate(90deg)}
+#rlSettingsList .rl-settings-content{border-top:1px solid #503260;padding:10px 14px 14px;min-width:0}
+#rlSettingsList .rl-settings-content>.panel,#rlSettingsList .rl-settings-content>#djAvailability{box-shadow:none!important;background:transparent!important;border:0!important;padding:10px 0!important;margin:0!important;max-width:none!important;min-width:0}
+#rlSettingsList .rl-settings-content>.panel+.panel{border-top:1px solid #513963!important}
+#rlSettingsList .rl-settings-content h2{font-size:17px;margin:4px 0 8px}
+#rlSettingsList .rl-settings-content #djPhoneAlerts{margin:0!important;padding:8px 0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#rlSettingsList .rl-settings-content #djPhoneAlerts .dj-banner-example{display:none}
+#rlSettingsList .rl-settings-content #djPhoneAlerts .dj-phone-alert-layout{display:block}
+#rlSettingsList .rl-settings-content #djPhoneAlerts .dj-phone-alert-controls{max-width:none;width:100%}
+#rlSettingsList .rl-settings-content .rl-connect-wallets{margin:10px 0}
+#rlSettingsList #rlSettingsPaymentShortcut[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#rlSettingsList .rl-settings-chevron{transition:none}}
+
 #djWorkspace:not([data-desktop-current="profile"]) .dj-workspace-qr,#djWorkspace .dj-workspace-qr[data-desktop-hidden]{display:none!important}
 #rlPaymentLinksCard[data-desktop-hidden]{display:none!important}
 #rlPaymentLinksCard .rl-other-payments{margin-top:12px}
@@ -1704,13 +1737,14 @@ const tippingNoticeShown=new Set();
 function movePaymentSetup(active){
   const card=$('rlPaymentSetupCard'),workspace=$('djWorkspace');
   card.dataset.desktopView=active?'settings':'tips';
+  if(window.rlPlacePaymentSettings)window.rlPlacePaymentSettings(active);
   card.toggleAttribute('data-desktop-hidden',card.dataset.desktopView!==workspace.dataset.desktopCurrent);
   $('rlPaymentSetupOverview').hidden=active;
   $('rlPaymentQuickAction').hidden=active;
   $('rlManageTipping').hidden=!active;
   $('rlPaymentSetupTitle').textContent=active?'Payment settings':'Get paid. Keep playing.';
   $('rlPaymentSetupEyebrow').textContent=active?'PAYMENTS':'GET TIPPED';
-  $('rlPaymentSetupIntro').textContent=active?'Your secure tipping setup is complete. Manage your payment methods below.':'One button. One secure setup. Get tipped directly.';
+  $('rlPaymentSetupIntro').textContent=active?'Your secure tipping setup is complete. Edit your personal payment links in the Payments tab.':'One button. One secure setup. Get tipped directly.';
   card.querySelector('.rl-connect-steps').hidden=active;
   if(!current?.id)return;
   const key='requestline.tipping-confirmed.'+current.id;
@@ -2482,7 +2516,90 @@ function renderPublic(dj) {
   if (tiles.childElementCount) section.append(tiles);
   card.append(section);
 }
-async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=a.title+' — '+a.message;box.append(p)}if(!x.announcements.length)box.textContent='No announcements'}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script>
+(function(){
+  const workspace=document.getElementById('djWorkspace');
+  const dashboard=document.getElementById('dashboard');
+  const q=(selector)=>workspace.querySelector(selector);
+  const name=q('#editName')?.closest('.panel');
+  const username=q('#usernameTitle')?.closest('.panel');
+  const availability=q('#djAvailability'),phone=q('#djPhoneAlertsSettings');
+  const sound=q('#djSoundSettingsTitle')?.closest('.panel');
+  const home=q('#djInstallHelpTitle')?.closest('.panel');
+  const account=q('[aria-label="Account and QR tools"]');
+  const recovery=q('#recoverySettings'),payment=q('#rlPaymentSetupCard');
+  if(![name,username,availability,phone,sound,home,account,recovery,payment].every(Boolean))return;
+  const marker=document.createComment('payment setup original position');
+  payment.before(marker);
+  const list=document.createElement('section');list.id='rlSettingsList';list.dataset.desktopView='settings';
+  list.setAttribute('aria-label','DJ settings');
+  list.innerHTML='<div class="rl-settings-heading"><h2>Settings</h2><p>Manage your account and DJ preferences.</p></div><div class="rl-settings-stack"></div>';
+  name.before(list);
+  const stack=list.querySelector('.rl-settings-stack');
+  const icons={
+    profile:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+    status:'<circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/>',
+    notifications:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/>',
+    payments:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/>',
+    home:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',
+    security:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+    tools:'<path d="M3 5h7v7H3zm11 0h7v7h-7zM3 16h7v5H3zm11 0h7v5h-7z"/>'
+  };
+  const rows={};
+  function group(id,title,subtitle,children,existing){
+    const row=existing||document.createElement('details');row.className='rl-settings-row';row.id=existing?'recoverySettings':'rlSettings-'+id;
+    row.open=false;
+    let summary=row.querySelector(':scope > summary');
+    if(!summary){summary=document.createElement('summary');row.prepend(summary);}
+    summary.innerHTML='<span class="rl-settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24">'+icons[id]+'</svg></span><span class="rl-settings-copy"><strong>'+title+'</strong><small>'+subtitle+'</small></span><span class="rl-settings-chevron" aria-hidden="true">›</span>';
+    const content=document.createElement('div');content.className='rl-settings-content';
+    if(existing){for(const node of [...row.childNodes])if(node!==summary)content.append(node);}
+    else for(const node of children)content.append(node);
+    row.append(content);stack.append(row);rows[id]={row,content,subtitle:summary.querySelector('small')};
+    row.addEventListener('toggle',()=>{if(row.open)for(const other of Object.values(rows))if(other.row!==row)other.row.open=false;});
+    return content;
+  }
+  group('profile','DJ profile','DJ name & public username',[name,username]);
+  group('status','DJ status','Manage request availability',[availability]);
+  group('notifications','Notifications','Phone banners, text & sound alerts',[phone,sound]);
+  const paymentContent=group('payments','Payment settings','Apple Pay, Google Pay & Stripe',[]);
+  const shortcut=document.createElement('button');shortcut.id='rlSettingsPaymentShortcut';shortcut.type='button';shortcut.className='btn';shortcut.dataset.desktopOpen='tips';shortcut.textContent='Open Payments ›';paymentContent.append(shortcut);
+  group('home','Home Screen & app','Installation guide',[home]);
+  group('security','Sign-in & recovery','Email, phone & account protection',[],recovery);
+  group('tools','Account & QR tools','Copy link, print QR & sign out',[account]);
+  function status(id,value,ready=false){
+    const el=rows[id].subtitle;
+    if(el.textContent!==value)el.textContent=value;
+    el.toggleAttribute('data-ready',ready);
+  }
+  function updateStatuses(){
+    const availabilityText=document.getElementById('djAvailabilityBadge').textContent.trim();
+    if(availabilityText)status('status',availabilityText,availabilityText.includes('Accepting requests'));
+    const enabled=!document.getElementById('djPushEnabledBadge').hidden;
+    status('notifications',enabled?'Phone banners enabled on this device':'Phone banners, text & sound alerts',enabled);
+    const installed=!document.getElementById('djHomeScreenInstalledBadge').hidden;
+    status('home',installed?'Added to Home Screen':'Installation guide',installed);
+  }
+  window.rlPlacePaymentSettings=function(active){
+    if(active){if(payment.parentElement!==paymentContent)paymentContent.prepend(payment);}
+    else if(payment.parentElement===paymentContent)marker.after(payment);
+    shortcut.hidden=active;
+    status('payments',active?'Tipping active':'Apple Pay, Google Pay & Stripe',active);
+  };
+  for(const id of ['djAvailabilityBadge','djPushEnabledBadge','djHomeScreenInstalledBadge']){
+    new MutationObserver(updateStatuses).observe(document.getElementById(id),{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden']});
+  }
+  updateStatuses();
+  dashboard.addEventListener('click',event=>{
+    const target=event.target.closest('[data-setup-settings],#rlManageTipping,#djTextSetup');
+    if(!target)return;
+    const map={djPaymentsMoved:'payments',djPhoneAlertsMoved:'notifications',djHomeScreenMoved:'home'};
+    const id=target.id==='rlManageTipping'?'payments':target.id==='djTextSetup'?'security':map[target.dataset.setupSettings];
+    if(id)rows[id].row.open=true;
+  });
+  new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')for(const {row} of Object.values(rows))row.open=false;}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
+})();
+</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=persistent-device-v4" defer></script>
