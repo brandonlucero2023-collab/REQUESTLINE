@@ -44,6 +44,9 @@
     pushToggle.textContent = enabled ? 'Turn off live phone pop-ups' : 'Enable live phone pop-ups';
     testButton.hidden = !enabled;
     pushEnabled = enabled;
+    const badge = $('djPushEnabledBadge');
+    if (badge) badge.hidden = !enabled;
+    if (!enabled && $('djPhoneAlertsMoved')) $('djPhoneAlertsMoved').hidden = true;
     placePhoneCard();
   }
   function renderText(settings) {
@@ -136,11 +139,8 @@
       saveOwner(current.id);
       renderPush(true);
       pushStatus.textContent = 'Phone banners are on. Send a test to check delivery.';
-      const notice = $('djPhoneAlertsMoved');
-      if (notice && workspace?.dataset.desktopCurrent !== 'settings') {
-        notice.hidden = false;
-        setTimeout(() => { notice.hidden = true; }, 6500);
-      }
+      if (typeof window.requestlineSetupNotice === 'function') window.requestlineSetupNotice('phone');
+      else if ($('djPhoneAlertsMoved')) $('djPhoneAlertsMoved').hidden = false;
     } catch (error) {
       pushStatus.textContent = Notification.permission === 'denied'
         ? 'Notifications are blocked. Allow REQUESTLINE in your device’s notification settings and try again.'
