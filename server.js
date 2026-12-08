@@ -842,7 +842,10 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
   }
 }
 if (method === 'GET' && p === '/api/me/phone-alerts') {
-  return send(res, 200, {text: djTextState(d)});
+  let pushRegistered = null;
+  try { pushRegistered = await phonePush.hasSubscription(d.id); }
+  catch (error) { console.warn('REQUESTLINE: notification registration status unavailable'); }
+  return send(res, 200, {text: djTextState(d), pushRegistered});
 }
 if (method === 'GET' && p === '/api/me/phone-push/key') {
   return send(res, 200, {publicKey: await phonePush.publicKey()});
