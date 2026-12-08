@@ -5,7 +5,7 @@ const queueUrl = '/?view=dj&tab=requests';
 self.addEventListener('push', event => {
   let message = {};
   try { message = event.data?.json() || {}; } catch {}
-  event.waitUntil(self.registration.showNotification(message.title || 'REQUESTLINE', {
+  event.waitUntil(self.registration.showNotification(message.title || 'REQUESTDROP', {
     body: message.body || 'Open your DJ dashboard for an update.',
     icon: '/requestline-icon-192.png',
     data: {url: message.kind === 'tip' ? '/?view=dj&tab=tips' : queueUrl}

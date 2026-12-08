@@ -47,7 +47,7 @@ if ! use_node_22 "$runtime_dir/bin/node" "$portable_npm" &&
    ! use_node_22 "$(command -v node)" "$(command -v npm)"; then
   if [ -e "$runtime_dir" ] || ! install_portable_node ||
      ! use_node_22 "$runtime_dir/bin/node" "$portable_npm"; then
-    echo "Node.js 22 could not start on this Mac. Send the message above to REQUESTLINE support."
+    echo "Node.js 22 could not start on this Mac. Send the message above to REQUESTDROP support."
     exit 1
   fi
 fi

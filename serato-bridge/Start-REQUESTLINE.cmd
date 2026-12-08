@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 node -e "process.exit(Number(process.versions.node.split('.')[0]) < 22 ? 1 : 0)" >nul 2>nul
 if errorlevel 1 (
-  echo Install Node.js 22 using the link on REQUESTLINE Companion Setup, then reopen this launcher.
+  echo Install Node.js 22 using the link on REQUESTDROP Companion Setup, then reopen this launcher.
   pause
   exit /b 1
 )

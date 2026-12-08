@@ -1,4 +1,4 @@
-# REQUESTLINE v2 — runnable multi-DJ MVP
+# REQUESTDROP v2 — runnable multi-DJ MVP
 
 ## Run locally
 Requires Node.js 18+.
@@ -25,13 +25,13 @@ before Serato DJ Pro. The Mac launcher can download and verify a portable
 Node.js 22 runtime. Windows requires an existing Node.js 22 installation.
 The companion listens for local
 playhead and channel fader updates. It sends only the selected track title and
-artist to REQUESTLINE. The ZIP contains a DJ-specific bridge credential and
+artist to REQUESTDROP. The ZIP contains a DJ-specific bridge credential and
 must stay private.
 
 On Mac, close the manual bridge window and run
-`Enable-REQUESTLINE-Background.command` once. The companion runs under your Mac
+`Enable-REQUESTDROP-Background.command` once. The companion runs under your Mac
 account at login. Open Serato after setup. Run
-`Disable-REQUESTLINE-Background.command` to stop the agent and remove its login
+`Disable-REQUESTDROP-Background.command` to stop the agent and remove its login
 entry. Background output is in
 `~/Library/Application Support/REQUESTLINE/Serato Companion/companion.log`.
 
@@ -87,7 +87,7 @@ is ready, add the Stripe-hosted checkout URLs as Render environment variables
 
 ## California venue search
 
-For in-app Google Maps results, enable **Places API (New)** in the Google Cloud project and set a server-side `GOOGLE_PLACES_API_KEY` in the Render service. Restrict the key to Places API and configure a Google Cloud quota appropriate for the app. The venue search uses Text Search (New) and returns only places with California and U.S. address components. Google Maps search links work without a key. REQUESTLINE stores a linked Google place ID when a DJ registers it alongside venue details they supply.
+For in-app Google Maps results, enable **Places API (New)** in the Google Cloud project and set a server-side `GOOGLE_PLACES_API_KEY` in the Render service. Restrict the key to Places API and configure a Google Cloud quota appropriate for the app. The venue search uses Text Search (New) and returns only places with California and U.S. address components. Google Maps search links work without a key. REQUESTDROP stores a linked Google place ID when a DJ registers it alongside venue details they supply.
 
 ### Optional song request and birthday SMS alerts
 
@@ -95,7 +95,7 @@ Add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_MESSAGING_SERVICE_SID`
 to the Render service environment. Use a Twilio Messaging Service with a sender
 approved for US SMS and STOP handling enabled. Keep these values in Render,
 never in the repository. Guests see the optional mobile number field once SMS is
-configured. REQUESTLINE submits one message when the DJ accepts an opted-in
+configured. REQUESTDROP submits one message when the DJ accepts an opted-in
 request within 24 hours. Twilio's API acceptance confirms submission, while the
 provider's message logs show delivery.
 
@@ -103,7 +103,7 @@ provider's message logs show delivery.
 
 For email recovery with Brevo, verify a sender address in Brevo and add
 `BREVO_API_KEY` and `REQUESTLINE_RECOVERY_BREVO_SENDER` (the verified email
-address) in Render's Environment panel. REQUESTLINE sends via Brevo's HTTPS API.
+address) in Render's Environment panel. REQUESTDROP sends via Brevo's HTTPS API.
 Brevo may substitute its own sending domain for a Gmail or other free address.
 
 If the two Brevo settings are absent or incomplete, email recovery can use
@@ -126,9 +126,9 @@ Set these Render environment variables:
 
 - `REQUESTLINE_STRIPE_TIP_WEBHOOK_SECRET`: the endpoint's signing secret
 - `REQUESTLINE_STRIPE_TIP_LINK_ID`: the dedicated tip link's `plink_…` identifier
-- `REQUESTLINE_STRIPE_TIP_DJ`: the REQUESTLINE DJ handle that receives those alerts
+- `REQUESTLINE_STRIPE_TIP_DJ`: the REQUESTDROP DJ handle that receives those alerts
 
 One configured tip link maps to one DJ. The server checks Stripe's signature
 and records one alert per paid live checkout for that link. Other Stripe links
-and external wallet links do not generate REQUESTLINE tip alerts. The DJ
+and external wallet links do not generate REQUESTDROP tip alerts. The DJ
 dashboard shows new confirmations while open and uses its existing alert sound setting.

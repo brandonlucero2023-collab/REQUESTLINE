@@ -67,7 +67,7 @@
           location.assign(target);
           return;
         }
-        status.textContent = 'Point at a REQUESTLINE QR code, or close the camera and find your location.';
+        status.textContent = 'Point at a REQUESTDROP QR code, or close the camera and find your location.';
       }
     }
     timer = setTimeout(() => scan(readQr, version, action), 180);
@@ -93,7 +93,7 @@
       await video.play();
       const readQr = await loadDecoder();
       if (version !== attempt || !dialog.open) return;
-      status.textContent = 'Point your camera at the REQUESTLINE QR code.';
+      status.textContent = 'Point your camera at the REQUESTDROP QR code.';
       scan(readQr, version, action);
     } catch {
       if (version !== attempt || !dialog.open) return;

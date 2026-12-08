@@ -38,7 +38,7 @@ function notifyDJByText(dj, kind) {
   if (now - (lastDJText.get(dj.id) || 0) < 60000) return;
   lastDJText.set(dj.id, now);
   const title = kind === 'birthday' ? 'New birthday shout-out.' : 'New song request.';
-  void sendText(phone, 'REQUESTLINE: ' + title + ' Open your Guest Queue. Reply STOP to opt out.');
+  void sendText(phone, 'REQUESTDROP: ' + title + ' Open your Guest Queue. Reply STOP to opt out.');
 }
 
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
@@ -58,20 +58,20 @@ function connectAvailable() {
 async function verifyConnectCredential() {
   if (process.env.REQUESTLINE_CONNECT_ENABLED !== 'true') return;
   if (!/^(sk|rk)_live_/.test(connectApiKey)) {
-    console.warn('REQUESTLINE Connect: live secret credential missing or invalid format');
+    console.warn('REQUESTDROP Connect: live secret credential missing or invalid format');
     return;
   }
   try {
     const platform = await connectStripe('/v1/account');
     if (platform.id !== 'acct_1UiVbqCCF6otbTXY') {
-      console.warn('REQUESTLINE Connect: credential belongs to a different Stripe account');
+      console.warn('REQUESTDROP Connect: credential belongs to a different Stripe account');
       return;
     }
     await connectStripe('/v1/accounts?limit=1');
     connectCredentialVerified = true;
-    console.log('REQUESTLINE Connect: live Stripe credential verified; account read access confirmed');
+    console.log('REQUESTDROP Connect: live Stripe credential verified; account read access confirmed');
   } catch {
-    console.warn('REQUESTLINE Connect: credential or Connect account read access could not be verified');
+    console.warn('REQUESTDROP Connect: credential or Connect account read access could not be verified');
   }
 }
 async function connectStripe(endpoint, {method='GET', data, account, idempotency}={}) {
@@ -98,7 +98,7 @@ async function connectStripe(endpoint, {method='GET', data, account, idempotency
       /permission|not authorized|not allowed to access/i.test(description) ? 'permission' :
       /capabilit|controller/i.test(description) ? 'account_configuration' :
       /idempotency/i.test(description) ? 'idempotency' : 'other';
-    console.warn('REQUESTLINE Connect API:',method,operation,response.status,error.stripeCode,error.stripeRequestId,safeParam,error.stripeCategory);
+    console.warn('REQUESTDROP Connect API:',method,operation,response.status,error.stripeCode,error.stripeRequestId,safeParam,error.stripeCategory);
     throw error;
   }
   return result;
@@ -479,7 +479,7 @@ if (method === 'GET' && contactRoute) {
 
   res.writeHead(200, {
     'Content-Type': 'text/vcard; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="requestline-' + slug + '.vcf"',
+    'Content-Disposition': 'attachment; filename="requestdrop-' + slug + '.vcf"',
     'Cache-Control': 'no-store'
   });
   return res.end(fields.map(foldContactLine).join('\r\n'));
@@ -529,7 +529,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
     : slug;
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="requestline-' + filename + '-qr.pdf"',
+    'Content-Disposition': 'inline; filename="requestdrop-' + filename + '-qr.pdf"',
     'Content-Length': pdf.length,
     'Cache-Control': 'no-store'
   });
@@ -597,14 +597,14 @@ if (method === 'GET' && p === '/qr-decoder.js') {
   return fs.createReadStream(require.resolve('jsqr')).pipe(res);
 }
 
-/* REQUESTLINE home-screen web app assets. No offline caching of DJ or guest data. */
+/* REQUESTDROP home-screen web app assets. No offline caching of DJ or guest data. */
 if (method === 'GET' && p === '/requestline-push-worker.js') {
   res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache'});
   return fs.createReadStream(path.join(__dirname, 'public', 'requestline-push-worker.js')).pipe(res);
 }
 
 if (method === 'GET' && p === '/requestline.webmanifest') {
-  const manifest = {id:'/',name:'REQUESTLINE',short_name:'REQUESTLINE',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
+  const manifest = {id:'/',name:'REQUESTDROP',short_name:'REQUESTDROP',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
   res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'public, max-age=3600'});
   return res.end(JSON.stringify(manifest));
 }
@@ -627,6 +627,10 @@ if (method === 'GET' && installIconMatch) {
   return res.end(PNG.sync.write(image));
 }
 
+// Keep old artwork URLs working, but never serve the retired wordmark.
+if (method === 'GET' && ['/requestline-wordmark.jpg','/requestline-wordmark.png','/wordmark-mask.png'].includes(p)) {
+  res.writeHead(302, {'Location':'/requestline-neon.webp?v=requestdrop-globe-v2','Cache-Control':'no-store'});return res.end();
+}
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
@@ -814,7 +818,7 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
     const next=new URL(link.url);
     // Accounts v2 returns accounts.stripe.com; older hosted onboarding uses connect.stripe.com.
     if(next.protocol!=='https:'||!['accounts.stripe.com','connect.stripe.com'].includes(next.hostname)||next.username||next.password||next.port) {
-      console.warn('REQUESTLINE Connect: unexpected hosted onboarding URL origin');
+      console.warn('REQUESTDROP Connect: unexpected hosted onboarding URL origin');
       throw Error('Invalid onboarding link');
     }
     return send(res,200,{url:next.href});
@@ -828,15 +832,15 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
       if (latest && !latest.stripeConnectId && (latest.stripeConnectProfileRetry || 0) === (d.stripeConnectProfileRetry || 0)) {
         await updateConnectRecord(latest,{stripeConnectProfileRetry:(latest.stripeConnectProfileRetry || 0)+1});
       }
-      return send(res,503,{error:'REQUESTLINE must finish its Stripe Connect platform profile before DJs can activate payments. No payment was made.'});
+      return send(res,503,{error:'REQUESTDROP must finish its Stripe Connect platform profile before DJs can activate payments. No payment was made.'});
     }
     if (error.stripeStatus === 403 || ['account_create_activation_required','cannot_create_connected_account','cannot_create_new_account_rejected','account_creation_blocked_due_to_suspicious_activity','accounts_v2_access_blocked','account_creation_liability_unacknowledged','account_creation_requirement_collection_unacknowledged','permission_denied'].includes(code)) {
-      return send(res,503,{error:'Stripe has blocked account setup. REQUESTLINE support needs to resolve the platform permissions.'+(error.stripeRequestId?' Reference: '+error.stripeRequestId: '')+' No payment was made.'});
+      return send(res,503,{error:'Stripe has blocked account setup. REQUESTDROP support needs to resolve the platform permissions.'+(error.stripeRequestId?' Reference: '+error.stripeRequestId: '')+' No payment was made.'});
     }
-    console.warn('REQUESTLINE Connect: onboarding did not open',code);
+    console.warn('REQUESTDROP Connect: onboarding did not open',code);
     const reference = error.stripeRequestId ? ' Reference: '+error.stripeRequestId+'.' : '';
-    const explanation = error.stripeCategory === 'platform_registration' ? 'Stripe requires REQUESTLINE to finish Connect platform registration.' :
-      error.stripeStatus === 400 ? 'Stripe rejected the account setup details. REQUESTLINE support needs to inspect this request.' :
+    const explanation = error.stripeCategory === 'platform_registration' ? 'Stripe requires REQUESTDROP to finish Connect platform registration.' :
+      error.stripeStatus === 400 ? 'Stripe rejected the account setup details. REQUESTDROP support needs to inspect this request.' :
       'Secure setup could not open. Tap Activate again to resume.';
     return send(res,503,{error:explanation+reference+' No payment was made.'});
   }
@@ -844,7 +848,7 @@ if (p === '/api/me/connect/activate' && method === 'POST') {
 if (method === 'GET' && p === '/api/me/phone-alerts') {
   let pushRegistered = null;
   try { pushRegistered = await phonePush.hasSubscription(d.id); }
-  catch (error) { console.warn('REQUESTLINE: notification registration status unavailable'); }
+  catch (error) { console.warn('REQUESTDROP: notification registration status unavailable'); }
   return send(res, 200, {text: djTextState(d), pushRegistered});
 }
 if (method === 'GET' && p === '/api/me/phone-push/key') {
@@ -1013,7 +1017,7 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
     ]
       .map(name => {
         const mode = name.endsWith('.command') ? 0o100755 : 0o100644;
-        return [name, [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];
+        return [name.replace(/-REQUESTLINE(?=[.-])/g, '-REQUESTDROP'), [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];
       })
   );
   const bridgeKey = d.bridgeKey || token();
@@ -1025,7 +1029,7 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
   }
   res.writeHead(200, {
     'Content-Type': 'application/zip',
-    'Content-Disposition': 'attachment; filename="REQUESTLINE-Serato-Companion.zip"',
+    'Content-Disposition': 'attachment; filename="REQUESTDROP-Serato-Companion.zip"',
     'Cache-Control': 'private, no-store'
   });
   return res.end(archive);
@@ -1137,4 +1141,4 @@ async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS re
     db = nextState;
     console.log('Default-online DJ rollout applied');
   }
-  server.listen(PORT,()=>{console.log('REQUESTLINE running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+  server.listen(PORT,()=>{console.log('REQUESTDROP running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});

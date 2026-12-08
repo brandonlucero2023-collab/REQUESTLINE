@@ -86,7 +86,7 @@
         accountPushChecked = true;
         placePhoneCard();
         if (ios && !matchMedia('(display-mode: standalone)').matches && navigator.standalone !== true && accountPushRegistered) {
-          pushStatus.textContent = 'Notifications are registered for your DJ account. Open your installed REQUESTLINE app to manage alerts on that device.';
+          pushStatus.textContent = 'Notifications are registered for your DJ account. Open your installed REQUESTDROP app to manage alerts on that device.';
         }
       }
     }
@@ -107,7 +107,7 @@
       link.textContent = 'Enable live phone pop-ups';
       link.addEventListener('click', () => ($('djInstallButton') || $('rlInstallButton')).click());
       pushToggle.after(link);
-      pushStatus.textContent = 'Add REQUESTLINE to your Home Screen to get live request, shout-out and tip alerts.';
+      pushStatus.textContent = 'Add REQUESTDROP to your Home Screen to get live request, shout-out and tip alerts.';
       return;
     }
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
@@ -151,7 +151,7 @@
       } else {
         renderPush(false);
         pushStatus.textContent = Notification.permission === 'denied'
-          ? 'Notifications are blocked. Allow REQUESTLINE in your device settings to resume.'
+          ? 'Notifications are blocked. Allow REQUESTDROP in your device settings to resume.'
           : 'Get a banner for new requests, shout-outs and confirmed tips.';
       }
     } catch {
@@ -220,7 +220,7 @@
       void refreshText();
     } catch (error) {
       pushStatus.textContent = Notification.permission === 'denied'
-        ? 'Notifications are blocked. Allow REQUESTLINE in your device’s notification settings and try again.'
+        ? 'Notifications are blocked. Allow REQUESTDROP in your device’s notification settings and try again.'
         : 'Could not update phone banners. ' + (error.message || 'Try again.');
     } finally { pushToggle.disabled = false; }
   });

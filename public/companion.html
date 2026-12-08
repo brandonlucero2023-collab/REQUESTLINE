@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#100f18">
-  <title>Now Playing Setup · REQUESTLINE</title>
+  <title>Now Playing Setup · REQUESTDROP</title>
   <link rel="stylesheet" href="/violet.css">
   <link rel="stylesheet" href="/violet-texture.css?v=matte-black">
   <style>
@@ -33,7 +33,7 @@
   <main>
     <a href="/">← DJ dashboard</a>
     <h1>Now Playing Setup</h1>
-    <p id="signInHint" hidden><a href="/?view=dj">Sign in to REQUESTLINE</a> to send tracks to your DJ profile.</p>
+    <p id="signInHint" hidden><a href="/?view=dj">Sign in to REQUESTDROP</a> to send tracks to your DJ profile.</p>
     <details id="bridgeKeyAccess" hidden>
       <summary>Use an existing bridge key</summary>
       <label for="bridgeKey">DJ bridge key</label>
@@ -45,15 +45,15 @@
       <p>The desktop companion sends the song and artist when a Serato deck is playing with its channel fader up.</p>
       <ol>
         <li>Download and unzip your paired companion.</li>
-        <li>On Mac, close any old companion window and open <strong>Enable-REQUESTLINE-Background.command</strong> once. REQUESTLINE starts at Mac login and runs without a Terminal window.</li>
-        <li>On Windows, install <a href="https://nodejs.org/dist/latest-v22.x/">Node.js 22</a> if needed, then open <strong>Start-REQUESTLINE.cmd</strong> and leave it running.</li>
+        <li>On Mac, close any old companion window and open <strong>Enable-REQUESTDROP-Background.command</strong> once. REQUESTDROP starts at Mac login and runs without a Terminal window.</li>
+        <li>On Windows, install <a href="https://nodejs.org/dist/latest-v22.x/">Node.js 22</a> if needed, then open <strong>Start-REQUESTDROP.cmd</strong> and leave it running.</li>
         <li>Open or restart Serato DJ Pro on the same computer.</li>
       </ol>
       <button type="button" id="downloadSerato">Download paired companion</button>
       <p id="downloadStatus" class="status" role="status"></p>
       <details>
         <summary>Mac startup options</summary>
-        <p>Use <strong>Disable-REQUESTLINE-Background.command</strong> to turn off automatic startup, or <strong>Start-REQUESTLINE.command</strong> to run the bridge in Terminal with background startup off.</p>
+        <p>Use <strong>Disable-REQUESTDROP-Background.command</strong> to turn off automatic startup, or <strong>Start-REQUESTDROP.command</strong> to run the bridge in Terminal with background startup off.</p>
       </details>
     </section>
 
@@ -75,7 +75,7 @@
       <p>On Mac or Windows, open this page in Chrome or Edge. Keep it open while you play.</p>
       <ol>
         <li>Start a Serato-compatible exporter and set it to overwrite a text file with the current track.</li>
-        <li>Choose the exporter’s text file below. REQUESTLINE sends new tracks as the file updates.</li>
+        <li>Choose the exporter’s text file below. REQUESTDROP sends new tracks as the file updates.</li>
       </ol>
       <details>
         <summary>Supported file formats</summary>

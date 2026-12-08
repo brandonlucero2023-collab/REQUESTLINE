@@ -42,7 +42,7 @@
     if (response.status === 401) {
       throw Object.assign(new Error(token ? 'Open the DJ dashboard and sign in again.' : 'Check your bridge key and try again.'), {authorization: true});
     }
-    if (!response.ok) throw new Error('REQUESTLINE could not publish the track.');
+    if (!response.ok) throw new Error('REQUESTDROP could not publish the track.');
   }
 
   function parseTrack(text) {
@@ -165,7 +165,7 @@
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'REQUESTLINE-Serato-Companion.zip';
+      link.download = 'REQUESTDROP-Serato-Companion.zip';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       downloadStatus.textContent = 'Unzip the download and open the launcher for your computer. Keep your paired ZIP private.';

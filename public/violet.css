@@ -1067,7 +1067,7 @@ input:not([type=checkbox]), textarea { background: #0b060e; border-color: var(--
 .benefits-slide p { margin: .55rem 0 0; max-width: 35ch; color: #f1e3f6; }
 .benefits-dj-requests { --benefits-photo: url('/benefits-dj-requests.webp'); }
 .benefits-dj-profile { --benefits-photo: url('/benefits-dj-profile.webp'); }
-.benefits-guest-requests { --benefits-photo: url('/benefits-guest-requests.webp'); }
+.benefits-guest-requests { --benefits-photo: url('/home-song-request.webp'); }
 .benefits-guest-birthday { --benefits-photo: url('/benefits-guest-birthday.webp'); }
 .home-benefits .home-slide-controls { margin-top: .15rem; }
 @media (max-width: 540px) {

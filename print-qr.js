@@ -96,7 +96,7 @@ function buildRequestCard(dj, requestUrl) {
 }
 
 function buildVenueCard(venue, requestUrl, uploadedLogo, isDJ = false) {
-  const {doc, pdf} = createPdf(isDJ ? 'REQUESTLINE DJ QR poster' : 'REQUESTLINE venue QR poster');
+  const {doc, pdf} = createPdf(isDJ ? 'REQUESTDROP DJ QR poster' : 'REQUESTDROP venue QR poster');
   const ink = '#FAF5FF';
   const purple = '#EDA6FF';
   const muted = '#D1BEDD';
@@ -110,9 +110,12 @@ function buildVenueCard(venue, requestUrl, uploadedLogo, isDJ = false) {
   doc.roundedRect(36, 38, 540, 716, 18).fill(surface);
   doc.roundedRect(36, 38, 540, 165, 18).fill('#000000');
   doc.roundedRect(36, 38, 540, 716, 18).lineWidth(1).stroke(frame);
-  doc.image(path.join(assets, 'requestline-print.jpg'), 78, 44, {
-    fit: [456, 153], align: 'center', valign: 'center'
-  });
+  // Vector wordmark remains sharp on printed QR cards.
+  doc.font('Helvetica-BoldOblique').fontSize(43).fillColor('#F7F2FF')
+    .text('REQUEST', 77, 88, {width: 256, align:'right', continued:false, lineBreak:false});
+  doc.fillColor('#C078FF').text('DROP', 337, 88, {width: 194, align:'left', lineBreak:false});
+  doc.font('Helvetica-Bold').fontSize(12).fillColor('#EDA6FF')
+    .text('SCAN  /  REQUEST  /  TIP  /  PLAY', 78, 147, {width:456, align:'center'});
   doc.roundedRect(224, 201, 164, 3, 1.5).fill(accent);
 
   const logo = uploadedLogo || (!isDJ && findVenueCardLogo(venue));

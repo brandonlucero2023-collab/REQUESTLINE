@@ -51,7 +51,7 @@ async function sendText(number, text) {
 }
 
 function sendAcceptedText(number, kind) {
-  return sendText(number, 'REQUESTLINE: ' + acceptedMessage(kind) + ' Reply STOP to opt out.');
+  return sendText(number, 'REQUESTDROP: ' + acceptedMessage(kind) + ' Reply STOP to opt out.');
 }
 
 module.exports = {sendText, smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText};

@@ -33,9 +33,9 @@ function chooseTrack(decks, upfaders, now) {
 
 async function run() {
   const {bridgeKey} = require('./connection.json');
-  if (!/^[a-f0-9]{48}$/.test(bridgeKey)) throw new Error('Download a new paired companion from REQUESTLINE.');
+  if (!/^[a-f0-9]{48}$/.test(bridgeKey)) throw new Error('Download a new paired companion from REQUESTDROP.');
 
-  const remote = new LocalSeratoClient({peerName: 'REQUESTLINE', maxFrameBytes: 65536});
+  const remote = new LocalSeratoClient({peerName: 'REQUESTDROP', maxFrameBytes: 65536});
   const decks = new Map();
   const streams = new Set();
   let upfaders = [];
@@ -91,11 +91,11 @@ async function run() {
       if (response.status === 401) {
         clearInterval(interval);
         await remote.stop();
-        console.error('Pairing expired. Download a new companion from REQUESTLINE.');
+        console.error('Pairing expired. Download a new companion from REQUESTDROP.');
         process.exitCode = 1;
         return;
       }
-      if (!response.ok) throw new Error('Could not reach REQUESTLINE.');
+      if (!response.ok) throw new Error('Could not reach REQUESTDROP.');
       lastPublished = signature;
       console.log(track ? 'Now playing: ' + track.song + (track.artist ? ' — ' + track.artist : '') : 'No track playing.');
     } catch (error) {

@@ -75,15 +75,15 @@ function validCode(dj, purpose, record, value) {
 }
 
 async function deliver(channel, contact, code, purpose) {
-  const text = 'REQUESTLINE: Your ' + (purpose === 'reset' ? 'password reset' : 'recovery verification') +
+  const text = 'REQUESTDROP: Your ' + (purpose === 'reset' ? 'password reset' : 'recovery verification') +
     ' code is ' + code + '. It expires in 10 minutes. Do not share it.';
   if (channel === 'sms') return (await sendText(contact, text + ' Reply STOP to opt out.')) === 'submitted';
   try {
-    const subject = 'Your REQUESTLINE verification code';
+    const subject = 'Your REQUESTDROP verification code';
     const url = useBrevo ? 'https://api.brevo.com/v3/smtp/email' : 'https://api.resend.com/emails';
     const credentials = useBrevo ? {'api-key': brevoKey} : {Authorization: 'Bearer ' + resendKey};
     const message = useBrevo
-      ? {sender: {name: 'REQUESTLINE', email: brevoSender}, to: [{email: contact}], subject, textContent: text}
+      ? {sender: {name: 'REQUESTDROP', email: brevoSender}, to: [{email: contact}], subject, textContent: text}
       : {from: resendSender, to: [contact], subject, text};
     const response = await fetch(url, {
       method: 'POST',

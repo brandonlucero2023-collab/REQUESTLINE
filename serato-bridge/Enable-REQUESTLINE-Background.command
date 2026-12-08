@@ -15,10 +15,10 @@ chmod 700 "$app_dir"
 if launchctl print "$service" >/dev/null 2>&1; then
   launchctl bootout "$service"
 fi
-for file in bridge.cjs connection.json package.json package-lock.json Start-REQUESTLINE.command; do
+for file in bridge.cjs connection.json package.json package-lock.json Start-REQUESTDROP.command; do
   install -m 600 "$file" "$app_dir/$file"
 done
-/bin/bash "$app_dir/Start-REQUESTLINE.command" --prepare
+/bin/bash "$app_dir/Start-REQUESTDROP.command" --prepare
 
 log="$app_dir/companion.log"
 touch "$log"
@@ -38,7 +38,7 @@ cat > "$staged" <<PLIST
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>$(xml_escape "$app_dir/Start-REQUESTLINE.command")</string>
+    <string>$(xml_escape "$app_dir/Start-REQUESTDROP.command")</string>
   </array>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$(xml_escape "$log")</string>
@@ -50,4 +50,4 @@ plutil -lint "$staged" >/dev/null
 mv -f -- "$staged" "$plist"
 launchctl enable "$service"
 launchctl bootstrap "$domain" "$plist"
-echo "REQUESTLINE is set to start at Mac login. Close any old companion Terminal window and reopen Serato DJ Pro."
+echo "REQUESTDROP is set to start at Mac login. Close any old companion Terminal window and reopen Serato DJ Pro."
