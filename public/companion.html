@@ -32,7 +32,7 @@
 </head>
 <body>
   <main>
-    <a href="/">← DJ dashboard</a>
+    <a href="/?view=dj&amp;tab=settings">← DJ settings</a>
     <h1>Now Playing Setup</h1>
     <p id="signInHint" hidden><a href="/?view=dj">Sign in to REQUESTDROP</a> to send tracks to your DJ profile.</p>
     <details id="bridgeKeyAccess" hidden>
@@ -42,14 +42,15 @@
     </details>
 
     <section aria-labelledby="seratoHeading">
-      <h2 id="seratoHeading">Connect directly to Serato DJ Pro</h2>
+      <h2 id="seratoHeading">Connect Serato in 3 steps</h2>
       <p>The desktop companion sends the song and artist when a Serato deck is playing with its channel fader up.</p>
       <ol>
-        <li>Download and unzip your paired companion.</li>
-        <li>On Mac, close any old companion window and open <strong>Enable-REQUESTDROP-Background.command</strong> once. REQUESTDROP starts at Mac login and runs without a Terminal window.</li>
-        <li>On Windows, install <a href="https://nodejs.org/dist/latest-v22.x/">Node.js 22</a> if needed, then open <strong>Start-REQUESTDROP.cmd</strong> and leave it running.</li>
-        <li>Open or restart Serato DJ Pro on the same computer.</li>
+        <li>Download and unzip your private companion on your DJ computer.</li>
+        <li>Double-click <strong>Enable-REQUESTDROP-Background.command</strong> on Mac or <strong>Start-REQUESTDROP.cmd</strong> on Windows. Node and dependencies are prepared automatically. First setup needs internet.</li>
+        <li>Open or restart Serato DJ Pro. Play a song with its channel fader up.</li>
       </ol>
+      <p class="small">No manual Node installation required. macOS 11+ or Windows 10+. On Mac, the background companion starts at login; on Windows, keep the launcher open.</p>
+      <p class="small">Updating? Close old companion windows and use a freshly downloaded ZIP. If macOS blocks an unsigned launcher, use the normal macOS approval flow only if you trust the download.</p>
       <button type="button" id="downloadSerato">Download paired companion</button>
       <p id="downloadStatus" class="status" role="status"></p>
       <details>

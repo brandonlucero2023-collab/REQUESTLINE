@@ -2669,7 +2669,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   const seratoContent=group('serato','Serato DJ Pro','Now Playing • Mac & Windows',[]);
   const seratoActions=document.createElement('div');
   seratoActions.className='rl-settings-payment-actions';
-  seratoActions.innerHTML='<p>Connect Serato DJ Pro to your REQUESTDROP profile to automatically share the song and artist you are playing.</p><button type="button" class="btn" id="rlSeratoDownload">Download Serato Companion ↓</button><a class="btn" href="/companion.html">Setup instructions &amp; connection test ›</a><p class="small">Mac &amp; Windows only. Unzip the download and follow the setup guide on your DJ computer. Keep your paired download private.</p><p id="rlSeratoStatus" role="status" aria-live="polite"></p>';
+  seratoActions.innerHTML='<p>Connect Serato DJ Pro to your REQUESTDROP profile to automatically share the song and artist you are playing.</p><button type="button" class="btn" id="rlSeratoDownload">Download Serato Companion ↓</button><a class="btn" href="/companion.html">Setup instructions &amp; connection test ›</a><p class="small">Mac &amp; Windows only. Unzip, double-click the launcher and open Serato. Node setup is automatic. Keep your paired download private.</p><p id="rlSeratoStatus" role="status" aria-live="polite"></p>';
   seratoContent.append(seratoActions);
   const seratoDownload=seratoActions.querySelector('#rlSeratoDownload');
   const seratoStatus=seratoActions.querySelector('#rlSeratoStatus');

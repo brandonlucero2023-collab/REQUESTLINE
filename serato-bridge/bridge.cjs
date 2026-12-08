@@ -1,8 +1,8 @@
 const {networkInterfaces} = require('node:os');
-const {dirname, join} = require('node:path');
+const {join} = require('node:path');
 
 // Load the pinned package's Remote module without its native history/database readers.
-const remoteModule = join(dirname(require.resolve('serato-connect')), 'remote', 'client.js');
+const remoteModule = join(__dirname, 'node_modules', 'serato-connect', 'dist', 'remote', 'client.js');
 const {SeratoRemoteClient} = require(remoteModule);
 
 class LocalSeratoClient extends SeratoRemoteClient {
@@ -31,9 +31,14 @@ function chooseTrack(decks, upfaders, now) {
   return selected ? {song: selected.deck.track.title, artist: selected.deck.track.artist || ''} : null;
 }
 
-async function run() {
+function pairedKey() {
   const {bridgeKey} = require('./connection.json');
-  if (!/^[a-f0-9]{48}$/.test(bridgeKey)) throw new Error('Download a new paired companion from REQUESTDROP.');
+  if (typeof bridgeKey !== 'string' || !/^[a-f0-9]{48}$/.test(bridgeKey)) throw new Error('Download a new paired companion from REQUESTDROP.');
+  return bridgeKey;
+}
+
+async function run() {
+  const bridgeKey = pairedKey();
 
   const remote = new LocalSeratoClient({peerName: 'REQUESTDROP', maxFrameBytes: 65536});
   const decks = new Map();
@@ -68,7 +73,7 @@ async function run() {
     deck.playing = playing;
     deck.playheadAt = Date.now();
   });
-  remote.on('mixerChange', ({mixer}) => { upfaders = mixer.upfaders; });
+  remote.on('mixerChange', ({mixer}) => { upfaders = mixer?.upfaders || []; });
   remote.on('error', (error) => console.error('Serato connection:', error.message));
 
   async function publishLatest() {
@@ -114,7 +119,13 @@ async function run() {
   });
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv.includes('--check')) {
+  try {
+    pairedKey();
+    if (typeof SeratoRemoteClient !== 'function') throw new Error('Remote module not available');
+    console.log('REQUESTDROP companion self-check passed.');
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+} else if (require.main === module) {
   run().catch(error => {
     console.error(error.message);
     process.exitCode = 1;

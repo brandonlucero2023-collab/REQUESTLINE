@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+trap 'echo "REQUESTDROP setup did not finish. Review the error above and reopen this installer." >&2' ERR
 umask 077
 cd -- "$(dirname -- "$0")"
 
@@ -12,12 +13,21 @@ plist="$agents/$label.plist"
 
 mkdir -p "$app_dir" "$agents"
 chmod 700 "$app_dir"
+/bin/bash "$PWD/Start-REQUESTDROP.command" --prepare
 if launchctl print "$service" >/dev/null 2>&1; then
   launchctl bootout "$service"
 fi
 for file in bridge.cjs connection.json package.json package-lock.json Start-REQUESTDROP.command; do
   install -m 600 "$file" "$app_dir/$file"
 done
+if [ -d "$PWD/node_modules" ] && [ "$PWD" != "$app_dir" ]; then
+  mkdir -p "$app_dir/node_modules"
+  /usr/bin/ditto "$PWD/node_modules" "$app_dir/node_modules"
+fi
+runtime="$PWD/.requestline-node-v22.23.5"
+if [ -d "$runtime" ] && [ "$PWD" != "$app_dir" ]; then
+  /usr/bin/ditto "$runtime" "$app_dir/.requestline-node-v22.23.5"
+fi
 /bin/bash "$app_dir/Start-REQUESTDROP.command" --prepare
 
 log="$app_dir/companion.log"
