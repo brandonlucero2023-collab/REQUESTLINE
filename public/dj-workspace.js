@@ -45,7 +45,7 @@
   left.className = 'dj-overview-column dj-overview-main';
   right.className = 'dj-overview-column dj-overview-sidebar';
   const primary = [workspace.querySelector('.dj-dashboard-analytics'), extra, workspace.querySelector('.dj-workspace-queue')];
-  const secondary = ['.dj-workspace-qr', '.dj-workspace-track', '.desktop-quick-actions', '.dj-workspace-announcements'].map(selector => workspace.querySelector(selector));
+  const secondary = ['.dj-workspace-qr', '.desktop-quick-actions', '.dj-workspace-announcements'].map(selector => workspace.querySelector(selector));
   const positions = new Map([...primary, ...secondary, metrics].map(node => {
     const marker = document.createComment('desktop overview position');
     node.before(marker);
