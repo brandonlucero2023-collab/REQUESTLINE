@@ -2611,6 +2611,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
     payments:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/>',
     home:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/>',
     security:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
+    serato:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8m-4-4v4M6 11h3l2-3 2 6 2-3h3"/>',
     tools:'<path d="M3 5h7v7H3zm11 0h7v7h-7zM3 16h7v5H3zm11 0h7v5h-7z"/>'
   };
   const rows={};
@@ -2664,6 +2665,30 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   const shortcut=document.createElement('button');shortcut.id='rlSettingsPaymentShortcut';shortcut.type='button';shortcut.className='btn';shortcut.dataset.desktopOpen='tips';shortcut.textContent='Open Payments & activate tipping ›';paymentActions.append(shortcut);
   const links=document.createElement('button');links.type='button';links.className='btn';links.dataset.desktopOpen='tips';links.textContent='Manage personal payment links ›';links.addEventListener('click',()=>{const editor=document.querySelector('#rlPaymentLinksCard details');if(editor)editor.open=true;});paymentActions.append(links);
   const help=document.createElement('p');help.className='small';help.textContent='Incoming tips and saved payment links are managed in the Payments tab.';paymentActions.append(help);paymentContent.append(paymentActions);
+  divider('DJ software');
+  const seratoContent=group('serato','Serato DJ Pro','Now Playing • Mac & Windows',[]);
+  const seratoActions=document.createElement('div');
+  seratoActions.className='rl-settings-payment-actions';
+  seratoActions.innerHTML='<p>Connect Serato DJ Pro to your REQUESTDROP profile to automatically share the song and artist you are playing.</p><button type="button" class="btn" id="rlSeratoDownload">Download Serato Companion ↓</button><a class="btn" href="/companion.html">Setup instructions &amp; connection test ›</a><p class="small">Mac &amp; Windows only. Unzip the download and follow the setup guide on your DJ computer. Keep your paired download private.</p><p id="rlSeratoStatus" role="status" aria-live="polite"></p>';
+  seratoContent.append(seratoActions);
+  const seratoDownload=seratoActions.querySelector('#rlSeratoDownload');
+  const seratoStatus=seratoActions.querySelector('#rlSeratoStatus');
+  seratoDownload.addEventListener('click',async()=>{
+    if(!session||!current){seratoStatus.textContent='Sign in to download your paired companion.';return;}
+    seratoDownload.disabled=true;
+    seratoStatus.textContent='Preparing your companion…';
+    try{
+      const response=await fetch('/api/me/serato-companion',{method:'POST',headers:{Authorization:'Bearer '+session}});
+      if(response.status===401)throw new Error('Please sign in again.');
+      if(!response.ok)throw new Error('Could not prepare the companion. Please try again.');
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');link.href=url;link.download='REQUESTDROP-Serato-Companion.zip';
+      document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      seratoStatus.textContent='Download ready. Open the ZIP on your DJ computer and follow the setup instructions.';
+    }catch(error){seratoStatus.textContent=error.message||'Download failed. Please try again.';}
+    finally{seratoDownload.disabled=false;}
+  });
   divider('Security & tools');
   group('security','Sign-in & recovery','Manage account security',[],recovery);
   group('tools','Account & QR tools','Copy link, print QR & sign out',[account]);
