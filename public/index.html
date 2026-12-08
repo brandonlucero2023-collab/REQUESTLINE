@@ -297,7 +297,17 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {min-width:104px;padding-inline:12px;}
 }
 .rd-dashboard-content{display:contents}
-</style><link rel="stylesheet" href="/requestdrop-desktop.css?v=1" media="(min-width: 960px)"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
+</style><link rel="stylesheet" href="/requestdrop-desktop.css?v=1" media="(min-width: 960px)"><style>
+.profile-city-picker{position:relative;width:100%;min-width:0}
+.profile-city-picker>input{width:100%;margin-bottom:0}
+.profile-city-suggestions{margin:6px 0 8px;border:1px solid #674786;border-radius:12px;background:#17121f;overflow:hidden;max-height:290px;overflow-y:auto;box-shadow:0 8px 24px #0005}
+.profile-city-suggestions[hidden]{display:none!important}
+.profile-city-suggestions .profile-city-option{display:flex!important;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:11px 14px;margin:0;border:0;border-bottom:1px solid #ffffff12;border-radius:0;background:transparent;color:#f5f2ff;text-align:left;font-size:14px;min-height:48px;box-shadow:none}
+.profile-city-suggestions .profile-city-option:last-child{border-bottom:0}
+.profile-city-suggestions .profile-city-option:hover,.profile-city-suggestions .profile-city-option[aria-selected="true"],.profile-city-suggestions .profile-city-option:focus-visible{background:#352347;outline:none}
+.profile-city-option strong{font-weight:600}
+.profile-city-option span{color:#c7b8da;font-size:12px}
+</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ LOGIN</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu" aria-labelledby="homeMenuTitle">
@@ -1996,7 +2006,7 @@ function renderPaymentButtons(dj) {
   }
 }
 const fields = {
-  realName: 'Real name (optional, public)', city: 'City / hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
+  realName: 'Real name (optional, public)', city: 'City / Hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
   facebook: 'Facebook', youtube: 'YouTube', website: 'Website',
   email: 'Public booking email', phone: 'Public booking phone', bio: 'DJ biography'
 };
@@ -2011,6 +2021,152 @@ function profileCardValue(key, value) {
   } catch {
     return value;
   }
+}
+
+// Local city suggestions keep profile editing available without a paid location lookup.
+const profileCityGroups = {
+  CA: 'Los Angeles|Covina|West Covina|Pomona|Montclair|Ontario|Rancho Cucamonga|Upland|Claremont|San Dimas|La Verne|Glendora|Azusa|Baldwin Park|Duarte|Monrovia|Arcadia|Pasadena|South Pasadena|Alhambra|San Gabriel|Temple City|El Monte|Rosemead|West Hollywood|Beverly Hills|Hollywood|Santa Monica|Culver City|Venice|Malibu|Long Beach|Downey|Pico Rivera|Whittier|Norwalk|Cerritos|Lakewood|Torrance|Redondo Beach|Hermosa Beach|Manhattan Beach|Inglewood|Carson|Compton|Gardena|Bellflower|Burbank|Glendale|San Fernando|North Hollywood|Studio City|Sherman Oaks|Van Nuys|Encino|Woodland Hills|Reseda|Northridge|Santa Clarita|Palmdale|Lancaster|Chino|Chino Hills|Diamond Bar|Walnut|Rowland Heights|Hacienda Heights|La Puente|Fullerton|Anaheim|Brea|Placentia|Yorba Linda|Orange|Santa Ana|Tustin|Irvine|Newport Beach|Costa Mesa|Huntington Beach|Fountain Valley|Garden Grove|Westminster|Seal Beach|Laguna Beach|Laguna Niguel|Mission Viejo|San Juan Capistrano|San Clemente|Riverside|Corona|Norco|Eastvale|Jurupa Valley|Moreno Valley|San Bernardino|Redlands|Fontana|Rialto|Colton|Highland|Victorville|Hesperia|Apple Valley|Temecula|Murrieta|Menifee|Perris|Hemet|Palm Springs|Palm Desert|Indio|Coachella|San Diego|Chula Vista|National City|La Mesa|El Cajon|Oceanside|Carlsbad|Encinitas|Escondido|Vista|San Marcos|Santa Barbara|Ventura|Oxnard|Thousand Oaks|Simi Valley|Bakersfield|Fresno|Clovis|Visalia|Merced|Modesto|Stockton|Sacramento|Roseville|Elk Grove|Davis|San Francisco|Oakland|Berkeley|San Jose|Santa Clara|Sunnyvale|Mountain View|Palo Alto|Fremont|Hayward|San Mateo|Redwood City|San Rafael|Santa Rosa|Napa|Vallejo|Concord|Walnut Creek|Richmond|Santa Cruz|Monterey|Salinas|San Luis Obispo|Redding|Chico',
+  NV: 'Las Vegas|North Las Vegas|Henderson|Reno|Sparks|Carson City',
+  AZ: 'Phoenix|Scottsdale|Tempe|Mesa|Chandler|Gilbert|Glendale|Tucson|Flagstaff|Lake Havasu City|Yuma|Surprise',
+  TX: 'Houston|Dallas|Austin|San Antonio|Fort Worth|El Paso|Arlington|Plano|Irving|Frisco|Corpus Christi|Lubbock|McAllen',
+  FL: 'Miami|Miami Beach|Orlando|Tampa|Jacksonville|Fort Lauderdale|West Palm Beach|Boca Raton|St. Petersburg|Clearwater|Tallahassee|Fort Myers',
+  NY: 'New York|Brooklyn|Queens|Bronx|Buffalo|Albany|Rochester|Yonkers|Syracuse',
+  NJ: 'Newark|Jersey City|Hoboken|Atlantic City|Paterson',
+  IL: 'Chicago|Aurora|Naperville|Rockford',
+  GA: 'Atlanta|Savannah|Augusta|Athens',
+  WA: 'Seattle|Tacoma|Spokane|Bellevue|Everett',
+  OR: 'Portland|Eugene|Salem|Bend',
+  CO: 'Denver|Boulder|Colorado Springs|Fort Collins|Aurora',
+  MA: 'Boston|Cambridge|Worcester|Springfield',
+  PA: 'Philadelphia|Pittsburgh|Allentown|Harrisburg',
+  MI: 'Detroit|Grand Rapids|Ann Arbor|Lansing',
+  OH: 'Columbus|Cleveland|Cincinnati|Toledo|Akron|Dayton',
+  NC: 'Charlotte|Raleigh|Durham|Asheville|Greensboro|Wilmington',
+  SC: 'Charleston|Columbia|Greenville|Myrtle Beach',
+  TN: 'Nashville|Memphis|Knoxville|Chattanooga',
+  LA: 'New Orleans|Baton Rouge|Lafayette|Shreveport',
+  UT: 'Salt Lake City|Provo|Ogden|St. George',
+  MN: 'Minneapolis|Saint Paul|Duluth',
+  WI: 'Milwaukee|Madison|Green Bay',
+  MO: 'Kansas City|St. Louis|Springfield',
+  IN: 'Indianapolis|Fort Wayne|Bloomington',
+  MD: 'Baltimore|Annapolis|Silver Spring',
+  VA: 'Richmond|Virginia Beach|Norfolk|Arlington|Alexandria',
+  DC: 'Washington', HI: 'Honolulu|Hilo', AK: 'Anchorage|Fairbanks',
+  NM: 'Albuquerque|Santa Fe|Las Cruces', OK: 'Oklahoma City|Tulsa',
+  KS: 'Wichita|Overland Park|Topeka', NE: 'Omaha|Lincoln',
+  IA: 'Des Moines|Cedar Rapids', ID: 'Boise|Idaho Falls',
+  MT: 'Billings|Missoula|Bozeman', WY: 'Cheyenne|Jackson',
+  ND: 'Fargo|Bismarck', SD: 'Sioux Falls|Rapid City',
+  AR: 'Little Rock|Fayetteville', MS: 'Jackson|Biloxi',
+  AL: 'Birmingham|Montgomery|Mobile|Huntsville',
+  KY: 'Louisville|Lexington', WV: 'Charleston|Morgantown',
+  DE: 'Wilmington|Dover', CT: 'Hartford|New Haven|Stamford|Bridgeport',
+  RI: 'Providence|Newport', NH: 'Manchester|Portsmouth', VT: 'Burlington',
+  ME: 'Portland|Bangor'
+};
+const internationalProfileCities = [
+  'Toronto, Ontario, Canada','Vancouver, British Columbia, Canada','Montreal, Quebec, Canada','Calgary, Alberta, Canada','Ottawa, Ontario, Canada','Edmonton, Alberta, Canada',
+  'Mexico City, Mexico','Guadalajara, Mexico','Monterrey, Mexico','Tijuana, Mexico','Mexicali, Mexico','Cancún, Mexico','Puebla, Mexico','Puerto Vallarta, Mexico','Cabo San Lucas, Mexico',
+  'London, United Kingdom','Manchester, United Kingdom','Birmingham, United Kingdom','Liverpool, United Kingdom','Glasgow, United Kingdom','Edinburgh, United Kingdom','Dublin, Ireland',
+  'Paris, France','Lyon, France','Berlin, Germany','Hamburg, Germany','Munich, Germany','Amsterdam, Netherlands','Rotterdam, Netherlands','Brussels, Belgium','Madrid, Spain','Barcelona, Spain','Ibiza, Spain','Valencia, Spain','Lisbon, Portugal','Porto, Portugal','Rome, Italy','Milan, Italy','Zurich, Switzerland','Vienna, Austria','Prague, Czechia','Warsaw, Poland','Stockholm, Sweden','Oslo, Norway','Copenhagen, Denmark','Helsinki, Finland','Athens, Greece','Istanbul, Türkiye',
+  'San Juan, Puerto Rico','Santo Domingo, Dominican Republic','Santiago de los Caballeros, Dominican Republic','Havana, Cuba','Kingston, Jamaica','Panama City, Panama','San José, Costa Rica','Guatemala City, Guatemala','San Salvador, El Salvador','Bogotá, Colombia','Medellín, Colombia','Cali, Colombia','Cartagena, Colombia','Lima, Peru','Quito, Ecuador','Guayaquil, Ecuador','Caracas, Venezuela','Santiago, Chile','Buenos Aires, Argentina','São Paulo, Brazil','Rio de Janeiro, Brazil','Montevideo, Uruguay',
+  'Dubai, United Arab Emirates','Abu Dhabi, United Arab Emirates','Doha, Qatar','Riyadh, Saudi Arabia','Tel Aviv, Israel','Cairo, Egypt','Cape Town, South Africa','Johannesburg, South Africa','Lagos, Nigeria','Accra, Ghana','Nairobi, Kenya','Mumbai, India','New Delhi, India','Bengaluru, India','Bangkok, Thailand','Singapore','Kuala Lumpur, Malaysia','Jakarta, Indonesia','Bali, Indonesia','Manila, Philippines','Quezon City, Philippines','Tokyo, Japan','Osaka, Japan','Seoul, South Korea','Hong Kong','Taipei, Taiwan','Shanghai, China','Beijing, China','Sydney, Australia','Melbourne, Australia','Brisbane, Australia','Perth, Australia','Auckland, New Zealand'
+];
+const profileCityChoices = [...new Set(Object.entries(profileCityGroups).flatMap(([state,cities])=>cities.split('|').map(city=>city+', '+state)).concat(internationalProfileCities))];
+const popularProfileCities = ['Los Angeles, CA','New York, NY','Las Vegas, NV','Miami, FL','Chicago, IL','Houston, TX'];
+const normalizeCitySearch = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function attachProfileCitySuggestions(field) {
+  const wrap = document.createElement('div');
+  wrap.className = 'profile-city-picker';
+  const list = document.createElement('div');
+  list.id = 'profileCitySuggestions';
+  list.className = 'profile-city-suggestions';
+  list.setAttribute('role','listbox');
+  list.setAttribute('aria-label','Suggested cities');
+  list.hidden = true;
+  field.setAttribute('role','combobox');
+  field.setAttribute('aria-autocomplete','list');
+  field.setAttribute('aria-controls',list.id);
+  field.setAttribute('aria-expanded','false');
+  field.autocomplete = 'off';
+  field.autocapitalize = 'words';
+  field.spellcheck = false;
+  let active = -1, matches = [];
+  function close() {
+    list.hidden = true;
+    field.setAttribute('aria-expanded','false');
+    field.removeAttribute('aria-activedescendant');
+    active = -1;
+  }
+  function selectCity(value) {
+    field.value = value;
+    field.dispatchEvent(new Event('change',{bubbles:true}));
+    close();
+  }
+  function highlight(index) {
+    active = index;
+    Array.from(list.children).forEach((option,i)=>option.setAttribute('aria-selected',String(i===active)));
+    if(active>=0) {
+      field.setAttribute('aria-activedescendant',list.children[active].id);
+      list.children[active].scrollIntoView({block:'nearest'});
+    } else field.removeAttribute('aria-activedescendant');
+  }
+  function show() {
+    const query = normalizeCitySearch(field.value);
+    const words = query.split(' ').filter(Boolean);
+    matches = query ? profileCityChoices.map((value,index)=>{
+      const name = normalizeCitySearch(value);
+      const parts = name.split(' ');
+      const score = name===query ? 0 : name.startsWith(query) ? 1 : words.every(word=>parts.some(part=>part.startsWith(word))) ? 2 : 99;
+      return {value,index,score};
+    }).filter(item=>item.score<99).sort((a,b)=>a.score-b.score||a.index-b.index).slice(0,7).map(item=>item.value) : popularProfileCities;
+    list.replaceChildren();
+    active = -1;
+    field.removeAttribute('aria-activedescendant');
+    if(!matches.length || (matches.length===1 && normalizeCitySearch(matches[0])===query)){close();return;}
+    matches.forEach((value,i)=>{
+      const option = document.createElement('button');
+      option.type='button';
+      option.id='profileCityOption'+i;
+      option.className='profile-city-option';
+      option.tabIndex=-1;
+      option.setAttribute('role','option');
+      option.setAttribute('aria-selected','false');
+      const comma=value.indexOf(',');
+      const name=document.createElement('strong');
+      name.textContent=comma<0?value:value.slice(0,comma);
+      option.append(name);
+      if(comma>=0){
+        const region=document.createElement('span');
+        region.textContent=value.slice(comma+1).trim();
+        option.append(region);
+      }
+      option.addEventListener('mousedown',event=>event.preventDefault());
+      option.addEventListener('click',()=>selectCity(value));
+      list.append(option);
+    });
+    list.hidden=false;
+    field.setAttribute('aria-expanded','true');
+  }
+  field.addEventListener('focus',show);
+  field.addEventListener('input',show);
+  field.addEventListener('blur',event=>{if(!wrap.contains(event.relatedTarget))close();});
+  wrap.addEventListener('focusout',event=>{if(!wrap.contains(event.relatedTarget))close();});
+  field.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){close();return;}
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      if(list.hidden)show();
+      if(list.hidden)return;
+      event.preventDefault();
+      highlight(event.key==='ArrowDown'?(active+1)%matches.length:(active<=0?matches.length-1:active-1));
+    }else if(event.key==='Enter'&&!list.hidden&&active>=0){
+      event.preventDefault();
+      selectCity(matches[active]);
+    }else if(event.key==='Tab')close();
+  });
+  wrap.append(field,list);
+  return wrap;
 }
 
 function renderFields() {
@@ -2110,13 +2266,13 @@ function renderFields() {
   box.append(makeLabel(realName, fields.realName), realName, realNameHelp);
   const city = makeField('city');
   city.maxLength = 80;
-  city.placeholder = 'e.g. Montclair, CA';
+  city.placeholder = 'Search your city';
   city.setAttribute('aria-describedby', 'profileCityHelp');
   const cityHelp = document.createElement('p');
   cityHelp.id = 'profileCityHelp';
   cityHelp.className = 'small';
-  cityHelp.textContent = 'Optional. This appears under your DJ name on your public request page.';
-  box.append(makeLabel(city, fields.city), city, cityHelp);
+  cityHelp.textContent = 'Optional. Choose a suggested city or enter your own. This appears on your public DJ profile.';
+  box.append(makeLabel(city, fields.city), attachProfileCitySuggestions(city), cityHelp);
   addTextField('headline');
   addCards('Follow the DJ', Object.keys(socialPlatforms));
   addCards('Contact the DJ', Object.keys(profileContactIcons));
