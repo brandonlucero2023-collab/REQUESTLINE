@@ -183,7 +183,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #rlConnectStatus{text-align:center;margin:9px 0}
 .rl-other-payments{margin-top:18px;padding-top:14px;border-top:1px solid #68447e}
 .rl-other-payments summary{cursor:pointer;font-weight:700;color:#e5c5f7}
-@media(max-width:959px){.signed-in-dj #dashboard .dj-mobile-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.signed-in-dj #dashboard .dj-mobile-tools button{font-size:clamp(10px,2.7vw,13px)}}
+@media(max-width:959px){.signed-in-dj #dashboard .dj-mobile-tools{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.signed-in-dj #dashboard .dj-mobile-tools button{font-size:clamp(9px,2.45vw,12px);padding:7px 1px;min-height:53px;min-width:0;letter-spacing:-.12px}.signed-in-dj #dashboard .dj-mobile-tools button span{max-width:100%;white-space:nowrap;line-height:1.15}.signed-in-dj #dashboard .dj-mobile-tools svg{width:17px;height:17px;flex:none}}
 </style><style>.rl-tip-summary{background:linear-gradient(145deg,#26163c,#17101f);border:1px solid #8152a5}.rl-tip-heading,.rl-tip-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.rl-tip-heading h2{margin:0}.rl-tip-totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.rl-tip-totals div{padding:12px;background:#100a19;border-radius:12px}.rl-tip-totals span,.rl-tip-row span{font-size:12px;color:#c5b4d6}.rl-tip-totals strong{display:block;font-size:clamp(19px,4vw,29px);color:#baf6ca;overflow-wrap:anywhere}.rl-tip-row{border-top:1px solid #513b62;padding:10px 0}.rl-tip-row strong{color:#baf6ca;white-space:nowrap}</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" alt="REQUESTLINE" width="1536" height="512"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ sign in</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create DJ profile</a>
@@ -373,6 +373,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 </nav>
 
 <nav class="dj-mobile-tools" aria-label="DJ tools">
+  <button type="button" data-desktop-open="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.7"/><rect x="13" y="3" width="8" height="8" rx="1.7"/><rect x="3" y="13" width="8" height="8" rx="1.7"/><rect x="13" y="13" width="8" height="8" rx="1.7"/></svg><span>Dashboard</span></button>
   <button type="button" data-desktop-open="tips" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-13 5h3"/></svg><span>Payments</span></button>
   <button type="button" data-desktop-open="sets" aria-pressed="false">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s7-5.2 7-12a7 7 0 0 0-14 0c0 6.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg>
