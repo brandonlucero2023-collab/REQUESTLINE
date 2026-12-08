@@ -6,8 +6,8 @@ const webPush = require('web-push');
 
 const supportedHosts = new Set(['web.push.apple.com', 'fcm.googleapis.com', 'updates.push.services.mozilla.com']);
 const messages = {
-  song: {title: 'New song request', body: 'Open your Guest Queue to see what they requested.'},
-  birthday: {title: 'New birthday shout-out', body: 'Open your Guest Queue to read the message.'},
+  song: {title: 'REQUESTDROP · New song request', body: 'Open your Guest Queue to see what they requested.'},
+  birthday: {title: 'REQUESTDROP · New birthday shout-out', body: 'Open your Guest Queue to read the message.'},
   test: {title: 'REQUESTDROP test alert', body: 'Phone notifications are ready.'}
 };
 
@@ -122,7 +122,7 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
     const keys = await ready();
     const subscriptions = await subscriptionsFor(djId, endpoint);
     const message = kind === 'tip'
-      ? {title:'💜 Tip received!', body:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)+' confirmed on REQUESTDROP.'}
+      ? {title:'REQUESTDROP · 💜 Tip received!', body:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)+' confirmed on REQUESTDROP.'}
       : messages[kind];
     const payload = JSON.stringify({...message, kind});
     const results = await Promise.all(subscriptions.map(async subscription => {

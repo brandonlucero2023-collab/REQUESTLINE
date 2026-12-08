@@ -604,8 +604,8 @@ if (method === 'GET' && p === '/requestline-push-worker.js') {
 }
 
 if (method === 'GET' && p === '/requestline.webmanifest') {
-  const manifest = {id:'/',name:'REQUESTDROP',short_name:'REQUESTDROP',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
-  res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'public, max-age=3600'});
+  const manifest = {id:'/',name:'REQUESTDROP',short_name:'REQUESTDROP',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png?v=requestdrop-v4',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
+  res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'no-cache'});
   return res.end(JSON.stringify(manifest));
 }
 const installIconMatch = /^\/requestline-icon-(180|192|512)\.png$/.exec(p);
