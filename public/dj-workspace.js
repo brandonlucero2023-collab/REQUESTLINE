@@ -7,6 +7,20 @@
   const mobileButtons = [...mobileNav.querySelectorAll('button'), ...mobileTools.querySelectorAll('button')];
   const tabs = [...nav.querySelectorAll('[data-desktop-tab]')];
   const panels = [...workspace.querySelectorAll('[data-desktop-view]')];
+  const scheduleFilters = [...workspace.querySelectorAll('[data-schedule-filter]')];
+  const hasSchedule = tabs.some(tab => tab.dataset.desktopTab === 'schedule');
+  let scheduleFilter = 'all';
+  function applyScheduleFilter(filter) {
+    scheduleFilter = ['all','sets','bookings'].includes(filter) ? filter : 'all';
+    for (const button of scheduleFilters) button.setAttribute('aria-pressed', String(button.dataset.scheduleFilter === scheduleFilter));
+    for (const panel of panels) {
+      const kind = panel.dataset.scheduleKind;
+      if (kind) panel.toggleAttribute('data-schedule-hidden', scheduleFilter !== 'all' && kind !== scheduleFilter);
+    }
+    const summary = $('djScheduleCombined');
+    if (summary) summary.hidden = scheduleFilter !== 'all';
+  }
+  for (const button of scheduleFilters) button.addEventListener('click', () => applyScheduleFilter(button.dataset.scheduleFilter));
   const range = $('djMetricRange');
   const chart = $('djMetricChart');
   const status = $('djMetricStatus');
@@ -107,6 +121,17 @@
       overviewRow(upcoming,'▦',set.venue?.name||'Venue set',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),set.schedule?(set.visibility==='public'?'Public':'Private'):(Number(set.start)<=Date.now()?'Live':'Scheduled'),'scheduled');
     }
     if (!future.length) overviewEmpty(upcoming,overviewSets?'No upcoming bookings. Add your next booking or venue set.':'Loading venue sets…');
+    const combined = $('djScheduleCombinedList');
+    if (combined) {
+      combined.replaceChildren();
+      for (const event of future) {
+        const start = new Date(event.start), end = new Date(event.end);
+        if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) continue;
+        const label = event.schedule ? (event.visibility==='public'?'Public booking':'Private booking') : (Number(event.start)<=Date.now()?'Live venue set':'Venue set');
+        overviewRow(combined,event.schedule?'▦':'♪',event.venue?.name || 'Event',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),label,'scheduled');
+      }
+      if (!combined.childElementCount) overviewEmpty(combined,overviewSets===null?'Loading your schedule…':'No upcoming events. Add a booking or post a venue set below.');
+    }
   }
   window.addEventListener('requestline:dj-schedule', ({detail}) => {if(Array.isArray(detail)){overviewBookings=detail;renderOverview();}});
   window.addEventListener('requestline:dj-venue-sets', ({detail}) => {
@@ -118,6 +143,11 @@
 
 
   function openView(view, focus = false) {
+    if (hasSchedule && ['schedule','sets','bookings'].includes(view)) {
+      const filter = view === 'schedule' ? 'all' : view;
+      view = 'schedule';
+      applyScheduleFilter(filter);
+    }
     const selected = tabs.find(tab => tab.dataset.desktopTab === view);
     if (!selected) return;
     workspace.dataset.desktopCurrent = view;
