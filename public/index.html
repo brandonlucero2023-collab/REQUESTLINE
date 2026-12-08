@@ -256,15 +256,44 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #djScheduleMenu .rl-settings-copy small{font-size:12px;color:#bda8cf;white-space:normal}
 #djScheduleMenu .rl-settings-chevron{font-size:24px;color:#d7a5f4;flex:none}
 
-/* Center the approved globe wordmark in the public header; keep both DJ account links accessible. */
-body.home .home-menu-header:has(.home-account-actions:not([hidden])) {display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,440px) minmax(76px,1fr);align-items:center;justify-items:center;padding-inline:0;column-gap:6px;row-gap:0;margin-bottom:16px;}
-body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {grid-column:2;grid-row:1;width:100%;max-width:440px;}
-body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {position:static;transform:none;grid-column:1;grid-row:1;justify-self:start;}
-body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {position:static;transform:none;grid-column:3;grid-row:1;justify-self:end;flex-direction:column;gap:4px;min-width:0;}
-body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {font-size:clamp(10px,2.7vw,13px);padding:6px 8px;min-height:30px;white-space:nowrap;}
+/* Fit the approved high-resolution artwork without overlapping adjacent actions. */
+body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
+  display:grid;grid-template-columns:44px minmax(0,1fr) clamp(76px,24vw,108px);
+  align-items:center;justify-items:center;justify-content:stretch;
+  width:100%;max-width:100%;min-width:0;padding-inline:0;
+  column-gap:clamp(5px,1.6vw,12px);row-gap:0;margin-bottom:16px;
+}
+body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {
+  grid-column:2;grid-row:1;display:block;width:100%;min-width:0;max-width:300px;
+  justify-self:center;align-self:center;margin:0;padding:0;overflow:visible;
+}
+body.home .home-menu-header .neon-wordmark {
+  display:block;width:100%;max-width:100%;height:auto;aspect-ratio:3/1;
+  object-fit:contain;object-position:center;mask-image:none;-webkit-mask-image:none;
+}
+body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {
+  position:static;transform:none;grid-column:1;grid-row:1;justify-self:start;
+  width:44px;max-width:100%;height:44px;margin:0;
+}
+body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {
+  position:static;transform:none;grid-column:3;grid-row:1;justify-self:stretch;
+  display:flex;flex-direction:column;align-items:stretch;gap:5px;
+  width:100%;max-width:100%;min-width:0;margin:0;padding:0;
+}
+body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {
+  display:flex;box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+  font-size:clamp(10px,2.7vw,13px);padding:7px 4px;min-height:36px;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.15;text-align:center;
+}
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj-motto {display:none;}
-@media(min-width:720px){body.home .home-menu-header:has(.home-account-actions:not([hidden])){grid-template-columns:minmax(120px,1fr) minmax(0,440px) minmax(120px,1fr);}}
-</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v1" alt="REQUESTDROP" width="420" height="140"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
+@media(min-width:720px){
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
+    grid-template-columns:minmax(120px,1fr) minmax(0,300px) minmax(120px,1fr);
+    column-gap:16px;
+  }
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {max-width:120px;justify-self:end;}
+}
+</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ LOGIN</a>
   <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create profile</a>
 </nav></header>
@@ -406,7 +435,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section id="auth" class="hidden" aria-labelledby="djAuthTitle">
   <div class="dj-auth-visual">
     <a class="dj-auth-brand brand-lockup" href="/" aria-label="REQUESTDROP home">
-      <img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v1" alt="REQUESTDROP" width="420" height="140">
+      <img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200">
     </a>
     <h2>Give your guests<br><span>a direct line.</span></h2>
     <p>One QR code for song requests, shout-outs, and your public DJ profile.</p>
