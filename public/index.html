@@ -379,7 +379,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 </nav>
 <button type="button" class="rl-install-shortcut rl-dj-install-shortcut" id="djInstallButton" aria-haspopup="dialog" aria-controls="rlInstallDialog">
   <svg class="rl-home-r-icon" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="rlDashRMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".55" stop-color="#dedde0"/><stop offset="1" stop-color="#8c8b91"/></linearGradient></defs><rect x=".7" y=".7" width="38.6" height="38.6" rx="10" fill="#09080b" stroke="#68656e" stroke-width="1.1"/><path d="M14.1 11.5h6.7c4.4 0 6.4 2.3 6.4 5.6 0 2.8-1.5 4.8-4.5 5.4l5.4 7h-4.4l-5-6.8h-1v6.8h-3.6zM17.7 14.9v4.6h3.1c1.8 0 2.7-.8 2.7-2.3s-.9-2.3-2.7-2.3z" fill="url(#rlDashRMetal)"/></svg>
-  <span><strong>ADD HOME SCREEN ICON</strong><small>Open REQUESTLINE like an app</small></span>
+  <span><strong>ADD HOME SCREEN ICON</strong><small id="djInstallHint">View the illustrated setup guide</small></span>
   <span class="rl-install-arrow" aria-hidden="true">＋</span>
 </button>
 <div id="djPhoneAlertsOverview"><section id="djPhoneAlerts" class="dj-phone-alerts" aria-labelledby="djPhoneAlertsTitle">
@@ -2431,7 +2431,13 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   if(!buttons.length||!dialog||!steps)return;
   function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}
   var installed=false;
-  function update(){buttons.forEach(function(button){button.hidden=installed||standalone();});}
+  function update(){
+    var onHomeScreen=installed||standalone();
+    // DJs can reopen the guide from Overview, including in the installed app.
+    buttons.forEach(function(button){button.hidden=onHomeScreen&&button.id!=='djInstallButton';});
+    var hint=document.getElementById('djInstallHint');
+    if(hint)hint.textContent=onHomeScreen?'Already added? View the setup guide':'View the illustrated setup guide';
+  }
   update();
   window.addEventListener('appinstalled',function(){window.requestlineInstallPrompt=null;installed=true;update();if(dialog.open)dialog.close();});
   var mode=matchMedia('(display-mode: standalone)');if(mode.addEventListener)mode.addEventListener('change',update);
@@ -2496,7 +2502,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   buttons.forEach(function(button){button.addEventListener('click',async function(){
     var ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     var prompt=window.requestlineInstallPrompt;
-    if(prompt&&!ios){
+    if(prompt&&!ios&&!standalone()&&!installed){
       window.requestlineInstallPrompt=null;
       try{await prompt.prompt();var choice=await prompt.userChoice;if(choice.outcome==='accepted'){installed=true;update();}return;}catch(error){}
     }
