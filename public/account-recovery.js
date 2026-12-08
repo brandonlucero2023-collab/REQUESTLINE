@@ -20,7 +20,10 @@
   change.textContent = 'Manage recovery';
   change.hidden = true;
   change.style.cssText = 'width:100%;margin:4px 0 8px';
-  $('recoveryContacts').after(change);
+  const privacyNote = document.createElement('p');
+  privacyNote.className = 'small';
+  privacyNote.textContent = 'Used for sign-in and account recovery. Never displayed on your public profile.';
+  $('recoveryContacts').after(privacyNote, change);
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.className = 'btn';
@@ -61,8 +64,8 @@
     const isEmail = $('setupChannel').value === 'email';
     input.type = isEmail ? 'email' : 'tel';
     input.autocomplete = isEmail ? 'email' : 'tel';
-    $('setupContactLabel').textContent = isEmail ? 'Email address' : 'Mobile number';
-    input.placeholder = isEmail ? 'Enter email address' : 'Enter US mobile number';
+    $('setupContactLabel').textContent = isEmail ? 'Account email' : 'Mobile number';
+    input.placeholder = isEmail ? 'Enter account email' : 'Enter US mobile number';
     input.value = '';
   }
 
@@ -133,7 +136,7 @@
 
   async function loadSettings() {
     const {channels, contacts} = await api('/api/recovery/setup');
-    const saved = Object.keys(labels).filter(channel => contacts[channel]).map(channel => labels[channel] + ' · ' + contacts[channel]);
+    const saved = Object.keys(labels).filter(channel => contacts[channel]).map(channel => (channel === 'email' ? 'Account email' : labels[channel]) + ' · ' + contacts[channel]);
     $('recoveryContacts').textContent = saved.length
       ? saved.join('  /  ')
       : 'Verify your email to use it for sign-in and password reset.';
