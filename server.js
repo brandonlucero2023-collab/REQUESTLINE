@@ -1126,6 +1126,18 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Strict-Transport-Security','max-age=31536000');
   let p;try{p=new URL(req.url,'http://localhost').pathname;}catch{return send(res,400,{error:'Invalid request'});}
+  // Both public domains use this same authentication backend.
+  // Digital Asset Links lets supported password managers suggest existing
+  // credentials without copying passwords or transferring session tokens.
+  if(req.method==='GET' && p==='/.well-known/assetlinks.json'){
+    const sites=['https://requestdrop.us','https://requestline-ylof.onrender.com'];
+    const host=String(req.headers.host||'').toLowerCase().replace(/:443$/,'');
+    if(!sites.some(site=>new URL(site).host===host))return send(res,404,{error:'Not found'});
+    return send(res,200,sites.map(site=>({
+      relation:['delegate_permission/common.get_login_creds'],
+      target:{namespace:'web',site}
+    })));
+  }
   const readOnlyMap=(req.method==='GET'&&(p==='/api/place-search'||p.startsWith('/api/track-preview/')||p.startsWith('/api/map-venue/')))||(req.method==='POST'&&p==='/api/place-suggestions')||p.startsWith('/api/venue-directions/');
   if(!p.startsWith('/api/')||readOnlyMap)return handle(req,res);
   queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'});});
