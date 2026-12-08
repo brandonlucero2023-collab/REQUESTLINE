@@ -9,18 +9,27 @@
   const panels = [...workspace.querySelectorAll('[data-desktop-view]')];
   const scheduleFilters = [...workspace.querySelectorAll('[data-schedule-filter]')];
   const hasSchedule = tabs.some(tab => tab.dataset.desktopTab === 'schedule');
-  let scheduleFilter = 'all';
-  function applyScheduleFilter(filter) {
-    scheduleFilter = ['all','sets','bookings'].includes(filter) ? filter : 'all';
+  let scheduleFilter = 'menu';
+  const scheduleTitles = {menu:'My Schedule',all:'Upcoming events',sets:'Venue sets',bookings:'My bookings',inquiries:'Booking inquiries',calendar:'Calendar sync'};
+  const scheduleDescriptions = {menu:'Manage your bookings, venue sets and calendar.',all:'Your bookings and venue sets in one timeline.',sets:'Post and manage public venue appearances.',bookings:'Add, edit and manage your bookings.',inquiries:'Review incoming booking requests.',calendar:'Connect your calendar and import bookings.'};
+  function applyScheduleFilter(filter, focus = false) {
+    scheduleFilter = Object.hasOwn(scheduleTitles,filter) ? filter : 'menu';
+    const menu = $('djScheduleMenu'), back = $('djScheduleBack'), title = $('djScheduleHubTitle'), description = $('djScheduleDescription');
+    if (menu) menu.hidden = scheduleFilter !== 'menu';
+    if (back) back.hidden = scheduleFilter === 'menu';
+    if (title) title.textContent = scheduleTitles[scheduleFilter];
+    if (description) description.textContent = scheduleDescriptions[scheduleFilter];
     for (const button of scheduleFilters) button.setAttribute('aria-pressed', String(button.dataset.scheduleFilter === scheduleFilter));
     for (const panel of panels) {
       const kind = panel.dataset.scheduleKind;
-      if (kind) panel.toggleAttribute('data-schedule-hidden', scheduleFilter !== 'all' && kind !== scheduleFilter);
+      if (kind) panel.toggleAttribute('data-schedule-hidden', kind !== scheduleFilter);
     }
     const summary = $('djScheduleCombined');
     if (summary) summary.hidden = scheduleFilter !== 'all';
+    if (focus && title) { title.focus({preventScroll:true}); title.closest('section').scrollIntoView({block:'start'}); }
   }
-  for (const button of scheduleFilters) button.addEventListener('click', () => applyScheduleFilter(button.dataset.scheduleFilter));
+  for (const button of scheduleFilters) button.addEventListener('click', () => applyScheduleFilter(button.dataset.scheduleFilter,true));
+  if ($('djScheduleBack')) $('djScheduleBack').addEventListener('click', () => applyScheduleFilter('menu',true));
   const range = $('djMetricRange');
   const chart = $('djMetricChart');
   const status = $('djMetricStatus');
@@ -138,13 +147,17 @@
     if (Array.isArray(detail)) { overviewSets = detail; renderOverview(); }
   });
   window.addEventListener('requestline:dj-bookings', ({detail}) => {
-    if (Array.isArray(detail)) $('djOverviewBookings').textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries')+' · View all ›';
+    if (Array.isArray(detail)) {
+      $('djOverviewBookings').textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries')+' · View all ›';
+      const count = $('djScheduleInquiryCount');
+      if (count) count.textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries');
+    }
   });
 
 
   function openView(view, focus = false) {
-    if (hasSchedule && ['schedule','sets','bookings'].includes(view)) {
-      const filter = view === 'schedule' ? 'all' : view;
+    if (hasSchedule && ['schedule','sets','bookings','inquiries','calendar'].includes(view)) {
+      const filter = view === 'schedule' ? 'menu' : view;
       view = 'schedule';
       applyScheduleFilter(filter);
     }
