@@ -18,14 +18,21 @@
   const settingsSlot = $('djPhoneAlertsSettings');
   const workspace = $('djWorkspace');
   let pushEnabled = false;
+  let accountPushRegistered = false;
+  let accountPushChecked = false;
+  let accountStatusRevision = 0;
+  let notificationOwner = null;
+  let confirmationTimer;
 
   function placePhoneCard() {
     if (!phoneCard || !overviewSlot || !settingsSlot || !workspace) return;
     const view = workspace.dataset.desktopCurrent || 'overview';
-    const inSettings = pushEnabled || view === 'settings';
+    // The overview is only an invitation to set up notifications. A DJ who
+    // already registered another app/browser manages alerts in Settings.
+    const inSettings = pushEnabled || accountPushRegistered || view === 'settings';
     const target = inSettings ? settingsSlot : overviewSlot;
     if (phoneCard.parentElement !== target) target.append(phoneCard);
-    overviewSlot.hidden = inSettings || view !== 'overview';
+    overviewSlot.hidden = !accountPushChecked || inSettings || view !== 'overview';
     settingsSlot.hidden = !inSettings;
   }
   if (workspace) new MutationObserver(placePhoneCard).observe(workspace, {attributes: true, attributeFilter: ['data-desktop-current']});
@@ -62,8 +69,26 @@
   }
 
   async function refreshText() {
-    try { renderText((await api('/api/me/phone-alerts')).text); }
-    catch { textStatus.textContent = 'Could not load text settings. Try reopening the dashboard.'; }
+    const djId = current?.id;
+    if (!djId) return;
+    const revision = ++accountStatusRevision;
+    try {
+      const result = await api('/api/me/phone-alerts');
+      if (current?.id !== djId || revision !== accountStatusRevision) return;
+      if (typeof result.pushRegistered === 'boolean') accountPushRegistered = result.pushRegistered;
+      renderText(result.text);
+    } catch {
+      if (current?.id !== djId || revision !== accountStatusRevision) return;
+      textStatus.textContent = 'Could not load text settings. Try reopening the dashboard.';
+    } finally {
+      if (current?.id === djId && revision === accountStatusRevision) {
+        accountPushChecked = true;
+        placePhoneCard();
+        if (ios && !matchMedia('(display-mode: standalone)').matches && navigator.standalone !== true && accountPushRegistered) {
+          pushStatus.textContent = 'Notifications are registered for your DJ account. Open your installed REQUESTLINE app to manage alerts on that device.';
+        }
+      }
+    }
   }
 
   async function preparePush() {
@@ -119,6 +144,7 @@
     subscription = null;
     saveOwner(null);
     renderPush(false);
+    await refreshText();
   }
 
   pushToggle.addEventListener('click', async () => {
@@ -137,10 +163,16 @@
       subscription ||= await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
       await api('/api/me/phone-push/subscription', 'POST', subscription.toJSON());
       saveOwner(current.id);
+      accountPushRegistered = true;
+      accountPushChecked = true;
+      accountStatusRevision++;
       renderPush(true);
       pushStatus.textContent = 'Phone banners are on. Send a test to check delivery.';
       if (typeof window.requestlineSetupNotice === 'function') window.requestlineSetupNotice('phone');
       else if ($('djPhoneAlertsMoved')) $('djPhoneAlertsMoved').hidden = false;
+      clearTimeout(confirmationTimer);
+      confirmationTimer = setTimeout(() => { if ($('djPhoneAlertsMoved')) $('djPhoneAlertsMoved').hidden = true; }, 6500);
+      void refreshText();
     } catch (error) {
       pushStatus.textContent = Notification.permission === 'denied'
         ? 'Notifications are blocked. Allow REQUESTLINE in your device’s notification settings and try again.'
@@ -178,11 +210,23 @@
     $('recoverySettings').open = true;
     $('recoverySettings').scrollIntoView({block: 'start'});
   });
-  window.addEventListener('requestline:dj-ready', () => {
+  function onDJReady() {
+    const djId = current?.id;
+    if (!djId) return;
+    if (notificationOwner !== djId) {
+      notificationOwner = djId;
+      accountPushRegistered = false;
+      accountPushChecked = false;
+      accountStatusRevision++;
+      pushEnabled = false;
+      placePhoneCard();
+    }
     void preparePush();
     void refreshText();
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshText(); });
-  }, {once: true});
+  }
+  window.addEventListener('requestline:dj-ready', onDJReady);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && current?.id) void refreshText(); });
+  window.addEventListener('focus', () => { if (current?.id) void refreshText(); });
   window.addEventListener('requestline:recovery-contact-verified', refreshText);
   window.disconnectDJPhone = () => disconnect().catch(() => {});
 })();
