@@ -256,15 +256,15 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #djScheduleMenu .rl-settings-copy small{font-size:12px;color:#bda8cf;white-space:normal}
 #djScheduleMenu .rl-settings-chevron{font-size:24px;color:#d7a5f4;flex:none}
 
-/* Fit the approved high-resolution artwork without overlapping adjacent actions. */
+/* Give the REQUESTDROP logo its own row, with account access underneath. */
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
-  display:grid;grid-template-columns:44px minmax(0,1fr) clamp(76px,24vw,108px);
+  display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);
   align-items:center;justify-items:center;justify-content:stretch;
-  width:100%;max-width:100%;min-width:0;padding-inline:0;
-  column-gap:clamp(5px,1.6vw,12px);row-gap:0;margin-bottom:16px;
+  width:100%;max-width:100%;min-width:0;padding:0 0 12px;
+  column-gap:8px;row-gap:8px;margin-bottom:16px;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {
-  grid-column:2;grid-row:1;display:block;width:100%;min-width:0;max-width:300px;
+  grid-column:1/-1;grid-row:1;display:block;width:100%;min-width:0;max-width:440px;
   justify-self:center;align-self:center;margin:0;padding:0;overflow:visible;
 }
 body.home .home-menu-header .neon-wordmark {
@@ -272,30 +272,29 @@ body.home .home-menu-header .neon-wordmark {
   object-fit:contain;object-position:center;mask-image:none;-webkit-mask-image:none;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {
-  position:static;transform:none;grid-column:1;grid-row:1;justify-self:start;
+  position:static;transform:none;grid-column:1;grid-row:2;justify-self:start;
   width:44px;max-width:100%;height:44px;margin:0;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {
-  position:static;transform:none;grid-column:3;grid-row:1;justify-self:stretch;
-  display:flex;flex-direction:column;align-items:stretch;gap:5px;
-  width:100%;max-width:100%;min-width:0;margin:0;padding:0;
+  position:static;transform:none;grid-column:2;grid-row:2;justify-self:center;
+  display:flex;align-items:center;justify-content:center;gap:0;
+  width:auto;max-width:100%;min-width:0;margin:0;padding:0;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {
-  display:flex;box-sizing:border-box;width:100%;min-width:0;max-width:100%;
-  font-size:clamp(10px,2.7vw,13px);padding:7px 4px;min-height:36px;
-  white-space:normal;overflow-wrap:anywhere;line-height:1.15;text-align:center;
+  display:flex;box-sizing:border-box;min-width:112px;max-width:100%;
+  font-size:12px;letter-spacing:.09em;padding:8px 20px;min-height:44px;
+  line-height:1.15;text-align:center;white-space:nowrap;
+  border:1px solid #8851ad;border-radius:12px;background:#1c0e23;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj-motto {display:none;}
 @media(min-width:720px){
-  body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
-    grid-template-columns:minmax(120px,1fr) minmax(0,300px) minmax(120px,1fr);
-    column-gap:16px;
-  }
-  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {max-width:120px;justify-self:end;}
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {max-width:440px;}
+}
+@media(max-width:360px){
+  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {min-width:104px;padding-inline:12px;}
 }
 </style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ LOGIN</a>
-  <a class="home-create-account" href="/?view=dj&amp;mode=signup">Create profile</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu" aria-labelledby="homeMenuTitle">
   <div class="home-menu-top">
@@ -443,7 +442,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <div class="panel dj-auth-card">
     <h1 id="djAuthTitle" tabindex="-1">DJ sign in</h1>
     <p class="dj-auth-switch">
-      <span id="djAuthSwitchLabel">New to REQUESTLINE?</span>
+      <span id="djAuthSwitchLabel">New to REQUESTDROP?</span>
       <button type="button" id="signupTab" onclick="authMode('signup'); $('djAuthTitle').focus()">Create DJ profile</button>
       <button type="button" id="loginTab" onclick="authMode('login'); $('djAuthTitle').focus()" hidden>Sign in</button>
     </p>
@@ -956,7 +955,7 @@ const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),
   const signup = mode === 'signup';
   $('auth').dataset.mode = mode;
   $('djAuthTitle').textContent = signup ? 'Create your DJ profile' : 'DJ sign in';
-  $('djAuthSwitchLabel').textContent = signup ? 'Already have an account?' : 'New to REQUESTLINE?';
+  $('djAuthSwitchLabel').textContent = signup ? 'Already have an account?' : 'New to REQUESTDROP?';
   $('signupTab').hidden = signup;
   $('loginTab').hidden = !signup;
   $('loginIdLabel').textContent = signup ? 'Email address' : 'Email or DJ handle';
