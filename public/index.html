@@ -2607,7 +2607,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   const links=document.createElement('button');links.type='button';links.className='btn';links.dataset.desktopOpen='tips';links.textContent='Manage personal payment links ›';links.addEventListener('click',()=>{const editor=document.querySelector('#rlPaymentLinksCard details');if(editor)editor.open=true;});paymentActions.append(links);
   const help=document.createElement('p');help.className='small';help.textContent='Incoming tips and saved payment links are managed in the Payments tab.';paymentActions.append(help);paymentContent.append(paymentActions);
   divider('Security & tools');
-  group('security','Sign-in & recovery','Email, phone & account protection',[],recovery);
+  group('security','Sign-in & recovery','Manage account security',[],recovery);
   group('tools','Account & QR tools','Copy link, print QR & sign out',[account]);
   function status(id,value,ready=false){
     const el=rows[id].subtitle;
@@ -2645,7 +2645,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=phone-alerts" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v1" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=unified-schedule-v1" defer></script><script src="/dj-schedule.js?v=venue-handoff" defer></script><script src="/venue-qr-scanner.js?v=menu-qr" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=persistent-device-v4" defer></script>
