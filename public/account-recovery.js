@@ -12,6 +12,43 @@
   let resetIdentifier;
   let newAccount = false;
   let pendingEmail;
+  let setupAvailable = false;
+  let savedContact = false;
+  const change = document.createElement('button');
+  change.type = 'button';
+  change.className = 'btn';
+  change.textContent = 'Manage recovery';
+  change.hidden = true;
+  change.style.cssText = 'width:100%;margin:4px 0 8px';
+  $('recoveryContacts').after(change);
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn';
+  cancel.textContent = 'Cancel';
+  cancel.hidden = true;
+  verify.after(cancel);
+  cancel.style.cssText = 'width:100%;margin-top:8px';
+  function showEditor() {
+    if (!setupAvailable) return;
+    change.hidden = true;
+    setup.hidden = false;
+    cancel.hidden = false;
+    setContactInput();
+    $('setupContact').focus();
+  }
+  change.onclick = showEditor;
+  cancel.onclick = () => {
+    setup.reset(); verify.reset();
+    setup.hidden = true; verify.hidden = true; cancel.hidden = true;
+    change.hidden = !setupAvailable;
+    pendingEmail = undefined; newAccount = false;
+    setupStatus.textContent = '';
+    change.focus();
+  };
+  const methodLabel = settings.querySelector('label[for="setupChannel"]');
+  $('setupPassword').placeholder = 'Enter current password';
+  setup.querySelector('button[type="submit"], button').textContent = 'Send code';
+  verify.querySelector('button[type="submit"], button').textContent = 'Verify & save';
 
   function setChannels(select, channels) {
     const methods = Object.keys(labels).filter(channel => channels[channel]);
@@ -24,7 +61,8 @@
     const isEmail = $('setupChannel').value === 'email';
     input.type = isEmail ? 'email' : 'tel';
     input.autocomplete = isEmail ? 'email' : 'tel';
-    $('setupContactLabel').textContent = isEmail ? 'Private sign-in email' : 'Your US mobile number';
+    $('setupContactLabel').textContent = isEmail ? 'Email address' : 'Mobile number';
+    input.placeholder = isEmail ? 'Enter email address' : 'Enter US mobile number';
     input.value = '';
   }
 
@@ -99,13 +137,24 @@
     $('recoveryContacts').textContent = saved.length
       ? saved.join('  /  ')
       : 'Verify your email to use it for sign-in and password reset.';
-    setup.hidden = !setChannels($('setupChannel'), channels);
-    if (setup.hidden) setupStatus.textContent = unavailable;
+    savedContact = saved.length > 0;
+    setupAvailable = setChannels($('setupChannel'), channels);
+    const singleMethod = $('setupChannel').options.length < 2;
+    methodLabel.hidden = singleMethod;
+    $('setupChannel').hidden = singleMethod;
+    methodLabel.style.display = singleMethod ? 'none' : '';
+    $('setupChannel').style.display = singleMethod ? 'none' : '';
+    change.textContent = savedContact ? 'Manage recovery' : 'Set up recovery';
+    setup.hidden = true;
+    verify.hidden = true;
+    cancel.hidden = true;
+    change.hidden = !setupAvailable;
+    if (!setupAvailable) setupStatus.textContent = unavailable;
     else setContactInput();
   }
 
   settings.addEventListener('toggle', async () => {
-    if (!settings.open || newAccount) return;
+    if (!settings.open || newAccount || !verify.hidden || !setup.hidden) return;
     setupStatus.textContent = '';
     try { await loadSettings(); }
     catch (error) { setupStatus.textContent = error.message; }
@@ -117,6 +166,9 @@
     pendingEmail = channel === 'email' ? contact.trim() : undefined;
     $('setupPassword').value = '';
     setupStatus.textContent = result.message;
+    setup.hidden = true;
+    change.hidden = true;
+    cancel.hidden = false;
     verify.hidden = false;
     $('setupCode').focus();
   }
@@ -128,12 +180,13 @@
     settings.scrollIntoView({block: 'start'});
     try {
       await loadSettings();
-      if (setup.hidden || ![...$('setupChannel').options].some(option => option.value === 'email')) return;
+      if (!setupAvailable || ![...$('setupChannel').options].some(option => option.value === 'email')) { newAccount = false; return; }
       $('setupChannel').value = 'email';
       setContactInput();
       $('setupContact').value = email;
       await sendVerification('email', email, password);
     } catch (error) {
+      newAccount = false;
       setupStatus.textContent = error.message;
     }
   };
@@ -146,8 +199,9 @@
     window.dispatchEvent(new Event('requestline:recovery-contact-verified'));
     if (pendingEmail && localStorage.getItem('rl_token')) localStorage.setItem('rl_login', pendingEmail);
     pendingEmail = undefined;
-    if (newAccount && returnToVenue()) return;
+    const shouldReturn = newAccount;
     newAccount = false;
+    if (shouldReturn && returnToVenue()) return;
     verify.hidden = true;
     verify.reset();
     await loadSettings();
