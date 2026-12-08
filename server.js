@@ -49,7 +49,7 @@ const auth=req=>{const t=bearerToken(req.headers.authorization);return t?db.djs.
 
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
-const connectOrigin = 'https://requestline-ylof.onrender.com';
+const connectOrigin = 'https://requestdrop.us';
 const connectApiKey = (process.env.STRIPE_SECRET_KEY || process.env.REQUESTLINECONNECT || '').trim();
 let connectCredentialVerified = false;
 function connectAvailable() {
@@ -462,7 +462,7 @@ if (method === 'GET' && contactRoute) {
 
   const profile = dj.profile || {};
   const name = escapeContactField(profile.realName || dj.name);
-  const publicUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const publicUrl = new URL('/', connectOrigin);
   publicUrl.searchParams.set('dj', dj.slug);
   const fields = [
     'BEGIN:VCARD',
@@ -495,7 +495,7 @@ const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
 if (method === 'GET' && widgetQr) {
   const dj = findByHandle(db.djs, widgetQr[1]);
   if (!dj) return send(res,404,{error:'DJ not found'});
-  const target = new URL('/q/' + encodeURIComponent(dj.slug), process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const target = new URL('/q/' + encodeURIComponent(dj.slug), connectOrigin);
   const png = await require('qrcode').toBuffer(target.href,{width:360,margin:4,errorCorrectionLevel:'M'});
   res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
   return res.end(png);
@@ -520,7 +520,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
-  const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const requestUrl = new URL(venueId ? '/venues' : '/', connectOrigin);
   if (venueId) requestUrl.searchParams.set('venue', venueId);
   else requestUrl.pathname = '/q/' + encodeURIComponent(subject.slug);
   const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href, db.venueLogos?.[venueId]) : buildRequestCard(subject, requestUrl.href));
@@ -538,7 +538,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
 const venueQrId = /^\/venue-qr\/([a-f0-9]{48})\.png$/.exec(p)?.[1];
 if (method === 'GET' && venueQrId) {
   if (!findVenue(db, venueQrId)) return send(res, 404, {error: 'Venue not found'});
-  const url = new URL('/venues', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const url = new URL('/venues', connectOrigin);
   url.searchParams.set('venue', venueQrId);
   const image = await require('qrcode').toBuffer(url.href, {width: 300, margin: 4, errorCorrectionLevel: 'M'});
   res.writeHead(200, {'Content-Type': 'image/png', 'Content-Length': image.length});
@@ -1137,6 +1137,18 @@ const server=http.createServer((req,res)=>{
       relation:['delegate_permission/common.get_login_creds'],
       target:{namespace:'web',site}
     })));
+  }
+  // Redirect legacy human-facing links while keeping installed clients,
+  // API calls, payment webhooks, table stations and password association intact.
+  const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/widget.html','/companion.html','/admin.html'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
+    const incoming=new URL(req.url,'http://localhost');
+    const destination=new URL('https://requestdrop.us');
+    destination.pathname=incoming.pathname;
+    destination.search=incoming.search;
+    res.writeHead(302,{Location:destination.href,'Cache-Control':'no-store'});
+    return res.end();
   }
   const readOnlyMap=(req.method==='GET'&&(p==='/api/place-search'||p.startsWith('/api/track-preview/')||p.startsWith('/api/map-venue/')))||(req.method==='POST'&&p==='/api/place-suggestions')||p.startsWith('/api/venue-directions/');
   if(!p.startsWith('/api/')||readOnlyMap)return handle(req,res);
