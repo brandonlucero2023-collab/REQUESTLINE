@@ -2,7 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1"><script>
+(function(){
+  var key='rd_site_layout';
+  var params=new URLSearchParams(location.search);
+  var mode=params.get('siteLayout');
+  if(mode!=='desktop'&&mode!=='auto'){
+    try{mode=localStorage.getItem(key);}catch(e){}
+  }
+  var forced=mode==='desktop';
+  if(forced){
+    document.querySelector('meta[name="viewport"]').setAttribute('content','width=1280');
+    document.documentElement.setAttribute('data-site-layout','desktop');
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    var button=document.getElementById('rdSiteVersion');
+    if(!button)return;
+    var nativeDesktop=!forced&&window.matchMedia('(min-width: 960px)').matches;
+    button.textContent=forced?'Mobile Site Version':'Desktop Site Version';
+    button.setAttribute('aria-label',forced?'Switch back to the automatic mobile layout':'View the desktop site layout');
+    if(nativeDesktop){
+      button.textContent='Desktop Site Version';
+      button.disabled=true;
+      button.setAttribute('aria-label','Desktop site version is already active');
+    }
+    button.addEventListener('click',function(){
+      var next=forced?'auto':'desktop';
+      var url=new URL(location.href);
+      try{
+        if(next==='desktop')localStorage.setItem(key,next);
+        else localStorage.removeItem(key);
+        url.searchParams.delete('siteLayout');
+      }catch(e){url.searchParams.set('siteLayout',next);}
+      location.replace(url.href);
+    });
+  });
+})();
+</script><style>
+.rd-site-version-footer{display:flex;justify-content:center;align-items:center;margin:22px auto 10px;text-align:center}
+#rdSiteVersion{appearance:none;border:0;background:transparent;color:#c9addf;font:inherit;font-size:12px;letter-spacing:.015em;text-decoration:underline;text-underline-offset:3px;padding:12px 16px;min-height:44px;width:auto;cursor:pointer}
+#rdSiteVersion:disabled{opacity:.7;cursor:default;text-decoration:none}
+#rdSiteVersion:focus-visible{outline:2px solid #dba9ff;outline-offset:3px;border-radius:5px}
+</style>
   <meta name="theme-color" content="#050306">
   <title>Venues | REQUESTDROP</title>
   <link rel="stylesheet" href="/violet.css?v=guest-tools">
@@ -198,6 +239,7 @@
     <summary>Venue search terms and privacy</summary>
     <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTDROP sends your search text to Google. If you choose Use my location, your browser can sort mapped REQUESTDROP venues locally. When Google results are available, REQUESTDROP also sends an approximate position to Google to rank those matches. Recent venues and favorites are saved on this device. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
   </details>
+<footer><div class="rd-site-version-footer"><button type="button" id="rdSiteVersion">Desktop Site Version</button></div></footer>
 </main>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 </body>
