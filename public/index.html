@@ -2828,7 +2828,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   const links=document.createElement('button');links.type='button';links.className='btn';links.dataset.desktopOpen='tips';links.textContent='Manage personal payment links ›';links.addEventListener('click',()=>{const editor=document.querySelector('#rlPaymentLinksCard details');if(editor)editor.open=true;});paymentActions.append(links);
   const help=document.createElement('p');help.className='small';help.textContent='Incoming tips and saved payment links are managed in the Payments tab.';paymentActions.append(help);paymentContent.append(paymentActions);
   divider('DJ software');
-  const seratoContent=group('serato','Serato DJ Pro','Now Playing • Mac & Windows',[]);
+  const seratoContent=group('serato','Serato DJ Integration','Now Playing • Mac & Windows',[]);
   const seratoActions=document.createElement('div');
   seratoActions.className='rl-settings-payment-actions';
   seratoActions.innerHTML='<p>Connect Serato DJ Pro to your REQUESTDROP profile to automatically share the song and artist you are playing.</p><button type="button" class="btn" id="rlSeratoDownload">Download Serato Companion ↓</button><a class="btn" href="/companion.html">Setup instructions &amp; connection test ›</a><p class="small">Mac &amp; Windows only. Unzip, double-click the launcher and open Serato. Node setup is automatic. Keep your paired download private.</p><p id="rlSeratoStatus" role="status" aria-live="polite"></p>';
