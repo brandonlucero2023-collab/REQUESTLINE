@@ -63,7 +63,7 @@
     if (captured || !dialog.open) return false;
     const target = destination(value,action);
     if (!target) {
-      status.textContent = 'This is not a recognized REQUEST DROP QR code. Try a DJ or venue code.';
+      status.textContent = 'This is not a recognized REQUESTDROP QR code. Try a DJ or venue code.';
       return false;
     }
     captured = true;
