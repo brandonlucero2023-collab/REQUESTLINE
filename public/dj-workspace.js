@@ -44,9 +44,18 @@
   const right = document.createElement('div');
   left.className = 'dj-overview-column dj-overview-main';
   right.className = 'dj-overview-column dj-overview-sidebar';
-  const primary = [workspace.querySelector('.dj-workspace-announcements'), workspace.querySelector('.dj-dashboard-analytics'), extra, workspace.querySelector('.dj-workspace-queue')];
-  const secondary = ['.dj-workspace-qr', '.desktop-quick-actions'].map(selector => workspace.querySelector(selector));
-  const positions = new Map([...primary, ...secondary, metrics].map(node => {
+  // Keep all Overview panels in the named columns. Conditional payment cards
+  // must not change where the browser auto-places the main Overview content.
+  const primary = [
+    workspace.querySelector('.dj-workspace-announcements'),
+    workspace.querySelector('.dj-dashboard-analytics'),
+    workspace.querySelector('.rl-tip-summary[data-desktop-view="overview"]'),
+    $('rlPaymentSetupOverview'),
+    extra,
+    workspace.querySelector('.dj-workspace-queue')
+  ];
+  const secondary = [workspace.querySelector('.desktop-quick-actions')];
+  const positions = new Map([...primary, ...secondary, metrics].filter(Boolean).map(node => {
     const marker = document.createComment('desktop overview position');
     node.before(marker);
     return [node, marker];
@@ -59,8 +68,8 @@
     workspace.classList.toggle('dj-overview-arranged', active);
     if (active) {
       workspace.append(left, right);
-      left.append(...primary);
-      right.append(...secondary);
+      left.append(...primary.filter(Boolean));
+      right.append(...secondary.filter(Boolean));
       $('djOverviewMetrics').append(metrics);
     } else {
       for (const [node, marker] of positions) marker.after(node);
