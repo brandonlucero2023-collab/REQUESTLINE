@@ -2,17 +2,59 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1"><script>
+(function(){
+  var key='rd_site_layout';
+  var params=new URLSearchParams(location.search);
+  var mode=params.get('siteLayout');
+  if(mode!=='desktop'&&mode!=='auto'){
+    try{mode=localStorage.getItem(key);}catch(e){}
+  }
+  var forced=mode==='desktop';
+  if(forced){
+    document.querySelector('meta[name="viewport"]').setAttribute('content','width=1280');
+    document.documentElement.setAttribute('data-site-layout','desktop');
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    var button=document.getElementById('rdSiteVersion');
+    if(!button)return;
+    var nativeDesktop=!forced&&window.matchMedia('(min-width: 960px)').matches;
+    button.textContent=forced?'Mobile Site Version':'Desktop Site Version';
+    button.setAttribute('aria-label',forced?'Switch back to the automatic mobile layout':'View the desktop site layout');
+    if(nativeDesktop){
+      button.textContent='Desktop Site Version';
+      button.disabled=true;
+      button.setAttribute('aria-label','Desktop site version is already active');
+    }
+    button.addEventListener('click',function(){
+      var next=forced?'auto':'desktop';
+      var url=new URL(location.href);
+      try{
+        if(next==='desktop')localStorage.setItem(key,next);
+        else localStorage.removeItem(key);
+        url.searchParams.delete('siteLayout');
+      }catch(e){url.searchParams.set('siteLayout',next);}
+      location.replace(url.href);
+    });
+  });
+})();
+</script><style>
+.rd-site-version-footer{display:flex;justify-content:center;align-items:center;margin:22px auto 10px;text-align:center}
+#rdSiteVersion{appearance:none;border:0;background:transparent;color:#c9addf;font:inherit;font-size:12px;letter-spacing:.015em;text-decoration:underline;text-underline-offset:3px;padding:12px 16px;min-height:44px;width:auto;cursor:pointer}
+#rdSiteVersion:disabled{opacity:.7;cursor:default;text-decoration:none}
+#rdSiteVersion:focus-visible{outline:2px solid #dba9ff;outline-offset:3px;border-radius:5px}
+</style>
   <meta name="theme-color" content="#050306">
-  <title>Venues | REQUESTLINE</title>
+  <title>Venues | REQUESTDROP</title>
   <link rel="stylesheet" href="/violet.css?v=guest-tools">
   <link rel="stylesheet" href="/violet-texture.css?v=matte-black">
   <script src="/venues.js?v=booking-venue-handoff" defer></script>
-  <script src="/venue-qr-scanner.js?v=1" defer></script>
+  <script src="/venue-qr-scanner.js?v=requestdrop-domain-v4" defer></script>
+<link rel="stylesheet" href="/requestdrop-desktop.css?v=1" media="(min-width: 960px)">
 </head>
 <body class="venue-page">
 <main>
-  <header><a class="brand-lockup" href="/" aria-label="REQUESTLINE home"><img class="neon-wordmark" src="/requestline-neon.webp" width="1536" height="512" alt="REQUESTLINE"></a></header>
+  <header><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" width="600" height="200" alt="REQUESTDROP"></a></header>
 
   <section id="guestVenue" class="panel venue-card" hidden>
     <div class="venue-profile-top">
@@ -44,7 +86,7 @@
     <div id="venueUpcoming"></div>
     <section class="venue-roster" aria-labelledby="venueRosterTitle">
       <h2 id="venueRosterTitle">DJ roster</h2>
-      <p>DJs on this roster added themselves on REQUESTLINE.</p>
+      <p>DJs on this roster added themselves on REQUESTDROP.</p>
       <div id="venueRosterMembers"></div>
       <div class="venue-actions">
         <button id="venueRosterButton" type="button" class="venue-action" hidden>Join the DJ roster</button>
@@ -68,7 +110,7 @@
     </div>
     <section class="venue-roster">
       <h2>DJ roster</h2>
-      <p>This location has no REQUESTLINE roster yet.</p>
+      <p>This location has no REQUESTDROP roster yet.</p>
       <a id="registerMapVenue" class="venue-action">Register this venue</a>
     </section>
   </section>
@@ -87,7 +129,7 @@
       <button id="openVenueScanner" type="button" class="venue-action venue-qr-primary" aria-haspopup="dialog">
         <span aria-hidden="true">📷</span> Scan a Venue or DJ QR Code
       </button>
-      <p>Open your camera and scan the REQUESTLINE code at your location, search for a venue below, or <a href="/djs">find a DJ</a>.</p>
+      <p>Open your camera and scan the REQUESTDROP code at your location, search for a venue below, or <a href="/djs">find a DJ</a>.</p>
     </div>
     <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
       <form method="dialog" class="tip-close-form">
@@ -96,6 +138,12 @@
       <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
       <video id="venueQrVideo" muted playsinline hidden></video>
       <p id="venueQrStatus" role="status"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+        <button type="button" class="btn" id="venueQrRetry">Restart camera</button>
+        <label class="btn" style="cursor:pointer;display:inline-flex;align-items:center" for="venueQrPhoto">Choose QR photo</label>
+        <input id="venueQrPhoto" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-label="Choose a QR code photo">
+      </div>
+      <p class="small" style="opacity:.75">QR codes are read on your device. No camera photos are uploaded.</p>
     </dialog>
     <p id="venueSignIn" hidden><a href="/?view=dj">Sign in to register a DJ set.</a></p>
     <section class="venue-guide">
@@ -135,7 +183,7 @@
         <div id="mapMatches"></div>
         <div id="mapAppLinks" class="venue-actions"></div>
       </div>
-      <div id="venueBrowseRows" class="venue-browse-rows" aria-label="REQUESTLINE venue profiles"></div>
+      <div id="venueBrowseRows" class="venue-browse-rows" aria-label="REQUESTDROP venue profiles"></div>
       <p id="venueResults" role="status"></p>
       <div class="venue-actions"><button type="button" id="moreCaliforniaVenues" class="venue-action secondary" hidden>Load more venues</button></div>
       <p id="sfCredit" class="small" hidden>Local entertainment permits from <a href="https://data.sf.gov/Culture-and-Recreation/Active-Entertainment-Permits/86e8-rfem">DataSF</a>.</p>
@@ -189,8 +237,9 @@
   <p id="venueStatus" class="venue-status" role="status"></p>
   <details class="panel venue-card" id="venueSearchTerms">
     <summary>Venue search terms and privacy</summary>
-    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTLINE sends your search text to Google. If you choose Use my location, your browser can sort mapped REQUESTLINE venues locally. When Google results are available, REQUESTLINE also sends an approximate position to Google to rank those matches. Recent venues and favorites are saved on this device. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
+    <p>Google Maps searches are subject to the <a href="https://www.google.com/intl/en_us/help/terms_maps/">Google Maps Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. When in-app results are available, REQUESTDROP sends your search text to Google. If you choose Use my location, your browser can sort mapped REQUESTDROP venues locally. When Google results are available, REQUESTDROP also sends an approximate position to Google to rank those matches. Recent venues and favorites are saved on this device. When a DJ registers a venue, the information they submit and any linked Google place ID are saved to the public venue directory.</p>
   </details>
+<footer><div class="rd-site-version-footer"><button type="button" id="rdSiteVersion">Desktop Site Version</button></div></footer>
 </main>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 </body>

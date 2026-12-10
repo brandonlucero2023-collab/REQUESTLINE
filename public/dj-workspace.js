@@ -7,6 +7,29 @@
   const mobileButtons = [...mobileNav.querySelectorAll('button'), ...mobileTools.querySelectorAll('button')];
   const tabs = [...nav.querySelectorAll('[data-desktop-tab]')];
   const panels = [...workspace.querySelectorAll('[data-desktop-view]')];
+  const scheduleFilters = [...workspace.querySelectorAll('[data-schedule-filter]')];
+  const hasSchedule = tabs.some(tab => tab.dataset.desktopTab === 'schedule');
+  let scheduleFilter = 'menu';
+  const scheduleTitles = {menu:'My Schedule',all:'Upcoming events',sets:'Venue sets',bookings:'My bookings',inquiries:'Booking inquiries',calendar:'Calendar sync'};
+  const scheduleDescriptions = {menu:'Manage your bookings, venue sets and calendar.',all:'Your bookings and venue sets in one timeline.',sets:'Post and manage public venue appearances.',bookings:'Add, edit and manage your bookings.',inquiries:'Review incoming booking requests.',calendar:'Connect your calendar and import bookings.'};
+  function applyScheduleFilter(filter, focus = false) {
+    scheduleFilter = Object.hasOwn(scheduleTitles,filter) ? filter : 'menu';
+    const menu = $('djScheduleMenu'), back = $('djScheduleBack'), title = $('djScheduleHubTitle'), description = $('djScheduleDescription');
+    if (menu) menu.hidden = scheduleFilter !== 'menu';
+    if (back) back.hidden = scheduleFilter === 'menu';
+    if (title) title.textContent = scheduleTitles[scheduleFilter];
+    if (description) description.textContent = scheduleDescriptions[scheduleFilter];
+    for (const button of scheduleFilters) button.setAttribute('aria-pressed', String(button.dataset.scheduleFilter === scheduleFilter));
+    for (const panel of panels) {
+      const kind = panel.dataset.scheduleKind;
+      if (kind) panel.toggleAttribute('data-schedule-hidden', kind !== scheduleFilter);
+    }
+    const summary = $('djScheduleCombined');
+    if (summary) summary.hidden = scheduleFilter !== 'all';
+    if (focus && title) { title.focus({preventScroll:true}); title.closest('section').scrollIntoView({block:'start'}); }
+  }
+  for (const button of scheduleFilters) button.addEventListener('click', () => applyScheduleFilter(button.dataset.scheduleFilter,true));
+  if ($('djScheduleBack')) $('djScheduleBack').addEventListener('click', () => applyScheduleFilter('menu',true));
   const range = $('djMetricRange');
   const chart = $('djMetricChart');
   const status = $('djMetricStatus');
@@ -21,9 +44,18 @@
   const right = document.createElement('div');
   left.className = 'dj-overview-column dj-overview-main';
   right.className = 'dj-overview-column dj-overview-sidebar';
-  const primary = [workspace.querySelector('.dj-dashboard-analytics'), extra, workspace.querySelector('.dj-workspace-queue')];
-  const secondary = ['.dj-workspace-qr', '.dj-workspace-track', '.desktop-quick-actions', '.dj-workspace-announcements'].map(selector => workspace.querySelector(selector));
-  const positions = new Map([...primary, ...secondary, metrics].map(node => {
+  // Keep all Overview panels in the named columns. Conditional payment cards
+  // must not change where the browser auto-places the main Overview content.
+  const primary = [
+    workspace.querySelector('.dj-workspace-announcements'),
+    workspace.querySelector('.dj-dashboard-analytics'),
+    workspace.querySelector('.rl-tip-summary[data-desktop-view="overview"]'),
+    $('rlPaymentSetupOverview'),
+    extra,
+    workspace.querySelector('.dj-workspace-queue')
+  ];
+  const secondary = [workspace.querySelector('.desktop-quick-actions')];
+  const positions = new Map([...primary, ...secondary, metrics].filter(Boolean).map(node => {
     const marker = document.createComment('desktop overview position');
     node.before(marker);
     return [node, marker];
@@ -36,8 +68,8 @@
     workspace.classList.toggle('dj-overview-arranged', active);
     if (active) {
       workspace.append(left, right);
-      left.append(...primary);
-      right.append(...secondary);
+      left.append(...primary.filter(Boolean));
+      right.append(...secondary.filter(Boolean));
       $('djOverviewMetrics').append(metrics);
     } else {
       for (const [node, marker] of positions) marker.after(node);
@@ -107,17 +139,37 @@
       overviewRow(upcoming,'▦',set.venue?.name||'Venue set',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),set.schedule?(set.visibility==='public'?'Public':'Private'):(Number(set.start)<=Date.now()?'Live':'Scheduled'),'scheduled');
     }
     if (!future.length) overviewEmpty(upcoming,overviewSets?'No upcoming bookings. Add your next booking or venue set.':'Loading venue sets…');
+    const combined = $('djScheduleCombinedList');
+    if (combined) {
+      combined.replaceChildren();
+      for (const event of future) {
+        const start = new Date(event.start), end = new Date(event.end);
+        if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) continue;
+        const label = event.schedule ? (event.visibility==='public'?'Public booking':'Private booking') : (Number(event.start)<=Date.now()?'Live venue set':'Venue set');
+        overviewRow(combined,event.schedule?'▦':'♪',event.venue?.name || 'Event',dateFormat.formatRange ? dateFormat.formatRange(start,end) : dateFormat.format(start)+' – '+dateFormat.format(end),label,'scheduled');
+      }
+      if (!combined.childElementCount) overviewEmpty(combined,overviewSets===null?'Loading your schedule…':'No upcoming events. Add a booking or post a venue set below.');
+    }
   }
   window.addEventListener('requestline:dj-schedule', ({detail}) => {if(Array.isArray(detail)){overviewBookings=detail;renderOverview();}});
   window.addEventListener('requestline:dj-venue-sets', ({detail}) => {
     if (Array.isArray(detail)) { overviewSets = detail; renderOverview(); }
   });
   window.addEventListener('requestline:dj-bookings', ({detail}) => {
-    if (Array.isArray(detail)) $('djOverviewBookings').textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries')+' · View all ›';
+    if (Array.isArray(detail)) {
+      $('djOverviewBookings').textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries')+' · View all ›';
+      const count = $('djScheduleInquiryCount');
+      if (count) count.textContent = displayNumber.format(detail.length)+' booking '+(detail.length===1?'inquiry':'inquiries');
+    }
   });
 
 
   function openView(view, focus = false) {
+    if (hasSchedule && ['schedule','sets','bookings','inquiries','calendar'].includes(view)) {
+      const filter = view === 'schedule' ? 'menu' : view;
+      view = 'schedule';
+      applyScheduleFilter(filter);
+    }
     const selected = tabs.find(tab => tab.dataset.desktopTab === view);
     if (!selected) return;
     workspace.dataset.desktopCurrent = view;
@@ -276,6 +328,7 @@
   const tipCurrency = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
   let tipOwner;
   let pendingTipCount = 0;
+  let tipStorageKey;
   let pendingTipCents = 0;
 
   function clearTipAlert() {
@@ -290,8 +343,9 @@
       tipOwner = current.id;
       clearTipAlert();
       seenTipIds.clear();
-      for (const tip of tips) seenTipIds.add(tip.id);
-      return;
+      tipStorageKey = 'requestline.tip-seen.' + current.id;
+      try { for (const id of JSON.parse(localStorage.getItem(tipStorageKey) || '[]')) seenTipIds.add(id); } catch {}
+      // Show recent unseen tips on reopen, including payments while the dashboard was closed.
     }
     const arrivals = tips.filter(tip => !seenTipIds.has(tip.id));
     if (!arrivals.length) return;
@@ -300,12 +354,30 @@
       pendingTipCount++;
       pendingTipCents += tip.cents;
     }
-    $('djTipAlertTitle').textContent = pendingTipCount === 1 ? '💜 Tip received' : '💜 ' + pendingTipCount + ' tips received';
+    try { localStorage.setItem(tipStorageKey, JSON.stringify([...seenTipIds].slice(-200))); } catch {}
+    $('djTipAlertTitle').textContent = pendingTipCount === 1 ? '💜 Tip received!' : '💜 ' + pendingTipCount + ' tips received';
     $('djTipAlertDetail').textContent = tipCurrency.format(pendingTipCents / 100);
     tipPanel.hidden = false;
     playAlertSound();
   }
 
+  function renderTipSummary(summary) {
+    if (!summary) return;
+    for (const suffix of ['Overview','Payments']) {
+      $('djTips24h'+suffix).textContent = tipCurrency.format(summary.last24hCents / 100);
+      $('djTipsTotal'+suffix).textContent = tipCurrency.format(summary.totalCents / 100);
+      const list = $('djTipsRecent'+suffix);
+      list.replaceChildren();
+      const rows = (summary.recent || []).slice(0, suffix === 'Overview' ? 3 : 10);
+      if (!rows.length) {const empty=document.createElement('p');empty.className='small';empty.textContent='No confirmed tips yet.';list.append(empty);}
+      for (const tip of rows) {
+        const row = document.createElement('div');row.className='rl-tip-row';
+        const when = document.createElement('span');when.textContent = new Date(tip.created).toLocaleString();
+        const amount = document.createElement('strong');amount.textContent = '+' + tipCurrency.format(tip.cents / 100);
+        row.append(when, amount);list.append(row);
+      }
+    }
+  }
   function drawChart(bins) {
     const key = bins.join(',');
     if (key === displayedBins) return;
@@ -382,6 +454,7 @@
     latestRequests = event.detail.requests;
     renderOverview();
     announceNewRequests(latestRequests);
+    renderTipSummary(event.detail.tipSummary);
     announceTips(event.detail.tipAlerts);
     showMetrics();
   });

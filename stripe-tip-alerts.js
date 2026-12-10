@@ -1,13 +1,15 @@
 const {createHmac, timingSafeEqual} = require('node:crypto');
 
 const signingSecret = process.env.REQUESTLINE_STRIPE_TIP_WEBHOOK_SECRET;
+const connectSecret = process.env.REQUESTLINE_STRIPE_CONNECT_WEBHOOK_SECRET;
+const connectEnabled = /^whsec_\S+$/.test(connectSecret || '');
 const paymentLink = process.env.REQUESTLINE_STRIPE_TIP_LINK_ID;
 const djSlug = process.env.REQUESTLINE_STRIPE_TIP_DJ;
 const enabled = /^whsec_\S+$/.test(signingSecret || '') &&
   /^plink_[A-Za-z0-9]+$/.test(paymentLink || '') &&
   /^[a-z0-9-]{3,35}$/.test(djSlug || '');
 
-async function readEvent(req, now = Date.now()) {
+async function readEvent(req, now = Date.now(), connected = false) {
   const header = req.headers['stripe-signature'];
   if (typeof header !== 'string') throw new Error('Stripe signature required');
   const parts = header.split(',').map(part => part.trim());
@@ -26,28 +28,34 @@ async function readEvent(req, now = Date.now()) {
     chunks.push(chunk);
   }
   const payload = Buffer.concat(chunks);
-  const expected = createHmac('sha256', signingSecret).update(timestamp + '.').update(payload).digest();
+  const expected = createHmac('sha256', connected ? connectSecret : signingSecret).update(timestamp + '.').update(payload).digest();
   if (!signatures.some(part => timingSafeEqual(expected, Buffer.from(part.slice(3), 'hex')))) {
     throw new Error('Invalid Stripe signature');
   }
   return JSON.parse(payload.toString('utf8'));
 }
 
-function confirmedTip(event) {
+function confirmedTip(event, connected = false) {
   if (!event || event.livemode !== true ||
       !['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return null;
   const session = event.data?.object;
-  if (session?.object !== 'checkout.session' || session.payment_link !== paymentLink ||
+  if (session?.object !== 'checkout.session' || (connected ? !/^plink_[A-Za-z0-9]+$/.test(session.payment_link || '') || !/^acct_[A-Za-z0-9]+$/.test(event.account || '') : Boolean(event.account) || session.payment_link !== paymentLink) ||
       session.mode !== 'payment' || session.payment_status !== 'paid' || session.currency !== 'usd' ||
       !/^cs_live_[A-Za-z0-9]+$/.test(session.id || '') ||
       !Number.isSafeInteger(session.amount_total) || session.amount_total <= 0) return null;
-  return {id: session.id, cents: session.amount_total};
+  return {id: session.id, cents: session.amount_total, ...(connected ? {account: event.account, paymentLink: session.payment_link} : {})};
 }
 
 function recentTipAlerts(state, djId) {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
   return (state.confirmedTips || []).filter(tip => tip.djId === djId && tip.created >= cutoff)
-    .slice(-50).map(({id, cents}) => ({id, cents}));
+    .slice(-50).map(({id, cents, created}) => ({id, cents, created}));
 }
 
-module.exports = {enabled, djSlug, readEvent, confirmedTip, recentTipAlerts};
+function tipSummary(state, djId, now = Date.now()) {
+  const tips = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).sort((a,b) => b.created-a.created);
+  const recent = tips.filter(t => t.created >= now - 86400000);
+  return {totalCents: tips.reduce((s,t)=>s+t.cents,0), last24hCents: recent.reduce((s,t)=>s+t.cents,0), count: tips.length,
+    recent: tips.slice(0,10).map(({cents,created})=>({cents,created}))};
+}
+module.exports = {enabled, connectEnabled, djSlug, readEvent, confirmedTip, recentTipAlerts, tipSummary};

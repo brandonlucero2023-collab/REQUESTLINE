@@ -1,5 +1,7 @@
 const stripeTips = require('./stripe-tip-alerts');
 const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
+const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
+const loginLimiter=createLoginLimiter();
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -37,15 +39,131 @@ function notifyDJByText(dj, kind) {
   if (now - (lastDJText.get(dj.id) || 0) < 60000) return;
   lastDJText.set(dj.id, now);
   const title = kind === 'birthday' ? 'New birthday shout-out.' : 'New song request.';
-  void sendText(phone, 'REQUESTLINE: ' + title + ' Open your Guest Queue. Reply STOP to opt out.');
+  void sendText(phone, 'REQUESTDROP: ' + title + ' Open your Guest Queue. Reply STOP to opt out.');
 }
 
 async function save(state=db){if(pool){await pool.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(state)]);return;}fs.mkdirSync(path.dirname(FILE),{recursive:true});fs.writeFileSync(FILE+'.tmp',JSON.stringify(state,null,2),{mode:0o600});fs.renameSync(FILE+'.tmp',FILE)}
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
-const auth=req=>{let t=(req.headers.authorization||'').replace(/^Bearer /,'');return db.djs.find(d=>d.token===t)};
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:d.tipUrl||'',tipLinks:d.tipLinks||{},requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const auth=req=>{const t=bearerToken(req.headers.authorization);return t?db.djs.find(d=>d.token===t):undefined;};
+
+// Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
+// Account IDs and generated tip links are stored only on the authenticated DJ's private record.
+const connectOrigin = 'https://requestdrop.us';
+const connectApiKey = (process.env.STRIPE_SECRET_KEY || process.env.REQUESTLINECONNECT || '').trim();
+let connectCredentialVerified = false;
+function connectAvailable() {
+  return process.env.REQUESTLINE_CONNECT_ENABLED === 'true' && connectCredentialVerified;
+}
+async function verifyConnectCredential() {
+  if (process.env.REQUESTLINE_CONNECT_ENABLED !== 'true') return;
+  if (!/^(sk|rk)_live_/.test(connectApiKey)) {
+    console.warn('REQUESTDROP Connect: live secret credential missing or invalid format');
+    return;
+  }
+  try {
+    const platform = await connectStripe('/v1/account');
+    if (platform.id !== 'acct_1UiVbqCCF6otbTXY') {
+      console.warn('REQUESTDROP Connect: credential belongs to a different Stripe account');
+      return;
+    }
+    await connectStripe('/v1/accounts?limit=1');
+    connectCredentialVerified = true;
+    console.log('REQUESTDROP Connect: live Stripe credential verified; account read access confirmed');
+  } catch {
+    console.warn('REQUESTDROP Connect: credential or Connect account read access could not be verified');
+  }
+}
+async function connectStripe(endpoint, {method='GET', data, account, idempotency}={}) {
+  const v2 = endpoint.startsWith('/v2/');
+  const headers = {Authorization: 'Bearer ' + connectApiKey, 'Stripe-Version':'2026-11-18.endive'};
+  if (account) headers['Stripe-Account'] = account;
+  if (idempotency) headers['Idempotency-Key'] = idempotency;
+  if (data) headers['Content-Type'] = v2 ? 'application/json' : 'application/x-www-form-urlencoded';
+  const response = await fetch('https://api.stripe.com' + endpoint, {method, headers, body:data ? (v2 ? JSON.stringify(data) : new URLSearchParams(data)) : undefined, signal:AbortSignal.timeout(12000)});
+  const result = await response.json();
+  if (!response.ok) {
+    const error = new Error('Stripe could not complete the operation');
+    const code = result?.error?.code || result?.error?.type || 'unknown';
+    error.stripeCode = /^[a-z0-9_]{1,100}$/.test(code) ? code : 'unknown';
+    const operation = endpoint.split('?')[0].replace(/acct_[A-Za-z0-9]+/g,'[account]').replace(/plink_[A-Za-z0-9]+/g,'[link]');
+    const requestId = response.headers.get('request-id') || '';
+    error.stripeRequestId = /^req_[A-Za-z0-9]+$/.test(requestId) ? requestId : '';
+    error.stripeStatus = response.status;
+    error.stripeOperation = operation;
+    const param = String(result?.error?.param || '');
+    const safeParam = /^[A-Za-z0-9_.\[\]-]{1,120}$/.test(param) ? param : '';
+    const description = String(result?.error?.message || '');
+    error.stripeCategory = /complete your platform profile|signed up for connect|register your platform|activate.*(?:connect|platform)|platform.*(?:not registered|not activated)/i.test(description) ? 'platform_registration' :
+      /permission|not authorized|not allowed to access/i.test(description) ? 'permission' :
+      /capabilit|controller/i.test(description) ? 'account_configuration' :
+      /idempotency/i.test(description) ? 'idempotency' : 'other';
+    console.warn('REQUESTDROP Connect API:',method,operation,response.status,error.stripeCode,error.stripeRequestId,safeParam,error.stripeCategory);
+    throw error;
+  }
+  return result;
+}
+async function updateConnectRecord(d, patch) {
+  const next = {...d, ...patch};
+  const nextState = {...db, djs:db.djs.map(item=>item.id===d.id ? next : item)};
+  await save(nextState);
+  db=nextState;
+  return next;
+}
+async function connectStatus(d) {
+  if (!connectAvailable()) return {available:false, active:false};
+  if (!d.stripeConnectId) return {available:true, active:false};
+  const isV1 = d.stripeConnectVersion === 'v1';
+  const a=await connectStripe(isV1 ? '/v1/accounts/'+encodeURIComponent(d.stripeConnectId) : '/v2/core/accounts/'+encodeURIComponent(d.stripeConnectId)+'?include%5B%5D=configuration.merchant');
+  const ready=isV1
+    ? a.charges_enabled===true && a.payouts_enabled===true && a.capabilities?.card_payments==='active'
+    : a.configuration?.merchant?.capabilities?.card_payments?.status==='active';
+  if (!ready) {
+    if (d.stripeConnectReady) await updateConnectRecord(d,{stripeConnectReady:false});
+    return {available:true, active:false, started:true};
+  }
+  if (!d.stripeConnectTipLink) {
+    const account=d.stripeConnectId, key='rl-connect-'+d.id;
+    const price=await connectStripe('/v1/prices',{method:'POST',account,idempotency:key+'-price-v1',data:{currency:'usd','product_data[name]':'Optional DJ tip','custom_unit_amount[enabled]':'true','custom_unit_amount[minimum]':'100','custom_unit_amount[maximum]':'50000','custom_unit_amount[preset]':'500'}});
+    const link=await connectStripe('/v1/payment_links',{method:'POST',account,idempotency:key+'-link-v1',data:{'line_items[0][price]':price.id,'line_items[0][quantity]':'1','after_completion[type]':'redirect','after_completion[redirect][url]':connectOrigin+'/?dj='+encodeURIComponent(d.slug)}});
+    const checkout=stripeCheckoutKey(link.url);
+    if(!checkout||!link.active||!/^plink_[A-Za-z0-9]+$/.test(link.id||''))throw Error('Invalid payment link');
+    const owner=managedCheckoutOwner(checkout,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
+    if(owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
+    d=await updateConnectRecord(d,{stripeConnectTipLink:checkout,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
+  } else if (!d.stripeConnectReady) {
+    d=await updateConnectRecord(d,{stripeConnectReady:true});
+  }
+  return {available:true,active:true,started:true};
+}
+
+function legacyTipDJ(){
+  const d=findByHandle(db.djs,process.env.REQUESTLINE_STRIPE_TIP_DJ);
+  return d&&/^dj\s+enovate$/i.test(String(d.name||'').trim())?d:null;
+}
+function publicManualTipUrl(d){return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
+function publicTipLinks(d){
+  const legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL,links={};
+  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
+  const legacyKey=stripeCheckoutKey(legacyUrl),connectedKey=stripeCheckoutKey(d.stripeConnectTipLink);
+  if(legacy?.id===d.id&&legacyKey&&managedCheckoutOwner(legacyKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=legacyKey;
+  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
+  return links;
+}
+function checkedManualPayment(value,d,key){
+  if(!value)return {link:''};
+  const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
+  if(stripe){
+    if(manualCheckoutConflict(stripe,d,db.djs,legacy,legacyUrl))return {error:'This Stripe checkout is already associated with another DJ. Use your own payment link.'};
+    if(managedCheckoutOwner(stripe,db.djs,legacy,legacyUrl))return {skip:true};
+    return {link:stripe};
+  }
+  if(key==='wallet'||stripeCheckoutHost(value))return {error:'Enter your own live Stripe Payment Link from buy.stripe.com.'};
+  if(!isHttpsLink(value,500)||!publicManualLink(value,d,db.djs,legacy,legacyUrl))return {error:'Enter a valid HTTPS payment link.'};
+  return {link:value};
+}
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -244,6 +362,7 @@ function djRequestActivity(djId) {
   return {
     requests,
     tipAlerts: stripeTips.recentTipAlerts(db, djId),
+    tipSummary: stripeTips.tipSummary(db, djId),
     quickReplies,
     passReasons: {song: labels('song'), birthday: labels('birthday')}
   };
@@ -253,6 +372,7 @@ const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
 if(p==='/venue-connect'||p==='/table-connect'||p.startsWith('/table-connect-qr/')||p==='/api/venue-connect'||p==='/api/public-table-connect'||p==='/api/admin/venue-connect'){
+  // All /api/ mutations run through the existing server queue, including SMS expiry.
   return await handleVenueConnect(req,res,url,db,{body,send,findVenue,async saveState(state){await save(state);db=state;}});
 }
 if(method==='GET' && p==='/table'){
@@ -293,21 +413,36 @@ if(method==='GET'&&p==='/api/table-station'){
 if (p === '/api/schedule' || p.startsWith('/api/schedule/') || p.startsWith('/api/public-schedule/')) {
   return await handleSchedule(req,res,p,db,{auth,body,send,token,findByHandle,async saveState(state){await save(state);db=state;}});
 }
-if (method === 'POST' && p === '/api/stripe/tip-webhook') {
-  if (!stripeTips.enabled) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
+if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-webhook'].includes(p)) {
+  const connected = p === '/api/stripe/connect-tip-webhook';
+  if (!(connected ? stripeTips.connectEnabled : stripeTips.enabled)) return send(res, 503, {error: 'Stripe tip confirmations are not configured'});
   let event;
   try {
-    event = await stripeTips.readEvent(req);
+    event = await stripeTips.readEvent(req, Date.now(), connected);
   } catch {
     return send(res, 400, {error: 'Invalid Stripe event or signature'});
   }
-  const tip = stripeTips.confirmedTip(event);
+  const tip = stripeTips.confirmedTip(event, connected);
   if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
-  const dj = findByHandle(db.djs, stripeTips.djSlug);
-  if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {...tip, djId: dj.id, created: Date.now()}]};
+  let dj;
+  if (connected) {
+    dj = db.djs.find(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    if (!dj) return send(res, 200, {received:true});
+    if (dj.stripeConnectTipLinkId) {
+      if (dj.stripeConnectTipLinkId !== tip.paymentLink) return send(res, 200, {received:true});
+    } else {
+      // Older connected accounts have a saved URL rather than a payment-link ID.
+      const link = await connectStripe('/v1/payment_links/'+encodeURIComponent(tip.paymentLink), {account:tip.account});
+      if (link.url !== dj.stripeConnectTipLink) return send(res, 200, {received:true});
+    }
+  } else {
+    dj = legacyTipDJ();
+    if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
+  }
+  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now()}]};
   await save(nextState);
   db = nextState;
+  void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
   return send(res, 200, {received: true});
 }
 const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p);
@@ -330,9 +465,9 @@ if (method === 'GET' && contactRoute) {
   const dj = findByHandle(db.djs, slug);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
 
-  const name = escapeContactField(dj.name);
   const profile = dj.profile || {};
-  const publicUrl = new URL('/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const name = escapeContactField(profile.realName || dj.name);
+  const publicUrl = new URL('/', connectOrigin);
   publicUrl.searchParams.set('dj', dj.slug);
   const fields = [
     'BEGIN:VCARD',
@@ -341,6 +476,7 @@ if (method === 'GET' && contactRoute) {
     'N:;' + name + ';;;',
     'URL:' + escapeContactField(publicUrl.href)
   ];
+  if (profile.realName && profile.realName !== dj.name) fields.push('NICKNAME:' + escapeContactField(dj.name));
   if (profile.phone) fields.push('TEL;TYPE=VOICE:' + escapeContactField(profile.phone));
   if (profile.email) fields.push('EMAIL;TYPE=INTERNET:' + escapeContactField(profile.email));
   if (dj.photo) fields.push('PHOTO;ENCODING=b;TYPE=JPEG:' + dj.photo);
@@ -348,7 +484,7 @@ if (method === 'GET' && contactRoute) {
 
   res.writeHead(200, {
     'Content-Type': 'text/vcard; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="requestline-' + slug + '.vcf"',
+    'Content-Disposition': 'attachment; filename="requestdrop-' + slug + '.vcf"',
     'Cache-Control': 'no-store'
   });
   return res.end(fields.map(foldContactLine).join('\r\n'));
@@ -364,7 +500,7 @@ const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
 if (method === 'GET' && widgetQr) {
   const dj = findByHandle(db.djs, widgetQr[1]);
   if (!dj) return send(res,404,{error:'DJ not found'});
-  const target = new URL('/q/' + encodeURIComponent(dj.slug), process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const target = new URL('/q/' + encodeURIComponent(dj.slug), connectOrigin);
   const png = await require('qrcode').toBuffer(target.href,{width:360,margin:4,errorCorrectionLevel:'M'});
   res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
   return res.end(png);
@@ -389,7 +525,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
-  const requestUrl = new URL(venueId ? '/venues' : '/', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const requestUrl = new URL(venueId ? '/venues' : '/', connectOrigin);
   if (venueId) requestUrl.searchParams.set('venue', venueId);
   else requestUrl.pathname = '/q/' + encodeURIComponent(subject.slug);
   const pdf = await (venueId ? buildVenueCard(subject, requestUrl.href, db.venueLogos?.[venueId]) : buildRequestCard(subject, requestUrl.href));
@@ -398,7 +534,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
     : slug;
   res.writeHead(200, {
     'Content-Type': 'application/pdf',
-    'Content-Disposition': 'inline; filename="requestline-' + filename + '-qr.pdf"',
+    'Content-Disposition': 'inline; filename="requestdrop-' + filename + '-qr.pdf"',
     'Content-Length': pdf.length,
     'Cache-Control': 'no-store'
   });
@@ -407,7 +543,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
 const venueQrId = /^\/venue-qr\/([a-f0-9]{48})\.png$/.exec(p)?.[1];
 if (method === 'GET' && venueQrId) {
   if (!findVenue(db, venueQrId)) return send(res, 404, {error: 'Venue not found'});
-  const url = new URL('/venues', process.env.RENDER_EXTERNAL_URL || 'https://requestline-ylof.onrender.com');
+  const url = new URL('/venues', connectOrigin);
   url.searchParams.set('venue', venueQrId);
   const image = await require('qrcode').toBuffer(url.href, {width: 300, margin: 4, errorCorrectionLevel: 'M'});
   res.writeHead(200, {'Content-Type': 'image/png', 'Content-Length': image.length});
@@ -466,15 +602,15 @@ if (method === 'GET' && p === '/qr-decoder.js') {
   return fs.createReadStream(require.resolve('jsqr')).pipe(res);
 }
 
-/* REQUESTLINE home-screen web app assets. No offline caching of DJ or guest data. */
+/* REQUESTDROP home-screen web app assets. No offline caching of DJ or guest data. */
 if (method === 'GET' && p === '/requestline-push-worker.js') {
   res.writeHead(200, {'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache'});
   return fs.createReadStream(path.join(__dirname, 'public', 'requestline-push-worker.js')).pipe(res);
 }
 
 if (method === 'GET' && p === '/requestline.webmanifest') {
-  const manifest = {id:'/',name:'REQUESTLINE',short_name:'REQUESTLINE',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
-  res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'public, max-age=3600'});
+  const manifest = {id:'/',name:'REQUESTDROP',short_name:'REQUESTDROP',start_url:'/',scope:'/',display:'standalone',background_color:'#100f18',theme_color:'#100f18',icons:[192,512].map(size=>({src:'/requestline-icon-'+size+'.png?v=requestdrop-v4',sizes:size+'x'+size,type:'image/png',purpose:'any'}))};
+  res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'no-cache'});
   return res.end(JSON.stringify(manifest));
 }
 const installIconMatch = /^\/requestline-icon-(180|192|512)\.png$/.exec(p);
@@ -496,6 +632,10 @@ if (method === 'GET' && installIconMatch) {
   return res.end(PNG.sync.write(image));
 }
 
+// Keep old artwork URLs working, but never serve the retired wordmark.
+if (method === 'GET' && ['/requestline-wordmark.jpg','/requestline-wordmark.png','/wordmark-mask.png'].includes(p)) {
+  res.writeHead(302, {'Location':'/requestline-neon.webp?v=requestdrop-globe-v2','Cache-Control':'no-store'});return res.end();
+}
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
@@ -507,6 +647,7 @@ const brandAssets = {
   '/home-birthday.webp': 'image/webp',
   '/home-song-request.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
+  '/requestdrop-desktop.css': 'text/css; charset=utf-8',
   '/benefits-dj-requests.webp': 'image/webp',
   '/benefits-dj-profile.webp': 'image/webp',
   '/benefits-guest-requests.webp': 'image/webp',
@@ -533,7 +674,7 @@ if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
   res.writeHead(200, {'Content-Type': brandAssets[p]});
   return fs.createReadStream(path.join(__dirname, 'public', p.slice(1))).pipe(res);
 }
-if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return fs.createReadStream(file).pipe(res)}
+if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(file).pipe(res)}
 if (p.startsWith('/api/recovery/')) {
   return await handleRecovery(req, res, p, db, {
     auth, send, body, token,
@@ -543,13 +684,16 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
   const email = normalizeAccountEmail(identifier);
   const dj = email ? findEmailAccount(db.djs, email) : findByHandle(db.djs, identifier);
-  if (!verifyPassword(dj, input?.password)) return send(res, 401, {error: 'Invalid email or password'});
+  const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
+  if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
+  if(!verifyPassword(dj,input?.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}
+  loginLimiter.clear(loginKey);
   const nextDJ = {...dj, token: token()};
   const nextState = {...db, djs: db.djs.map(item => item === dj ? nextDJ : item)};
   await save(nextState);
@@ -648,8 +792,75 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
+if(p==='/api/me/logout'&&method==='POST'){
+  const next={...d};delete next.token;
+  const nextState={...db,djs:db.djs.map(item=>item.id===d.id?next:item)};
+  await save(nextState);db=nextState;return send(res,200,{ok:true});
+}
+if (p === '/api/me/connect/status' && method === 'GET') {
+  try { return send(res,200,await connectStatus(d)); }
+  catch { return send(res,503,{error:'Could not check payment activation. Please try again.'}); }
+}
+if (p === '/api/me/connect/activate' && method === 'POST') {
+  if(!connectAvailable()) return send(res,503,{error:'Automatic payment activation is not available yet.'});
+  try {
+    if(!d.stripeConnectId) {
+      // Supported Accounts v1 controller model: Stripe collects requirements, fees
+      // and negative-balance responsibility; each DJ owns their direct charges.
+      // No alternate credentials or retries across API versions on permission errors.
+      // Stripe's documented defaults for Accounts v1 give the connected
+      // account its full Dashboard, its own fees, and Stripe-collected KYC.
+      // Omit optional controller/capability overrides during initial creation.
+      const attempt = Number.isSafeInteger(d.stripeConnectProfileRetry) ? d.stripeConnectProfileRetry : 0;
+      const a=await connectStripe('/v1/accounts',{method:'POST',idempotency:'rl-connect-'+d.id+'-profile-account-v1-'+attempt,data:{country:'US'}});
+      if(!/^acct_[A-Za-z0-9]+$/.test(a.id||'')) throw Error('Invalid account');
+      d=await updateConnectRecord(d,{stripeConnectId:a.id,stripeConnectVersion:'v1',stripeConnectReady:false});
+    }
+    // Pending accounts can resume directly, without a status read blocking onboarding.
+    if (d.stripeConnectTipLink) {
+      const status=await connectStatus(d);
+      if(status.active) return send(res,200,status);
+    }
+    const returnUrl=connectOrigin+'/?view=dj&tab=tips&connect=return';
+    const refreshUrl=connectOrigin+'/?view=dj&tab=tips&connect=refresh';
+    const link=d.stripeConnectVersion==='v1'
+      ? await connectStripe('/v1/account_links',{method:'POST',data:{account:d.stripeConnectId,type:'account_onboarding','collection_options[fields]':'eventually_due',return_url:returnUrl,refresh_url:refreshUrl}})
+      : await connectStripe('/v2/core/account_links',{method:'POST',data:{account:d.stripeConnectId,use_case:{type:'account_onboarding',account_onboarding:{configurations:['merchant'],collection_options:{fields:'eventually_due'},return_url:returnUrl,refresh_url:refreshUrl}}}});
+    const next=new URL(link.url);
+    // Accounts v2 returns accounts.stripe.com; older hosted onboarding uses connect.stripe.com.
+    if(next.protocol!=='https:'||!['accounts.stripe.com','connect.stripe.com'].includes(next.hostname)||next.username||next.password||next.port) {
+      console.warn('REQUESTDROP Connect: unexpected hosted onboarding URL origin');
+      throw Error('Invalid onboarding link');
+    }
+    return send(res,200,{url:next.href});
+  } catch (error) {
+    const code = error.stripeCode || 'unknown';
+    if (error.stripeStatus === 400 && error.stripeOperation === '/v1/accounts' && error.stripeCategory === 'platform_registration') {
+      // Stripe caches even definitive failures for an idempotency key.
+      // Only rotate after a known pre-creation rejection; preserve the key for
+      // timeouts, ambiguous errors, and successful account creation.
+      const latest = db.djs.find(item=>item.id===d.id);
+      if (latest && !latest.stripeConnectId && (latest.stripeConnectProfileRetry || 0) === (d.stripeConnectProfileRetry || 0)) {
+        await updateConnectRecord(latest,{stripeConnectProfileRetry:(latest.stripeConnectProfileRetry || 0)+1});
+      }
+      return send(res,503,{error:'REQUESTDROP must finish its Stripe Connect platform profile before DJs can activate payments. No payment was made.'});
+    }
+    if (error.stripeStatus === 403 || ['account_create_activation_required','cannot_create_connected_account','cannot_create_new_account_rejected','account_creation_blocked_due_to_suspicious_activity','accounts_v2_access_blocked','account_creation_liability_unacknowledged','account_creation_requirement_collection_unacknowledged','permission_denied'].includes(code)) {
+      return send(res,503,{error:'Stripe has blocked account setup. REQUESTDROP support needs to resolve the platform permissions.'+(error.stripeRequestId?' Reference: '+error.stripeRequestId: '')+' No payment was made.'});
+    }
+    console.warn('REQUESTDROP Connect: onboarding did not open',code);
+    const reference = error.stripeRequestId ? ' Reference: '+error.stripeRequestId+'.' : '';
+    const explanation = error.stripeCategory === 'platform_registration' ? 'Stripe requires REQUESTDROP to finish Connect platform registration.' :
+      error.stripeStatus === 400 ? 'Stripe rejected the account setup details. REQUESTDROP support needs to inspect this request.' :
+      'Secure setup could not open. Tap Activate again to resume.';
+    return send(res,503,{error:explanation+reference+' No payment was made.'});
+  }
+}
 if (method === 'GET' && p === '/api/me/phone-alerts') {
-  return send(res, 200, {text: djTextState(d)});
+  let pushRegistered = null;
+  try { pushRegistered = await phonePush.hasSubscription(d.id); }
+  catch (error) { console.warn('REQUESTDROP: notification registration status unavailable'); }
+  return send(res, 200, {text: djTextState(d), pushRegistered});
 }
 if (method === 'GET' && p === '/api/me/phone-push/key') {
   return send(res, 200, {publicKey: await phonePush.publicKey()});
@@ -692,7 +903,8 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   return send(res, 200, {qrScans});
 }
 if (method === 'GET' && p === '/api/me') {
-  const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null};
+  const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null, manualTipLinks: {...(d.tipLinks || {})}};
+  if (d.stripeConnectTipLink) for (const key of Object.keys(profile.manualTipLinks)) if (profile.manualTipLinks[key] === d.stripeConnectTipLink) delete profile.manualTipLinks[key];
   if (url.searchParams.get('dashboard') === '1') {
     profile.activity = djRequestActivity(d.id);
     profile.dashboardTourPending = d.dashboardTourPending === true;
@@ -731,11 +943,9 @@ if (method === 'PATCH' && p === '/api/me') {
   }
 
   if (updates.tipUrl !== undefined) {
-    const link = String(updates.tipUrl).trim();
-    if (link && !isHttpsLink(link, 500)) {
-      return send(res, 400, {error: 'Enter a valid HTTPS tip link'});
-    }
-    nextDJ.tipUrl = link;
+    const checked=checkedManualPayment(String(updates.tipUrl??'').trim(),d,'other');
+    if(checked.error)return send(res,400,{error:checked.error});
+    if(!checked.skip)nextDJ.tipUrl=checked.link;
   }
 
   if (updates.tipLinks !== undefined) {
@@ -747,13 +957,11 @@ if (method === 'PATCH' && p === '/api/me') {
     for (const [key, label] of Object.entries(paymentFields)) {
       if (!Object.hasOwn(updates.tipLinks, key)) continue;
       const link = String(updates.tipLinks[key] ?? '').trim();
-      if (!link) {
-        delete nextDJ.tipLinks[key];
-      } else if (isHttpsLink(link, 500)) {
-        nextDJ.tipLinks[key] = link;
-      } else {
-        return send(res, 400, {error: label + ' must be a valid HTTPS link'});
-      }
+      const checked=checkedManualPayment(link,d,key);
+      if(checked.error)return send(res,400,{error:label+': '+checked.error});
+      if(checked.skip)continue;
+      if(!checked.link)delete nextDJ.tipLinks[key];
+      else nextDJ.tipLinks[key]=checked.link;
     }
   }
 
@@ -787,6 +995,12 @@ if (method === 'PATCH' && p === '/api/me') {
       if (city.length > 80) return send(res, 400, {error: 'City must be 80 characters or fewer'});
       nextDJ.profile.city = city;
     }
+    if (Object.hasOwn(updates.profile, 'realName')) {
+      if (typeof updates.profile.realName !== 'string') return send(res, 400, {error: 'Enter a real name or leave it blank'});
+      const realName = updates.profile.realName.replace(/\s+/g, ' ').trim();
+      if (realName.length > 80) return send(res, 400, {error: 'Real name must be 80 characters or fewer'});
+      nextDJ.profile.realName = realName;
+    }
     const socialFields = {instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', youtube: 'YouTube', website: 'Website'};
     for (const key of [...Object.keys(socialFields), 'email', 'phone', 'bio', 'headline']) {
       if (!Object.hasOwn(updates.profile, key)) continue;
@@ -814,7 +1028,7 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
     ]
       .map(name => {
         const mode = name.endsWith('.command') ? 0o100755 : 0o100644;
-        return [name, [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];
+        return [name.replace(/-REQUESTLINE(?=[.-])/g, '-REQUESTDROP'), [fs.readFileSync(path.join(directory, name)), {os: 3, attrs: mode << 16}]];
       })
   );
   const bridgeKey = d.bridgeKey || token();
@@ -826,7 +1040,7 @@ if (method === 'POST' && p === '/api/me/serato-companion') {
   }
   res.writeHead(200, {
     'Content-Type': 'application/zip',
-    'Content-Disposition': 'attachment; filename="REQUESTLINE-Serato-Companion.zip"',
+    'Content-Disposition': 'attachment; filename="REQUESTDROP-Serato-Companion.zip"',
     'Cache-Control': 'private, no-store'
   });
   return res.end(archive);
@@ -916,5 +1130,50 @@ async function expireRequestSms() {
 setInterval(() => {
   queue = queue.then(expireRequestSms).catch(() => console.error('Could not expire request SMS details'));
 }, smsRateWindow).unref();
-const server=http.createServer((req,res)=>{if(!req.url.startsWith('/api/') || req.url.startsWith('/api/place-search?') || req.url.startsWith('/api/track-preview/') || req.url === '/api/place-suggestions' || req.url.startsWith('/api/map-venue/') || req.url.startsWith('/api/venue-directions/'))return handle(req,res);queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'})});});
-async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}server.listen(PORT,()=>console.log('REQUESTLINE running'));}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+const server=http.createServer((req,res)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security','max-age=31536000');
+  let p;try{p=new URL(req.url,'http://localhost').pathname;}catch{return send(res,400,{error:'Invalid request'});}
+  // Both public domains use this same authentication backend.
+  // Digital Asset Links lets supported password managers suggest existing
+  // credentials without copying passwords or transferring session tokens.
+  if(req.method==='GET' && p==='/.well-known/assetlinks.json'){
+    const sites=['https://requestdrop.us','https://requestline-ylof.onrender.com'];
+    const host=String(req.headers.host||'').toLowerCase().replace(/:443$/,'');
+    if(!sites.some(site=>new URL(site).host===host))return send(res,404,{error:'Not found'});
+    return send(res,200,sites.map(site=>({
+      relation:['delegate_permission/common.get_login_creds'],
+      target:{namespace:'web',site}
+    })));
+  }
+  // Redirect legacy human-facing links while keeping installed clients,
+  // API calls, payment webhooks, table stations and password association intact.
+  const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/widget.html','/companion.html','/admin.html','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
+    const incoming=new URL(req.url,'http://localhost');
+    const destination=new URL('https://requestdrop.us');
+    destination.pathname=incoming.pathname;
+    destination.search=incoming.search;
+    res.writeHead(302,{Location:destination.href,'Cache-Control':'no-store'});
+    return res.end();
+  }
+  const readOnlyMap=(req.method==='GET'&&(p==='/api/place-search'||p.startsWith('/api/track-preview/')||p.startsWith('/api/map-venue/')))||(req.method==='POST'&&p==='/api/place-suggestions')||p.startsWith('/api/venue-directions/');
+  if(!p.startsWith('/api/')||readOnlyMap)return handle(req,res);
+  queue=queue.then(()=>handle(req,res)).catch(()=>{if(!res.headersSent)send(res,503,{error:'Temporary server error'});});
+});
+server.headersTimeout=15000;
+server.requestTimeout=30000;
+async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS requestline_private');await pool.query('CREATE TABLE IF NOT EXISTS requestline_private.app_state (id integer PRIMARY KEY CHECK(id=1), payload jsonb NOT NULL)');await pool.query('REVOKE ALL ON SCHEMA requestline_private FROM PUBLIC, anon, authenticated');await pool.query('REVOKE ALL ON TABLE requestline_private.app_state FROM PUBLIC, anon, authenticated');await pool.query('INSERT INTO requestline_private.app_state(id,payload) VALUES(1,$1::jsonb) ON CONFLICT(id) DO NOTHING',[JSON.stringify(db)]);db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload;console.log('PostgreSQL storage connected');}
+  // One-time rollout: open requests for existing DJ accounts. Do not reset
+  // manually chosen Offline or DJing Live statuses on subsequent restarts.
+  if (!db.defaultOnlineRolloutV1) {
+    const nextState = {...db, defaultOnlineRolloutV1:true, djs:db.djs.map(dj =>
+      (dj.accountType ?? 'dj') === 'dj' ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
+    await save(nextState);
+    db = nextState;
+    console.log('Default-online DJ rollout applied');
+  }
+  server.listen(PORT,()=>{console.log('REQUESTDROP running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});

@@ -388,7 +388,7 @@ function showVenueResults() {
     container.append(row);
   }
   const empty = {
-    nearby: 'No REQUESTLINE venues match that search.',
+    nearby: 'No REQUESTDROP venues match that search.',
     favorites: search.value.trim() ? 'No saved venues match that search.' : 'Tap the star beside a venue to save it here.',
     recent: search.value.trim() ? 'No recent venues match that search.' : 'Venue profiles you open will appear here.'
   };
@@ -840,7 +840,7 @@ async function loadGuestDJs() {
   const list = element('guestDJList');
   element('guestDJDirectory').hidden = false;
   if (djCatalog) {
-    document.title = 'Find a DJ | REQUESTLINE';
+    document.title = 'Find a DJ | REQUESTDROP';
     element('guestDJTitle').textContent = 'Find a DJ';
   }
   feedback.textContent = 'Loading DJs…';

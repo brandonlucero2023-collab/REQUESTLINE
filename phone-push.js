@@ -6,9 +6,9 @@ const webPush = require('web-push');
 
 const supportedHosts = new Set(['web.push.apple.com', 'fcm.googleapis.com', 'updates.push.services.mozilla.com']);
 const messages = {
-  song: {title: 'New song request', body: 'Open your Guest Queue to see what they requested.'},
-  birthday: {title: 'New birthday shout-out', body: 'Open your Guest Queue to read the message.'},
-  test: {title: 'REQUESTLINE test alert', body: 'Phone notifications are ready.'}
+  song: {title: 'REQUESTDROP · New song request', body: 'Open your Guest Queue to see what they requested.'},
+  birthday: {title: 'REQUESTDROP · New birthday shout-out', body: 'Open your Guest Queue to read the message.'},
+  test: {title: 'REQUESTDROP test alert', body: 'Phone notifications are ready.'}
 };
 
 function pushEndpoint(value) {
@@ -118,15 +118,18 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
       .map(row => row.subscription);
   }
 
-  async function send(djId, kind, endpoint) {
+  async function send(djId, kind, endpoint, cents) {
     const keys = await ready();
     const subscriptions = await subscriptionsFor(djId, endpoint);
-    const payload = JSON.stringify({...messages[kind], kind});
+    const message = kind === 'tip'
+      ? {title:'REQUESTDROP · 💜 Tip received!', body:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)+' confirmed on REQUESTDROP.'}
+      : messages[kind];
+    const payload = JSON.stringify({...message, kind});
     const results = await Promise.all(subscriptions.map(async subscription => {
       if (!validatedSubscription(subscription)) return false;
       try {
         await sendNotification(subscription, payload, {
-          vapidDetails: {...keys, subject: 'https://requestline-ylof.onrender.com/'},
+          vapidDetails: {...keys, subject: 'https://requestdrop.us/'},
           TTL: 300,
           urgency: 'high',
           timeout: 8000
@@ -148,7 +151,16 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
     return send(djId, 'test', endpoint);
   }
 
-  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test};
+  async function hasSubscription(djId) {
+    await ready();
+    if (pool) {
+      const result = await pool.query('SELECT EXISTS (SELECT 1 FROM requestline_private.push_subscriptions WHERE dj_id = $1) AS enabled', [djId]);
+      return result.rows[0].enabled === true;
+    }
+    return local.subscriptions.some(row => row.djId === djId);
+  }
+
+  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription};
 }
 
 module.exports = {createPhonePush, pushEndpoint, validatedSubscription};

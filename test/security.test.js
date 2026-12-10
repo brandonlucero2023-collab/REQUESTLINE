@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {bearerToken,stripeCheckoutKey,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('../security');
+const A='https://buy.stripe.com/abc123',B='https://buy.stripe.com/xyz456';
+const a={id:'a',stripeConnectTipLink:A,tipLinks:{wallet:B}},b={id:'b',tipUrl:A};
+test('explicit valid bearer required',()=>{const k='a'.repeat(48);assert.equal(bearerToken('Bearer '+k),k);for(const v of [undefined,'',k,'Bearer ','Bearer invalid','Bearer '+k+' extra'])assert.equal(bearerToken(v),null);});
+test('live Stripe link normalized and private query removed',()=>{assert.equal(stripeCheckoutKey(A+'?prefilled_email=private%40example.com#foo'),A);for(const v of ['https://buy.stripe.com.evil.example/abc','https://user@buy.stripe.com/abc','http://buy.stripe.com/abc','https://buy.stripe.com/test_abc','https://buy.stripe.com/','https://buy.stripe.com/a/b'])assert.equal(stripeCheckoutKey(v),'');});
+test('connected link cannot be published by a different DJ',()=>{assert.equal(managedCheckoutOwner(A,[a,b],null,'').id,'a');assert.equal(manualCheckoutConflict(A,b,[a,b],null,''),true);assert.equal(publicManualLink(A,b,[a,b],null,''),'');assert.equal(publicManualLink(A,a,[a,b],null,''),'');assert.equal(publicManualLink(B,a,[a,b],null,''),B);});
+test('ambiguous or misassigned checkout fails closed',()=>{const x={id:'x',tipLinks:{wallet:B}},y={id:'y',tipUrl:B+'?ref=2'};assert.equal(publicManualLink(B,x,[x,y],null,''),'');assert.equal(publicManualLink(A,b,[b],a,A),'');assert.equal(managedCheckoutOwner(A,[a],b,A).conflict,true);assert.equal(managedCheckoutOwner(A,[],null,A).conflict,true);});
+test('login limiter blocks, expires and clears',()=>{const l=createLoginLimiter({max:3,windowMs:100});l.failed('a',0);l.failed('a',1);l.failed('a',2);assert.equal(l.blocked('a',3),true);assert.equal(l.blocked('b',3),false);assert.equal(l.blocked('a',100),false);l.failed('a',101);l.clear('a');assert.equal(l.blocked('a',102),false);});

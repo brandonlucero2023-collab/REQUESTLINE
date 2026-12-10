@@ -48,7 +48,7 @@
       row.append(a);
     }
     const qr=link('Venue QR / print','/print/venue/'+encodeURIComponent(v.id));qr.target='_blank';qr.rel='noopener';row.append(qr);
-    card.append(row,make('small','Join the venue roster and register a confirmed set to appear on its REQUESTLINE QR during your performance. Nothing is published automatically.'));
+    card.append(row,make('small','Join the venue roster and register a confirmed set to appear on its REQUESTDROP QR during your performance. Nothing is published automatically.'));
     box.append(card);
   }
   function render(){
@@ -101,10 +101,10 @@
     try{
       const x=await api('/api/place-search?q='+encodeURIComponent(term));const found=[...new Map([...(x.localPlaces||[]),...(x.places||[])].map(v=>[v.id,v])).values()].slice(0,10);
       box.replaceChildren();if(!found.length)box.textContent='No match. You can enter the location manually.';
-      for(const v of found){const item=make('div',null,'schedule-place');const pick=make('button',v.name+' · '+v.address,'btn');pick.type='button';pick.onclick=()=>{el('scheduleLocation').value=[v.name,v.address].filter(Boolean).join(', ');box.replaceChildren();box.append(make('p','Location selected. Save your booking to keep it.','small'));if(/^[a-f0-9]{48}$/.test(v.id)){if(!directory.some(d=>d.id===v.id))directory.push(v);const e={start:new Date(el('scheduleStart').value).getTime(),end:new Date(el('scheduleEnd').value).getTime()};venueActions(box,e,v);}else if(x.provider==='google'){box.append(link('View Maps venue / register on REQUESTLINE','/venues?place='+encodeURIComponent(v.id)));}};item.append(pick);box.append(item);}
+      for(const v of found){const item=make('div',null,'schedule-place');const pick=make('button',v.name+' · '+v.address,'btn');pick.type='button';pick.onclick=()=>{el('scheduleLocation').value=[v.name,v.address].filter(Boolean).join(', ');box.replaceChildren();box.append(make('p','Location selected. Save your booking to keep it.','small'));if(/^[a-f0-9]{48}$/.test(v.id)){if(!directory.some(d=>d.id===v.id))directory.push(v);const e={start:new Date(el('scheduleStart').value).getTime(),end:new Date(el('scheduleEnd').value).getTime()};venueActions(box,e,v);}else if(x.provider==='google'){box.append(link('View Maps venue / register on REQUESTDROP','/venues?place='+encodeURIComponent(v.id)));}};item.append(pick);box.append(item);}
     }catch(e){box.textContent=e.message;}finally{b.disabled=false;}
   };
-  el('scheduleSync').onclick=()=>{el('scheduleConnect').hidden=!el('scheduleConnect').hidden;};
+  // Calendar sync now opens its dedicated Schedule category through the workspace navigation.
   el('scheduleApple').onclick=()=>{conn.textContent='Direct Apple device calendar access requires the future native app. You can add an Apple Calendar event manually today.';};
   const googleButton=el('scheduleGoogle');
   async function receiveToken(result){
@@ -127,7 +127,7 @@
     }catch(e){conn.textContent=e.message;}finally{googleButton.disabled=false;}
   }
   googleButton.onclick=()=>{
-    if(!googleId){conn.textContent='Google Calendar is awaiting REQUESTLINE’s Google OAuth configuration. Manual bookings are available now.';return;}
+    if(!googleId){conn.textContent='Google Calendar is awaiting REQUESTDROP’s Google OAuth configuration. Manual bookings are available now.';return;}
     const authorize=()=>{try{googleClient ||= google.accounts.oauth2.initTokenClient({client_id:googleId,scope:'https://www.googleapis.com/auth/calendar.readonly',callback:receiveToken,error_callback:()=>{conn.textContent='Calendar authorization was closed or blocked. Try again.';}});googleClient.requestAccessToken({prompt:'consent'});}catch(e){conn.textContent=e.message;}};
     if(window.google?.accounts?.oauth2){authorize();return;}
     googleButton.disabled=true;const script=make('script');script.src='https://accounts.google.com/gsi/client';script.onload=()=>{googleButton.disabled=false;conn.textContent='Google is ready. Tap Google Calendar again to authorize.';};script.onerror=()=>{googleButton.disabled=false;conn.textContent='Google authorization could not load.';script.remove();};document.head.append(script);
