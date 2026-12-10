@@ -19,6 +19,10 @@
     try { url = new URL(String(value || '').trim()); } catch { return null; }
     const trusted = ['https://requestdrop.us','https://www.requestdrop.us','https://requestline-ylof.onrender.com'];
     if (!trusted.includes(url.origin) || url.username || url.password) return null;
+    const table = url.searchParams.get('table');
+    if (url.pathname === '/table-connect') {
+      return /^[a-f0-9]{48}$/.test(table || '') ? '/table-connect?' + new URLSearchParams({table}) : null;
+    }
     const venue = url.searchParams.get('venue');
     if (url.pathname === '/venues' && /^[a-f0-9]{48}$/.test(venue || '')) {
       const params = new URLSearchParams({venue});
@@ -32,6 +36,10 @@
     const params = new URLSearchParams({dj});
     const set = url.searchParams.get('set');
     if (/^[a-f0-9]{48}$/.test(set || '')) params.set('set',set);
+    if (table !== null) {
+      if (!params.has('set') || !/^[a-f0-9]{48}$/.test(table)) return null;
+      params.set('table',table);
+    }
     if (match && mode === 'profile' && !params.has('set')) return '/q/' + encodeURIComponent(dj);
     return '/?' + params + (mode === 'birthday' ? '#birthdayPanel' : mode === 'request' ? '#songPanel' : '');
   }
@@ -63,7 +71,7 @@
     if (captured || !dialog.open) return false;
     const target = destination(value,action);
     if (!target) {
-      status.textContent = 'This is not a recognized REQUESTDROP QR code. Try a DJ or venue code.';
+      status.textContent = 'This is not a recognized REQUESTDROP QR code. Try a DJ, venue or table code.';
       return false;
     }
     captured = true;
