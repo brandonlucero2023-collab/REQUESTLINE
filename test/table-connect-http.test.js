@@ -13,17 +13,27 @@ async function freePort(){
   const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');
   const port=s.address().port;await new Promise(r=>s.close(r));return port;
 }
-test('HTTP smoke: real table flow, legacy requests, tablet station, concurrent writes and restart', {timeout:30000},async()=>{
+test('HTTP smoke: table flow, payment isolation, legacy requests, tablet station, concurrent writes and restart', {timeout:30000},async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'rd-table-test-'));
   const file=path.join(dir,'data.json');
   const now=Date.now();
-  await fs.writeFile(file,JSON.stringify({defaultOnlineRolloutV1:true,venues:[{id:A,name:'Test Venue A',address:'100 Test Street, CA'},{id:B,name:'Test Venue B',address:'200 Test Street, CA'}],djs:[{id:DA,name:'DJ A',slug:'dj-a',token:id('2'),requestsOpen:true},{id:DB,name:'DJ B',slug:'dj-b',token:id('3'),requestsOpen:true}],requests:[],bookings:[],announcements:[],venueSets:[{id:SA,venueId:A,djId:DA,start:now-10000,end:now+600000},{id:SB,venueId:B,djId:DB,start:now-10000,end:now+600000}],tableStations:[{id:ST,venueId:A,label:'Tablet 1',enabled:true}]}));
+  const postgres=process.env.TABLE_CONNECT_PG_TEST==='1';
+  const localDb='postgresql://postgres:fixture-only@127.0.0.1:55432/table_connect_test';
+  let pool,preload;
+  if(postgres){
+    const ca=await fs.readFile('/tmp/rd-pg-cert/server.crt','utf8');
+    pool=new (require('pg').Pool)({connectionString:localDb,ssl:{ca,rejectUnauthorized:true}});
+    preload=path.join(dir,'pg-test-ca.cjs');
+    // Test process only: trust the ephemeral local PostgreSQL certificate.
+    await fs.writeFile(preload,`const pg=require(${JSON.stringify(require.resolve('pg'))});const Pool=pg.Pool;pg.Pool=class extends Pool{constructor(o){super({...o,ssl:{...o.ssl,ca:[...(o.ssl?.ca||[]),${JSON.stringify(ca)}]}})}};`);
+  }
+  await fs.writeFile(file,JSON.stringify({defaultOnlineRolloutV1:true,venues:[{id:A,name:'Test Venue A',address:'100 Test Street, CA'},{id:B,name:'Test Venue B',address:'200 Test Street, CA'}],djs:[{id:DA,name:'DJ A',slug:'dj-a',token:id('2'),requestsOpen:true,tipLinks:{wallet:'https://buy.stripe.com/fixtureA',venmo:'https://venmo.com/u/fixtureA'},stripeConnectId:'acct_fixture_A',stripeConnectTipLink:'https://buy.stripe.com/managedFixtureA'},{id:DB,name:'DJ B',slug:'dj-b',token:id('3'),requestsOpen:true,tipLinks:{wallet:'https://buy.stripe.com/fixtureB'}}],requests:[],bookings:[],announcements:[],venueSets:[{id:SA,venueId:A,djId:DA,start:now-10000,end:now+600000},{id:SB,venueId:B,djId:DB,start:now-10000,end:now+600000}],tableStations:[{id:ST,venueId:A,label:'Tablet 1',enabled:true}]}));
   const port=await freePort();
   let child;
   async function stop(){if(child&&child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill();await exited;}child=null;}
   async function start(){
     let output='';
-    child=spawn(process.execPath,['server.js'],{cwd:path.resolve(__dirname,'..'),env:{PATH:process.env.PATH,PORT:String(port),DATA_FILE:file,ADMIN_KEY:'fixture-admin'},stdio:['ignore','pipe','pipe']});
+    child=spawn(process.execPath,[...(postgres?['--require',preload]:[]),'server.js'],{cwd:path.resolve(__dirname,'..'),env:{PATH:process.env.PATH,PORT:String(port),DATA_FILE:file,ADMIN_KEY:'fixture-admin',...(postgres?{DATABASE_URL:localDb}:{})},stdio:['ignore','pipe','pipe']});
     child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);
     for(let i=0;i<100;i++){
       if(child.exitCode!==null)throw Error('Test server exited: '+output);
@@ -38,6 +48,16 @@ test('HTTP smoke: real table flow, legacy requests, tablet station, concurrent w
   }
   try{
     await start();
+    const publicA=await call('GET','/api/dj/dj-a');
+    const publicB=await call('GET','/api/dj/dj-b');
+    assert.equal(publicA.data.dj.tipLinks.wallet,'https://buy.stripe.com/fixtureA');
+    assert.equal(publicB.data.dj.tipLinks.wallet,'https://buy.stripe.com/fixtureB');
+    assert.ok(!JSON.stringify(publicA.data).includes('acct_fixture_A'));
+    assert.ok(!JSON.stringify(publicA.data).includes(id('2')));
+    const djBAuth={Authorization:'Bearer '+id('3')};
+    assert.equal((await call('PATCH','/api/me',{tipLinks:{wallet:'https://buy.stripe.com/fixtureA'}},djBAuth)).status,400);
+    assert.equal((await call('PATCH','/api/me',{tipLinks:{wallet:'https://buy.stripe.com/managedFixtureA'}},djBAuth)).status,400);
+    assert.equal((await call('GET','/api/dj/dj-b')).data.dj.tipLinks.wallet,'https://buy.stripe.com/fixtureB');
     const issued=await call('POST','/api/admin/venue-connect',{venueId:A},{'x-admin-key':'fixture-admin'});
     assert.equal(issued.status,201);
     const key={Authorization:'Bearer '+issued.data.key};
@@ -58,7 +78,10 @@ test('HTTP smoke: real table flow, legacy requests, tablet station, concurrent w
     const dashboard=(await call('GET','/api/venue-connect',undefined,key)).data;
     assert.equal(dashboard.tables[0].opens,1);assert.equal(dashboard.tables[0].songs,1);assert.equal(dashboard.tables[0].birthdays,1);
     assert.equal((await call('GET','/api/requests',undefined,key)).status,401);
-    const persisted=JSON.parse(await fs.readFile(file,'utf8'));
+    assert.equal((await call('GET','/api/me',undefined,key)).status,401);
+    assert.equal((await call('GET','/api/dj/dj-a')).data.dj.tipLinks.wallet,'https://buy.stripe.com/fixtureA');
+    assert.equal((await call('GET','/api/dj/dj-b')).data.dj.tipLinks.wallet,'https://buy.stripe.com/fixtureB');
+    const persisted=postgres?(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload:JSON.parse(await fs.readFile(file,'utf8'));
     assert.equal(persisted.requests.length,4);
     assert.equal(persisted.requests.filter(r=>r.venueConnectTableId===table).length,2);
     assert.equal(persisted.requests.filter(r=>r.tableStationId).length,1);
@@ -69,5 +92,5 @@ test('HTTP smoke: real table flow, legacy requests, tablet station, concurrent w
     assert.equal((await call('PATCH','/api/venue-connect',{tableId:table,enabled:false},key)).status,200);
     assert.equal((await call('GET',publicPath+'?table='+table)).status,404);
     assert.equal((await call('POST','/api/request/dj-a',song)).status,409);
-  }finally{await stop();await fs.rm(dir,{recursive:true,force:true});}
+  }finally{await stop();if(pool)await pool.end();await fs.rm(dir,{recursive:true,force:true});}
 });
