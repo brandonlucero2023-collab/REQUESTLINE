@@ -18,3 +18,21 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node --check server.js && node --check venue-connect.js && node --check public/venue-qr-scanner.js
       - run: npm test
+      - name: Start isolated TLS PostgreSQL fixture
+        run: |
+          mkdir -p /tmp/rd-pg-cert
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -keyout /tmp/rd-pg-cert/server.key -out /tmp/rd-pg-cert/server.crt
+          chmod 644 /tmp/rd-pg-cert/server.crt
+          sudo chown 999:999 /tmp/rd-pg-cert/server.key
+          sudo chmod 600 /tmp/rd-pg-cert/server.key
+          docker run -d --name rd-table-pg -e POSTGRES_PASSWORD=fixture-only -e POSTGRES_DB=table_connect_test -p 127.0.0.1:55432:5432 -v /tmp/rd-pg-cert:/cert:ro postgres:16-bookworm -c ssl=on -c ssl_cert_file=/cert/server.crt -c ssl_key_file=/cert/server.key
+          for i in $(seq 1 60); do
+            if docker exec rd-table-pg pg_isready -h 127.0.0.1 -U postgres -d table_connect_test; then break; fi
+            sleep 1
+          done
+          docker exec rd-table-pg psql -v ON_ERROR_STOP=1 -U postgres -d table_connect_test -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
+      - name: Verify real PostgreSQL concurrency, payment isolation and restart
+        run: TABLE_CONNECT_PG_TEST=1 node --test test/table-connect-http.test.js
+      - name: Remove database fixture
+        if: always()
+        run: docker rm -f rd-table-pg || true
