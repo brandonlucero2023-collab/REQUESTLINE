@@ -892,6 +892,21 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
   return send(res, 200, {qrScans});
 }
+if (method === 'POST' && p === '/api/me/manual-tips') {
+  const {id,cents,paymentMethod,created} = await body(req,2048);
+  const allowed = ['venmo','cashapp','paypal','applepay','googlepay','cash','other'];
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || !Number.isSafeInteger(cents) || cents < 1 || cents > 1000000 || !allowed.includes(paymentMethod) || !Number.isSafeInteger(created) || created < 946684800000 || created > Date.now()) return send(res,400,{error:'Enter a valid amount, payment method and past date.'});
+  if ((db.manualTips || []).some(t => t.djId === d.id && t.id === id)) return send(res,200,{tipSummary:stripeTips.tipSummary(db,d.id)});
+  const nextState = {...db,manualTips:[...(db.manualTips || []),{id,djId:d.id,cents,method:paymentMethod,created}]};
+  await save(nextState); db=nextState;
+  return send(res,201,{tipSummary:stripeTips.tipSummary(db,d.id)});
+}
+if (method === 'DELETE' && p === '/api/me/manual-tips') {
+  const {id} = await body(req,1024);
+  const nextState = {...db,manualTips:(db.manualTips || []).filter(t => !(t.djId === d.id && t.id === id))};
+  await save(nextState); db=nextState;
+  return send(res,200,{tipSummary:stripeTips.tipSummary(db,d.id)});
+}
 if (method === 'GET' && p === '/api/me') {
   const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null, manualTipLinks: {...(d.tipLinks || {})}};
   if (d.stripeConnectTipLink) for (const key of Object.keys(profile.manualTipLinks)) if (profile.manualTipLinks[key] === d.stripeConnectTipLink) delete profile.manualTipLinks[key];
