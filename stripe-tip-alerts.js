@@ -53,9 +53,12 @@ function recentTipAlerts(state, djId) {
 }
 
 function tipSummary(state, djId, now = Date.now()) {
-  const tips = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).sort((a,b) => b.created-a.created);
+  const verified = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, method:'stripe', verified:true}));
+  const manual = (state.manualTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, verified:false}));
+  const tips = [...verified, ...manual].sort((a,b) => b.created-a.created);
   const recent = tips.filter(t => t.created >= now - 86400000);
   return {totalCents: tips.reduce((s,t)=>s+t.cents,0), last24hCents: recent.reduce((s,t)=>s+t.cents,0), count: tips.length,
-    recent: tips.slice(0,10).map(({cents,created})=>({cents,created}))};
+    verifiedCents: verified.reduce((s,t)=>s+t.cents,0), manualCents: manual.reduce((s,t)=>s+t.cents,0),
+    recent: tips.slice(0,10).map(({id,cents,created,method,verified})=>({id,cents,created,method,verified}))};
 }
 module.exports = {enabled, connectEnabled, djSlug, readEvent, confirmedTip, recentTipAlerts, tipSummary};
