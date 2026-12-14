@@ -1,0 +1,21 @@
+name: REQUESTDROP uptime check
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/requestdrop-uptime.yml'
+permissions:
+  contents: read
+concurrency:
+  group: requestdrop-uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public REQUESTDROP availability
+        run: |
+          curl --fail --silent --show-error --location --max-time 90 --output /dev/null --write-out 'HTTP %{http_code}; response time %{time_total}s\n' https://requestdrop.us/
