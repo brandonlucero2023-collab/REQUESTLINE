@@ -1,4 +1,5 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {handleBusinessCard} = require('./business-card');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
@@ -370,6 +371,13 @@ function djRequestActivity(djId) {
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if(method==='GET' && p==='/business-card'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+  return fs.createReadStream(path.join(__dirname,'public','business-card.html')).pipe(res);
+}
+if(p.startsWith('/api/business-card/')){
+  return await handleBusinessCard(req,res,url,db,{send,body,origin:connectOrigin,async saveState(state){await save(state);db=state;}});
+}
 if(method==='GET' && p==='/table'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
   return fs.createReadStream(path.join(__dirname,'public','table.html')).pipe(res);
@@ -1159,7 +1167,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/widget.html','/companion.html','/admin.html'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');
