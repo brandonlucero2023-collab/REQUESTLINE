@@ -2,8 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#100b18"><meta name="referrer" content="no-referrer"><title>Digital Business Card · REQUESTDROP</title>
 <style>
 :root{color-scheme:dark;--ink:#f8f2ff;--muted:#c5b5d2;--border:#453550;--purple:#debbff;--bg:#120e19;--panel:#1c1426}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#38234e 0,transparent 42%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}main{max-width:570px;margin:auto;padding:20px 18px 60px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px;gap:14px}header a{color:var(--muted);text-decoration:none;font-size:13px;min-height:44px;display:flex;align-items:center}header img{width:170px;height:auto;display:block}h1{font-size:30px;line-height:1.1;letter-spacing:-.035em;margin:0 0 10px}h2{font-size:20px;margin:0 0 10px}p{color:var(--muted);margin:0 0 16px}a{color:var(--purple)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:22px;box-shadow:0 12px 44px #0003}.panel+.panel{margin-top:15px}label{display:block;font-weight:650;margin-top:15px}input,textarea{width:100%;font:inherit;background:#110d18;border:1px solid #50405f;border-radius:11px;color:var(--ink);padding:12px;min-height:46px;margin-top:5px}textarea{resize:vertical}button,.button{appearance:none;display:flex;justify-content:center;align-items:center;min-height:46px;padding:12px 16px;text-align:center;background:var(--purple);color:#251337;border:0;border-radius:12px;font:inherit;font-weight:750;text-decoration:none;cursor:pointer;margin-top:16px;width:100%}button:disabled{opacity:.55;cursor:wait}.secondary{background:transparent;border:1px solid #79658c;color:var(--ink)}.text-button{display:inline;min-height:44px;width:auto;background:none;color:var(--purple);margin:0;padding:6px 0;font-size:14px;text-decoration:underline}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 135px}.help{font-size:12px;margin-top:5px;color:var(--muted)}.feedback{min-height:22px;color:#f3d0ff;margin:12px 0 0;font-size:14px}.public{text-align:center}.initial{display:flex;width:68px;height:68px;background:#38234e;border:1px solid #9971ba;border-radius:20px;align-items:center;justify-content:center;font-size:29px;font-weight:750;color:var(--purple);margin:4px auto 18px}.qr{width:160px;max-width:100%;height:auto;background:white;border-radius:13px;padding:5px;display:block;margin:16px auto}.link{overflow-wrap:anywhere;word-break:break-word;font-size:13px}.code{font-family:monospace;overflow-wrap:anywhere;background:#100c16;border:1px solid var(--border);padding:12px;border-radius:8px;user-select:all;color:#fff}.section-title{display:flex;justify-content:space-between;gap:12px;align-items:center} [hidden]{display:none!important} :focus-visible{outline:2px solid #f0ccff;outline-offset:3px}@media(max-width:380px){main{padding-inline:12px}.panel{padding:17px}header img{width:145px}h1{font-size:27px}}
-</style></head>
+ .directory-nav{display:flex;gap:16px;flex-wrap:wrap;margin:-10px 0 18px;font-size:13px;font-weight:700}.directory-nav a{min-height:44px;display:inline-flex;align-items:center}.check{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:500}.check input{width:18px;height:18px;min-height:0;margin:3px 0 0;flex:none;accent-color:#c48bf2}.directory-result{display:block;padding:15px 0;border-bottom:1px solid var(--border);text-decoration:none;color:var(--ink);overflow-wrap:anywhere}.directory-result strong,.directory-result small{display:block}.directory-result small{color:var(--muted);margin-top:3px}.directory-result:last-child{border-bottom:0}.directory-search{display:flex;gap:8px;align-items:center}.directory-search input{flex:1;min-width:0}.directory-search button{width:auto;margin-top:5px;flex:none}</style></head>
 <body><main><header><a href="/" aria-label="REQUESTDROP home"><img src="/requestdrop-header-600.webp" width="600" height="200" alt="REQUESTDROP"></a><a href="/">Back to home</a></header>
+<nav class="directory-nav"><a href="/business-card?mode=signup">Create a card</a><a href="/business-card?mode=directory">Find a business</a><a href="/business-card?mode=login">Business sign in</a></nav>
 <section class="panel" id="auth" hidden>
 <h1 id="authTitle">Create your digital business card</h1><p id="authIntro">One link. One QR code. Make it easy for customers to connect with you.</p>
 <form id="authForm">
@@ -11,6 +12,7 @@
 <label for="handle">Card username</label><input id="handle" name="username" autocomplete="username" pattern="[A-Za-z0-9-]{3,35}" minlength="3" maxlength="35" required placeholder="your-business" autocapitalize="none" spellcheck="false"><p class="help">Used in your unique public card link. Only letters, numbers and hyphens.</p>
 <div id="recoveryRow" hidden><label for="recoveryCode">Recovery code</label><input id="recoveryCode" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="40"></div>
 <label id="passwordLabel" for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+<label class="check" id="signupListing"><input type="checkbox" id="signupListed"> List my business in the public directory so customers can find me by name.</label>
 <button id="submitAuth" type="submit">Create my business card</button>
 <p id="authFeedback" class="feedback" role="status"></p>
 </form>
@@ -22,12 +24,15 @@
 <div id="recoveryNotice" hidden><h2>Save your private recovery code</h2><p>Keep this somewhere safe. It is shown only now and can reset your password if you forget it.</p><div class="code" id="newRecoveryCode"></div><button class="secondary" type="button" id="copyRecovery">Copy recovery code</button><button class="text-button" type="button" id="dismissRecovery">I saved it</button></div>
 <form id="profileForm">
 <label for="name">Business or personal name</label><input id="name" maxlength="100" autocomplete="organization" required>
+<label for="ownerName">Owner name (optional, public)</label><input id="ownerName" maxlength="100">
+<label for="city">Business city (optional, public)</label><input id="city" maxlength="80" placeholder="Covina, CA">
 <label for="headline">What you do</label><input id="headline" maxlength="100" placeholder="Photographer, barber, small business…">
 <label for="bio">About you</label><textarea id="bio" rows="3" maxlength="500" placeholder="Tell customers about your business."></textarea>
 <label for="phone">Public phone number (optional)</label><input id="phone" type="tel" maxlength="40" autocomplete="tel">
 <label for="email">Public contact email (optional)</label><input id="email" type="email" maxlength="254" autocomplete="email">
 <label for="website">Website (optional)</label><input id="website" maxlength="400" inputmode="url" placeholder="yourwebsite.com">
 <label for="social">Social profile link (optional)</label><input id="social" maxlength="400" inputmode="url" placeholder="https://instagram.com/yourbusiness">
+<label class="check"><input type="checkbox" id="listed"> Show my business in the public Business Directory.</label>
 <button type="submit">Save my card</button><p id="editorFeedback" role="status" class="feedback"></p>
 </form>
 </section>
@@ -36,19 +41,22 @@
 <div class="row"><a class="button secondary" id="preview" target="_blank" rel="noopener">Preview card</a><button type="button" id="share">Share card</button></div><a class="button secondary" id="downloadQR" download="requestdrop-business-card.png">Download QR code</a><p id="shareFeedback" class="feedback" role="status"></p>
 </section>
 <section class="panel public" id="public" hidden>
-<div class="initial" id="initial" aria-hidden="true"></div><h1 id="publicName"></h1><p id="publicHeadline" hidden></p><p id="publicBio" hidden></p>
+<div class="initial" id="initial" aria-hidden="true"></div><h1 id="publicName"></h1><p id="publicHeadline" hidden></p><p id="publicLocation" hidden></p><p id="publicBio" hidden></p>
 <div id="publicLinks"></div>
 <a class="button" id="saveContact">Save contact</a><img class="qr" id="publicQr" alt="Scan to open this business card"><button class="secondary" id="publicShare">Share this card</button><p id="publicFeedback" class="feedback" role="status"></p>
 <a href="/business-card?mode=signup">Create your own digital business card</a>
 </section>
+<section class="panel" id="directory" hidden><h1>Find a business</h1><p>Discover businesses and venues registered with REQUESTDROP. Search by business name, owner, type or city.</p>
+<form id="directoryForm" class="directory-search"><input id="directoryQuery" aria-label="Search businesses" placeholder="Business, owner, type or city" maxlength="120"><button type="submit">Search</button></form>
+<div id="directoryResults" aria-live="polite"></div><p class="feedback" id="directoryFeedback" role="status"></p><button id="directoryMore" type="button" class="secondary" hidden>Show more businesses</button><p style="margin-top:20px"><a href="/venues">Looking for a nightlife venue? Browse venues →</a></p><a href="/business-card?mode=signup">Own a business? Create your card →</a></section>
 <section id="loading" class="panel"><p role="status" id="loadingText">Loading…</p></section>
 </main><script>
 'use strict';
 const $=id=>document.getElementById(id), params=new URLSearchParams(location.search), prefix='/api/business-card/', key='rd_business_session';
-const profileKeys=['name','headline','bio','phone','email','website','social'];
+const profileKeys=['name','headline','bio','phone','email','website','social','ownerName','city'];
 let token='', mode='signup', current=null;
 try{token=sessionStorage.getItem(key)||'';}catch{}
-function show(id){for(const name of ['auth','editor','public','sharePanel','loading'])$(name).hidden=name!==id;}
+function show(id){for(const name of ['auth','editor','public','sharePanel','loading','directory'])$(name).hidden=name!==id;}
 function session(value){token=value||'';try{if(token)sessionStorage.setItem(key,token);else sessionStorage.removeItem(key);}catch{}}
 async function request(path,method='GET',data){
   const response=await fetch(prefix+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(data?{body:JSON.stringify(data)}:{})});
@@ -56,7 +64,7 @@ async function request(path,method='GET',data){
 }
 function authMode(next){
   mode=next;const signup=mode==='signup',recover=mode==='recover';
-  show('auth');$('nameRow').hidden=!signup;$('businessName').required=signup;
+  show('auth');$('signupListing').hidden=!signup;$('nameRow').hidden=!signup;$('businessName').required=signup;
   $('recoveryRow').hidden=!recover;$('recoveryCode').required=recover;
   $('password').autocomplete=mode==='login'?'current-password':'new-password';
   $('passwordLabel').textContent=recover?'New password':'Password';
@@ -70,7 +78,7 @@ function cardPath(slug){return '/business-card?card='+encodeURIComponent(slug)}
 function qrPath(slug){return prefix+'qr/'+encodeURIComponent(slug)}
 function renderEditor(card,code){
   current=card;show('editor');$('sharePanel').hidden=false;
-  for(const field of profileKeys)$(field).value=card[field]||'';
+  for(const field of profileKeys)$(field).value=card[field]||'';$('listed').checked=card.listed===true;
   $('ownerQr').src=qrPath(card.slug);$('downloadQR').href=qrPath(card.slug);
   $('ownerLink').href=cardPath(card.slug);$('ownerLink').textContent=new URL(cardPath(card.slug),location.origin).href;
   $('preview').href=cardPath(card.slug);
@@ -87,14 +95,14 @@ $('recoverMode').onclick=()=>authMode('recover');
 $('authForm').onsubmit=async event=>{
   event.preventDefault();const button=$('submitAuth');button.disabled=true;$('authFeedback').textContent='';
   try{
-    const data={slug:$('handle').value,name:$('businessName').value,password:$('password').value,recoveryCode:$('recoveryCode').value};
+    const data={slug:$('handle').value,name:$('businessName').value,password:$('password').value,recoveryCode:$('recoveryCode').value,listed:$('signupListed').checked};
     const result=await request(mode,'POST',data);session(result.token);$('password').value='';$('recoveryCode').value='';
     history.replaceState(null,'','/business-card');renderEditor(result.card,result.recoveryCode);
   }catch(e){$('authFeedback').textContent=e.message;}finally{button.disabled=false;}
 };
 $('profileForm').onsubmit=async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;$('editorFeedback').textContent='';
-  try{const result=await request('me','PATCH',Object.fromEntries(profileKeys.map(k=>[k,$(k).value])));
+  try{const result=await request('me','PATCH',{...Object.fromEntries(profileKeys.map(k=>[k,$(k).value])),listed:$('listed').checked});
     current=result.card;$('editorFeedback').textContent='Saved. Your public card is updated.';
   }catch(error){$('editorFeedback').textContent=error.message;}finally{button.disabled=false;}
 };
@@ -106,6 +114,7 @@ function addLink(label,url){const a=document.createElement('a');a.className='but
 function renderPublic(card){
   current=card;show('public');$('publicName').textContent=card.name;$('initial').textContent=card.name.trim().charAt(0).toUpperCase();
   $('publicHeadline').textContent=card.headline;$('publicHeadline').hidden=!card.headline;
+  $('publicLocation').textContent=[card.ownerName,card.city].filter(Boolean).join(' · ');$('publicLocation').hidden=!$('publicLocation').textContent;
   $('publicBio').textContent=card.bio;$('publicBio').hidden=!card.bio;
   $('publicLinks').replaceChildren();
   if(card.phone && /^[+0-9(). -]+$/.test(card.phone))addLink('Call '+card.name,'tel:'+card.phone.replace(/[(). -]/g,''));
@@ -113,9 +122,31 @@ function renderPublic(card){
   for(const [label,value] of [['Visit website',card.website],['Social profile',card.social]]){if(value){try{const u=new URL(value);if(['http:','https:'].includes(u.protocol))addLink(label,u.href);}catch{}}}
   $('saveContact').href=prefix+'contact/'+encodeURIComponent(card.slug);$('publicQr').src=qrPath(card.slug);
 }
+let nextOffset=null, searchGeneration=0;
+async function loadDirectory(append=false){
+  const generation=++searchGeneration;
+  $('directoryFeedback').textContent='Searching…';$('directoryMore').hidden=true;
+  if(!append)$('directoryResults').replaceChildren();
+  try{
+    const q=$('directoryQuery').value.trim();
+    const result=await request('directory?q='+encodeURIComponent(q)+'&offset='+(append?nextOffset:0));
+    if(generation!==searchGeneration)return;
+    for(const card of result.cards){
+      const a=document.createElement('a'),title=document.createElement('strong'),detail=document.createElement('small');
+      a.className='directory-result';a.href=cardPath(card.slug);title.textContent=card.name+' ›';
+      detail.textContent=[card.headline,card.city,card.ownerName].filter(Boolean).join(' · ');
+      a.append(title,detail);$('directoryResults').append(a);
+    }
+    nextOffset=result.next;$('directoryMore').hidden=nextOffset===null;
+    $('directoryFeedback').textContent=$('directoryResults').childElementCount?'':'No matching businesses yet.';
+  }catch(error){if(generation===searchGeneration)$('directoryFeedback').textContent=error.message;}
+}
+$('directoryForm').onsubmit=e=>{e.preventDefault();loadDirectory();};
+$('directoryMore').onclick=()=>loadDirectory(true);
 (async()=>{
   const slug=params.get('card');
   if(slug){try{const result=await request('card/'+encodeURIComponent(slug));renderPublic(result.card);}catch{$('loadingText').textContent='This business card could not be found.';}return;}
+  if(params.get('mode')==='directory'){show('directory');await loadDirectory();return;}
   if(token){try{const r=await request('me');renderEditor(r.card);return;}catch(error){if(error.status===401)session('');else{$('loadingText').textContent='Could not reconnect. Refresh to try again.';return;}}}
   authMode(params.get('mode')==='login'?'login':'signup');
 })();
