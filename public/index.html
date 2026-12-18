@@ -359,7 +359,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 .home-business-card h2{font-size:16px;font-weight:700;line-height:1.3;margin:0 0 4px}
 .home-business-card p{font-size:13px;line-height:1.5;color:#c9b8d4;margin:0}
 .home-business-card a{flex:none;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:10px 15px;border:1px solid #c6a3e9;border-radius:12px;color:#e5d2f5;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
-.home-business-card a:hover{background:#352444}
+.home-business-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.home-business-card .home-business-search{border-color:transparent;background:transparent;color:#c9b8d4}.home-business-card a:hover{background:#352444}
 .home-business-card a:focus-visible{outline:2px solid #e4c5ff;outline-offset:3px}
 @media(max-width:480px){.home-business-card{display:block;padding:16px}.home-business-card a{margin-top:12px;width:100%}}
 @media(min-width:960px){body.home .home-landing .home-business-card{grid-area:auto;grid-column:1/-1}}
@@ -375,6 +375,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
     <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code</a>
     <a href="/djs">Find a DJ</a>
     <a href="/venues">Find a Location</a>
+    <a href="/business-card?mode=directory">Find a Business</a>
     <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
   </nav>
 </dialog>
@@ -476,7 +477,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 </section>
 <section class="home-business-card" aria-labelledby="homeBusinessCardTitle">
   <div><h2 id="homeBusinessCardTitle">Have a business?</h2><p>Create a digital business card. Share your contact info and links with one QR code.</p></div>
-  <a href="/business-card?mode=signup">Create your business card <span aria-hidden="true">&nbsp;→</span></a>
+  <div class="home-business-actions"><a href="/business-card?mode=signup">Create your business card <span aria-hidden="true">&nbsp;→</span></a><a class="home-business-search" href="/business-card?mode=directory">Find a business <span aria-hidden="true">&nbsp;→</span></a></div>
 </section>
 <script>
 (() => {

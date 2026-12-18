@@ -24,9 +24,9 @@ function profileFields(input) {
   const email=rawEmail ? normalizeAccountEmail(rawEmail) : '';
   const site=website(input.website), social=website(input.social);
   if (!name || email===null || site===null || social===null || (phone && !/^[+0-9(). -]{3,40}$/.test(phone))) return null;
-  return {name, headline, bio, phone, email, website:site, social};
+  return {name, headline, bio, phone, email, website:site, social, ownerName:clean(input.ownerName,100), city:clean(input.city,80)};
 }
-const publicCard = card => ({slug:card.slug,...card.profile});
+const publicCard = card => ({slug:card.slug,...card.profile,listed:card.listed===true});
 const escapeVCF = value => String(value || '').replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
 const cardUrl = (origin,slug) => new URL('/business-card?card='+encodeURIComponent(slug),origin).href;
 async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,qrBuffer}) {
@@ -36,6 +36,17 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     const next=cards.some(c=>c.slug===card.slug)?cards.map(c=>c.slug===card.slug?card:c):[...cards,card];
     await saveState({...state,businessCards:next});
   };
+  if (method==='GET' && p===prefix+'directory') {
+    const query=(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,120);
+    const words=query.split(/\s+/).filter(Boolean);
+    const offset=Math.min(100000,Math.max(0,parseInt(url.searchParams.get('offset'),10)||0));
+    const matches=cards.filter(c=>c.listed===true).map(c=>{
+      const {slug,name,headline,city,ownerName}=publicCard(c);
+      return {slug,name,headline:headline||'',city:city||'',ownerName:ownerName||''};
+    }).filter(c=>words.every(word=>Object.values(c).join(' ').toLowerCase().includes(word)))
+      .sort((a,b)=>a.name.localeCompare(b.name)||a.slug.localeCompare(b.slug));
+    return send(res,200,{cards:matches.slice(offset,offset+50),next:offset+50<matches.length?offset+50:null});
+  }
   const route = /^\/api\/business-card\/(card|qr|contact)\/([a-z0-9-]{3,35})$/.exec(p);
   if (method==='GET' && route) {
     const card=cards.find(c=>c.slug===route[2]);
@@ -64,7 +75,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
       const profile=profileFields({name:input.name});
       if(!profile)return send(res,400,{error:'Enter your business or personal name.'});
       signupLimiter.failed(remote);
-      const salt=id(), code=recovery(), card={slug,profile,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
+      const salt=id(), code=recovery(), card={slug,profile,listed:input.listed===true,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
       await write(card);
       return send(res,201,{token:card.token,card:publicCard(card),recoveryCode:code});
     }
@@ -92,7 +103,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     if(method==='PATCH' && p===prefix+'me'){
       const input=await body(req), profile=profileFields(input || {});
       if(!profile)return send(res,400,{error:'Check your name, phone number, public email and website links.'});
-      const card={...current,profile};await write(card);
+      const card={...current,profile,listed:typeof input.listed==="boolean"?input.listed:current.listed===true};await write(card);
       return send(res,200,{card:publicCard(card)});
     }
     if(method==='POST' && p===prefix+'logout'){
