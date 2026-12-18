@@ -778,15 +778,25 @@ async function loadGuestVenue() {
   }
 }
 
-function renderVenueRoster({venue, roster, signedIn, joined}) {
+function renderVenueRoster({venue, roster, signedIn, joined, active, upcoming = []}) {
   const members = element('venueRosterMembers');
   members.replaceChildren();
-  if (!roster.length) addText(members, 'p', 'No DJs have joined this roster yet.');
-  for (const dj of roster) {
+  const now = Date.now();
+  const activeSlug = active?.dj?.slug;
+  const scheduled = new Set(upcoming.filter(set => set.end > now).map(set => set.dj?.slug));
+  const ordered = [...roster].sort((a, b) => {
+    const rank = dj => dj.slug === activeSlug ? 0 : scheduled.has(dj.slug) ? 1 : 2;
+    return rank(a) - rank(b) || a.name.localeCompare(b.name);
+  });
+  if (!ordered.length) addText(members, 'p', 'No DJs have joined this venue roster yet.');
+  for (const dj of ordered) {
     const row = document.createElement('div');
     row.className = 'venue-set-row';
-    const profile = addText(row, 'a', dj.name);
-    profile.href = guestDJUrl(dj.slug, null, isRequestAction ? guestAction : null);
+    const isLive = dj.slug === activeSlug;
+    const state = isLive ? 'Live now' : scheduled.has(dj.slug) ? 'Scheduled' : 'On the roster';
+    addText(row, 'p', state).className = 'eyebrow';
+    const profile = addText(row, 'a', dj.name + ' · View DJ / Send request');
+    profile.href = guestDJUrl(dj.slug, isLive ? active.id : null, isRequestAction ? guestAction : null);
     if (dj.headline) addText(row, 'p', dj.headline);
     members.append(row);
   }
