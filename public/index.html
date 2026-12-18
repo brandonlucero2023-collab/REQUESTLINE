@@ -363,20 +363,45 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 .home-business-card a:focus-visible{outline:2px solid #e4c5ff;outline-offset:3px}
 @media(max-width:480px){.home-business-card{display:block;padding:16px}.home-business-card a{margin-top:12px;width:100%}}
 @media(min-width:960px){body.home .home-landing .home-business-card{grid-area:auto;grid-column:1/-1}}
-</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
-  <a href="/?view=dj">DJ LOGIN</a>
+
+/* Guest-first navigation drawer */
+#homeMenu.rd-nav-drawer{width:min(375px,92vw);padding:24px 16px 28px;background:radial-gradient(ellipse at 0 0,#352044 0,transparent 45%),#120d19;border-right:1px solid #77558d;color:#f4eaff;overflow-y:auto;overscroll-behavior:contain}
+#homeMenu::backdrop{background:#050308a8;backdrop-filter:blur(5px)}
+#homeMenu .home-menu-top{padding:0 5px 17px;margin:0 0 4px;border-bottom:1px solid #493550;align-items:center}
+#homeMenu .rd-nav-brand{font-size:12px;letter-spacing:.12em;font-weight:900;color:#fff;margin:0 0 4px}#homeMenu .rd-nav-brand span{color:#c692f1}#homeMenu h2{font-size:25px;letter-spacing:-.3px;color:#f8efff}
+#homeMenu .home-menu-top button{border:1px solid #624672;background:#21162b;width:42px;height:42px;border-radius:13px}
+#homeMenu nav{gap:16px}#homeMenu .rd-nav-group{display:grid;gap:4px;min-width:0}
+#homeMenu .rd-nav-group h3{font-size:11px;color:#c3accd;text-transform:uppercase;letter-spacing:1.2px;font-weight:750;margin:10px 7px 5px}
+#homeMenu nav a{display:grid;grid-template-columns:38px minmax(0,1fr) 13px;align-items:center;gap:11px;background:transparent;border:1px solid transparent;border-radius:13px;min-height:58px;padding:8px 8px;color:#f8efff;text-decoration:none;white-space:normal}
+#homeMenu nav a strong,#homeMenu nav a small{display:block;text-align:left;line-height:1.25;overflow-wrap:anywhere}
+#homeMenu nav a strong{font-size:14px;font-weight:750}#homeMenu nav a small{font-size:11px;color:#c5b1d0;margin-top:3px;font-weight:450}
+#homeMenu .rd-nav-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#2c1c38;border:1px solid #63467a;color:#e2bdff;font:700 22px/1 system-ui}
+#homeMenu .rd-nav-arrow{color:#b08ac8;font-size:23px;font-weight:400;text-align:right}
+#homeMenu nav a.rd-nav-feature{background:linear-gradient(110deg,#4d2464,#2c1a3a);border:1px solid #a56cd0}
+#homeMenu nav a:hover,#homeMenu nav a:focus-visible{background:#392349;border-color:#9160b0;outline:none}
+#homeMenu .rd-nav-account{border-top:1px solid #493550;padding-top:5px}
+#homeMenu .rd-nav-account a{min-height:48px}
+#openHomeMenu{border-color:#8964a1;background:linear-gradient(145deg,#352047,#1b1224);box-shadow:inset 0 1px 0 #ffffff19,0 3px 12px #0004}
+</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
+  <a href="/?view=account">SIGN IN</a>
 </nav></header>
-<dialog id="homeMenu" class="home-menu" aria-labelledby="homeMenuTitle">
+<dialog id="homeMenu" class="home-menu rd-nav-drawer" aria-labelledby="homeMenuTitle">
   <div class="home-menu-top">
-    <h2 id="homeMenuTitle">Menu</h2>
+    <div><div class="rd-nav-brand">REQUEST<span>DROP</span></div><h2 id="homeMenuTitle">Menu</h2></div>
     <form method="dialog"><button type="submit" aria-label="Close menu" autofocus>×</button></form>
   </div>
   <nav aria-label="REQUESTDROP actions">
-    <a href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner">Scan a Venue or DJ QR Code</a>
-    <a href="/djs">Find a DJ</a>
-    <a href="/venues">Find a Location</a>
-    <a href="/business-card?mode=directory">Find a Business</a>
-    <a href="/venues?action=request">Request a Song / Birthday Shout-Out</a>
+    <div class="rd-nav-group"><h3>Nightlife</h3>
+      <a class="rd-nav-feature" href="/venues?action=request" data-scan-action="request" aria-haspopup="dialog" aria-controls="venueQrScanner"><span class="rd-nav-icon" aria-hidden="true">▦</span><span><strong>Scan QR code</strong><small>Connect to a DJ or venue</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+      <a href="/venues?action=request"><span class="rd-nav-icon" aria-hidden="true">♫</span><span><strong>Request a song or shout-out</strong><small>Make your night personal</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+      <a href="/djs"><span class="rd-nav-icon" aria-hidden="true">◉</span><span><strong>Find a DJ</strong><small>Explore the DJ roster</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+      <a href="/venues"><span class="rd-nav-icon" aria-hidden="true">⌖</span><span><strong>Find a location</strong><small>Discover who's playing</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+    </div>
+    <div class="rd-nav-group"><h3>Business</h3>
+      <a href="/?view=account&amp;mode=signup&amp;type=business"><span class="rd-nav-icon" aria-hidden="true">▤</span><span><strong>Digital business cards</strong><small>Create your own personal or business card</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+      <a href="/business-card?mode=directory"><span class="rd-nav-icon" aria-hidden="true">⌕</span><span><strong>Find a business</strong><small>Explore the business directory</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+    </div>
+    <div class="rd-nav-group rd-nav-account"><h3>Account</h3><a href="/?view=account"><span class="rd-nav-icon" aria-hidden="true">◎</span><span><strong>Sign in</strong></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a><a href="/?view=account&amp;mode=signup"><span class="rd-nav-icon" aria-hidden="true">＋</span><span><strong>Create account</strong></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a></div>
   </nav>
 </dialog>
 
@@ -477,7 +502,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 </section>
 <section class="home-business-card" aria-labelledby="homeBusinessCardTitle">
   <div><h2 id="homeBusinessCardTitle">Have a business?</h2><p>Create a digital business card. Share your contact info and links with one QR code.</p></div>
-  <div class="home-business-actions"><a href="/business-card?mode=signup">Create your business card <span aria-hidden="true">&nbsp;→</span></a><a class="home-business-search" href="/business-card?mode=directory">Find a business <span aria-hidden="true">&nbsp;→</span></a></div>
+  <div class="home-business-actions"><a href="/?view=account&amp;mode=signup&amp;type=business">Create your business card <span aria-hidden="true">&nbsp;→</span></a><a class="home-business-search" href="/business-card?mode=directory">Find a business <span aria-hidden="true">&nbsp;→</span></a></div>
 </section>
 <script>
 (() => {
@@ -517,28 +542,30 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
     <a class="dj-auth-brand brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home">
       <img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async">
     </a>
-    <h2>Give your guests<br><span>a direct line.</span></h2>
-    <p>One QR code for song requests, shout-outs, and your public DJ profile.</p>
+    <h2>One account.<br><span>More ways to connect.</span></h2>
+    <p>Manage your REQUESTDROP profile, whether you’re a DJ or a business owner.</p>
   </div>
   <div class="panel dj-auth-card">
-    <h1 id="djAuthTitle" tabindex="-1">DJ sign in</h1>
+    <h1 id="djAuthTitle" tabindex="-1">Sign in</h1>
     <p class="dj-auth-switch">
       <span id="djAuthSwitchLabel">New to REQUESTDROP?</span>
-      <button type="button" id="signupTab" onclick="authMode('signup'); $('djAuthTitle').focus()">Create DJ profile</button>
+      <button type="button" id="signupTab" onclick="authMode('signup'); $('djAuthTitle').focus()">Create account</button>
       <button type="button" id="loginTab" onclick="authMode('login'); $('djAuthTitle').focus()" hidden>Sign in</button>
     </p>
     <form id="authForm">
-      <div id="nameWrap"><label for="name">DJ name</label><input id="name" placeholder="Your stage name"></div>
-      <div id="handleWrap" hidden><label for="slug">Public DJ handle</label><input id="slug" autocapitalize="none" placeholder="your-unique-handle" spellcheck="false" disabled></div>
+      <div id="accountTypeWrap" hidden><label for="accountType">Account type</label><select id="accountType" style="width:100%;min-height:46px;border:1px solid #71518b;border-radius:12px;background:#181020;color:#fff;padding:10px;font:inherit"><option value="">Choose your account type</option><option value="dj">DJ</option><option value="business">Business owner / personal brand</option></select></div>
+      <div id="nameWrap"><label id="accountNameLabel" for="name">Display name</label><input id="name" placeholder="Your name or business"></div>
+      <div id="handleWrap" hidden><label for="slug">Public username</label><input id="slug" autocapitalize="none" placeholder="your-unique-handle" spellcheck="false" disabled></div>
       <label id="loginIdLabel" for="loginId">Email address</label>
-      <input id="loginId" name="username" type="text" autocomplete="username" autocapitalize="none" placeholder="you@example.com" maxlength="254" required>
+      <input id="loginId" name="username" type="email" autocomplete="username" autocapitalize="none" placeholder="you@example.com" maxlength="254" required>
       <label for="password">Password</label>
       <input id="password" name="password" autocomplete="current-password" type="password" minlength="8" required>
       <button class="primary" id="authButton" type="submit">Sign in</button>
       <label class="dj-auth-remember"><input id="rememberMe" type="checkbox" checked> Remember me on this device</label>
       <p class="small" id="authHelp"></p>
+      <button type="button" class="recovery-link" id="legacySignIn">Use an existing username instead</button>
     </form>
-    <button type="button" class="recovery-link" id="forgotPassword">Forgot password?</button>
+    <button type="button" class="recovery-link" id="forgotPassword">Forgot password?</button><a id="businessRecoveryLink" href="/business-card?mode=recover" class="small" style="display:block;margin-top:8px">Recover a business card with a recovery code</a>
     <p id="djAuthFeedback" role="status" class="small"></p>
   </div>
 </section><section id="dashboard" class="hidden"><div class="desktop-dj-bar">
@@ -1036,28 +1063,45 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <span id="saveToastMessage"></span>
 </div>
 <script>
-const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;function authMode(m) {
+const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;let legacyAuth=false, chooseAccount=false;
+function updateAccountFields(){
+  const business=$('accountType').value==='business';
+  $('accountNameLabel').textContent=business?'Business or personal name':$('accountType').value==='dj'?'DJ name':'Display name';
+  $('name').placeholder=business?'Your business or brand':'Your stage name';
+  $('slug').placeholder='your-unique-username';
+}
+$('accountType').value=qs.get('type')==='business'?'business':qs.get('view')==='dj'?'dj':'';
+$('accountType').addEventListener('change',updateAccountFields);
+$('legacySignIn').addEventListener('click',()=>{legacyAuth=!legacyAuth;authMode('login');$('loginId').focus();});
+function authMode(m) {
   mode = m;
   const signup = mode === 'signup';
   $('auth').dataset.mode = mode;
-  $('djAuthTitle').textContent = signup ? 'Create your DJ profile' : 'DJ sign in';
+  $('djAuthTitle').textContent = signup ? 'Create your account' : 'Sign in';
   $('djAuthSwitchLabel').textContent = signup ? 'Already have an account?' : 'New to REQUESTDROP?';
   $('signupTab').hidden = signup;
   $('loginTab').hidden = !signup;
-  $('loginIdLabel').textContent = signup ? 'Email address' : 'Email or DJ handle';
-  $('loginId').placeholder = signup ? 'you@example.com' : 'Email address or handle';
+  $('loginIdLabel').textContent = legacyAuth&&!signup?'Username':'Email address';
+  $('loginId').placeholder = legacyAuth&&!signup?'Your existing username':'you@example.com';
   $('password').autocomplete = signup ? 'new-password' : 'current-password';
   $('password').placeholder = signup ? 'At least 8 characters' : '';
   $('nameWrap').classList.toggle('hidden', !signup);
   $('handleWrap').hidden = !signup;
   $('slug').disabled = !signup;
   $('slug').required = signup;
-  $('loginId').type = signup ? 'email' : 'text';
+  $('loginId').type = legacyAuth&&!signup?'text':'email';
+  $('accountTypeWrap').hidden = !signup&&!chooseAccount;
+  $('accountType').required=signup||chooseAccount;
+  $('accountType').disabled=!signup&&!chooseAccount;
+  $('legacySignIn').hidden=signup;
+  $('legacySignIn').textContent=legacyAuth?'Use email instead':'Use an existing username instead';
+  $('businessRecoveryLink').hidden=signup;
+  updateAccountFields();
   $('forgotPassword').hidden = signup;
-  $('authButton').textContent = signup ? 'Create DJ profile →' : 'Sign in';
+  $('authButton').textContent = signup ? 'Create account →' : 'Sign in';
   $('authHelp').textContent = signup
-    ? 'Choose a unique public username (3–35 letters, numbers or hyphens) or paste an Instagram profile link. Your sign-in email stays private.'
-    : 'Use your email and password. Existing DJs can use their DJ handle to sign in and verify an email.';
+    ? 'Your public username is used in your profile link. Your sign-in email stays private.'
+    : 'Use your email and password. Existing accounts without a linked email can still use their username.';
 }
 $('authForm').onsubmit = async event => {
   event.preventDefault();
@@ -1067,11 +1111,20 @@ $('authForm').onsubmit = async event => {
   const password = $('password').value;
   button.disabled = true;
   try {
-    const payload = signup ? {name: $('name').value, slug: $('slug').value, password} : {identifier, password};
-    const result = await api(signup ? '/api/signup' : '/api/login', 'POST', payload);
+    const business = signup && $('accountType').value==='business';
+    const payload = signup ? {name: $('name').value, slug: $('slug').value, password, email:identifier} : {identifier, password,...(chooseAccount?{accountType:$('accountType').value}:{})};
+    const result = await api(signup ? (business?'/api/business-card/signup':'/api/signup') : '/api/account/login', 'POST', payload);
+    if(business||result.accountType==='business'){
+      const key='rd_business_session';
+      if($('rememberMe').checked){localStorage.setItem(key,result.token);sessionStorage.removeItem(key);}
+      else{sessionStorage.setItem(key,result.token);localStorage.removeItem(key);}
+      if(result.recoveryCode)sessionStorage.setItem('rd_business_recovery_once',result.recoveryCode);
+      $('password').value='';
+      location.assign('/business-card');return;
+    }
     session = result.token;
     if ($('rememberMe').checked) {
-      localStorage.setItem('rl_login', signup ? result.dj.slug : identifier);
+      localStorage.setItem('rl_login', identifier);
       localStorage.setItem('rl_token', session);
       sessionStorage.removeItem('rl_token');
     } else {
@@ -1094,6 +1147,7 @@ $('authForm').onsubmit = async event => {
       offerProfileReminder();
     }
   } catch (error) {
+    if(error.message==='Choose which account to sign in to.'){chooseAccount=true;$('accountTypeWrap').hidden=false;$('accountType').disabled=false;$('accountType').required=true;$('accountType').focus();}
     msg(error.message);
   } finally {
     button.disabled = false;
@@ -1343,10 +1397,11 @@ function openTipOptions(amount = 0) {
 }
 
 const signupRequested = qs.get('mode') === 'signup' || location.hash === '#signupTab';
-const authRequested = qs.get('view') === 'dj' || qs.has('returnVenue') || qs.has('returnPlace') ||
+const authRequested = ['dj','account'].includes(qs.get('view')) || qs.has('returnVenue') || qs.has('returnPlace') ||
   signupRequested || ['#auth', '#loginTab'].includes(location.hash);
 authMode(signupRequested ? 'signup' : 'login');
-$('loginId').value = localStorage.getItem('rl_login') || localStorage.getItem('rl_username') || '';
+$('loginId').value = signupRequested?'':(localStorage.getItem('rl_login') || localStorage.getItem('rl_username') || '');
+if(!signupRequested&&$('loginId').value&&!$('loginId').value.includes('@')){legacyAuth=true;authMode('login');}
 $('landingStage').hidden = Boolean(guestSlug) || authRequested;
 $('djSignInLink').hidden = Boolean(guestSlug) || authRequested;
 $('auth').classList.toggle('hidden', Boolean(guestSlug) || !authRequested);
@@ -1355,7 +1410,9 @@ if (guestSlug) {
   $('guest').classList.remove('hidden');
   refreshGuest();
   setInterval(refreshGuest, 5000);
-} else if (session) {
+} else if (!session && authRequested && !signupRequested && (localStorage.getItem('rd_business_session')||sessionStorage.getItem('rd_business_session')) && !qs.has('returnVenue') && !qs.has('returnPlace')) {
+  location.replace('/business-card');
+} else if (session && !signupRequested) {
   loadDJ().catch(error => {
     if (error.message === 'Sign in required') {
       localStorage.removeItem('rl_token');
