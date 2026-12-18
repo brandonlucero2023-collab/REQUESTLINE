@@ -300,27 +300,28 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #djScheduleMenu .rl-settings-copy small{font-size:12px;color:#bda8cf;white-space:normal}
 #djScheduleMenu .rl-settings-chevron{font-size:24px;color:#d7a5f4;flex:none}
 
-/* Give the REQUESTDROP logo its own row, with account access underneath. */
+/* Center the original high-resolution wordmark; keep navigation on its own row on mobile. */
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
-  display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   align-items:center;justify-items:center;justify-content:stretch;
   width:100%;max-width:100%;min-width:0;padding:0 0 12px;
-  column-gap:8px;row-gap:8px;margin-bottom:16px;
+  column-gap:12px;row-gap:6px;margin-bottom:16px;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {
-  grid-column:1/-1;grid-row:1;display:block;width:100%;min-width:0;max-width:440px;
+  grid-column:1/-1;grid-row:1;display:block;width:100%;min-width:0;max-width:460px;
   justify-self:center;align-self:center;margin:0;padding:0;overflow:visible;
 }
 body.home .home-menu-header .neon-wordmark {
   display:block;width:100%;max-width:100%;height:auto;aspect-ratio:3/1;
-  object-fit:contain;object-position:center;mask-image:none;-webkit-mask-image:none;
+  object-fit:contain;object-position:50% 50%;mask-image:none;-webkit-mask-image:none;
+  image-rendering:auto;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {
   position:static;transform:none;grid-column:1;grid-row:2;justify-self:start;
   width:44px;max-width:100%;height:44px;margin:0;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions {
-  position:static;transform:none;grid-column:2;grid-row:2;justify-self:center;
+  position:static;transform:none;grid-column:2;grid-row:2;justify-self:end;
   display:flex;align-items:center;justify-content:center;gap:0;
   width:auto;max-width:100%;min-width:0;margin:0;padding:0;
 }
@@ -331,14 +332,11 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-accou
   border:1px solid #8851ad;border-radius:12px;background:#1c0e23;
 }
 body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj-motto {display:none;}
-@media(min-width:720px){
-  body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {max-width:440px;}
-}
 @media(max-width:360px){
   body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-account-actions a {min-width:104px;padding-inline:12px;}
 }
 .rd-dashboard-content{display:contents}
-</style><link rel="stylesheet" href="/requestdrop-desktop.css?v=overview-columns-v2" media="(min-width: 960px)"><style>
+</style><link rel="stylesheet" href="/requestdrop-desktop.css?v=retina-header-v1" media="(min-width: 960px)"><style>
 .profile-city-picker{position:relative;width:100%;min-width:0}
 .profile-city-picker>input{width:100%;margin-bottom:0}
 .profile-city-suggestions{margin:6px 0 8px;border:1px solid #674786;border-radius:12px;background:#17121f;overflow:hidden;max-height:290px;overflow-y:auto;box-shadow:0 8px 24px #0005}
@@ -356,7 +354,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #dashboard a.rd-show-business-card:active{transform:scale(.99);}
 @media(hover:hover){#dashboard a.rd-show-business-card:hover{box-shadow:0 4px 20px #a85ae470;}}
 @media(prefers-reduced-motion:reduce){#dashboard a.rd-show-business-card{transition:none;}}
-</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
+</style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ LOGIN</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu" aria-labelledby="homeMenuTitle">
@@ -503,7 +501,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section id="auth" class="hidden" aria-labelledby="djAuthTitle">
   <div class="dj-auth-visual">
     <a class="dj-auth-brand brand-lockup" href="/" aria-label="REQUESTDROP home">
-      <img class="neon-wordmark" src="/requestline-neon.webp?v=requestdrop-globe-v2" alt="REQUESTDROP" width="600" height="200">
+      <img class="neon-wordmark" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async">
     </a>
     <h2>Give your guests<br><span>a direct line.</span></h2>
     <p>One QR code for song requests, shout-outs, and your public DJ profile.</p>
