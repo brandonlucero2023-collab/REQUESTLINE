@@ -1,5 +1,6 @@
 const stripeTips = require('./stripe-tip-alerts');
 const {handleBusinessCard} = require('./business-card');
+const {emailInUse,universalLogin}=require('./universal-account');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
@@ -691,12 +692,15 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/account/login'){
+  return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
+}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
   const email = normalizeAccountEmail(identifier);
-  const dj = email ? findEmailAccount(db.djs, email) : findByHandle(db.djs, identifier);
+  const dj = email ? (findEmailAccount(db.djs, email) || db.djs.find(d=>!d.recoveryContacts?.email&&normalizeAccountEmail(d.loginEmail)===email)) : findByHandle(db.djs, identifier);
   const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
   if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
   if(!verifyPassword(dj,input?.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}

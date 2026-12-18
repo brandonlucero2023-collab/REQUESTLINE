@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const {bearerToken, createLoginLimiter} = require('./security');
 const {makePasswordHash, verifyPassword, normalizeAccountEmail} = require('./account-recovery');
+const {emailInUse}=require('./universal-account');
 const limiter = createLoginLimiter();
 const signupLimiter = createLoginLimiter({max:50});
 const slugPattern = /^[a-z0-9-]{3,35}$/;
@@ -66,16 +67,19 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
   }
   if (method==='POST' && [prefix+'signup',prefix+'login',prefix+'recover'].includes(p)) {
     const input=await body(req);
-    const slug=clean(input?.slug,100).toLowerCase(), password=input?.password;
-    if (!slugPattern.test(slug) || typeof password!=='string' || password.length<8 || password.length>128) return send(res,400,{error:'Use a 3–35 character handle and a password of 8–128 characters.'});
-    const current=cards.find(c=>c.slug===slug), key='business:'+slug, remote=req.socket?.remoteAddress || 'unknown';
+    const slug=clean(input?.slug,254).toLowerCase(), password=input?.password, loginEmail=normalizeAccountEmail(input?.email);
+    const byEmail=normalizeAccountEmail(slug);
+    if (!(slugPattern.test(slug)||(p!==prefix+'signup'&&byEmail)) || typeof password!=='string' || password.length<8 || password.length>128) return send(res,400,{error:'Use a 3–35 character handle and a password of 8–128 characters.'});
+    const current=cards.find(c=>byEmail?normalizeAccountEmail(c.loginEmail)===byEmail:c.slug===slug), key='business:'+slug, remote=req.socket?.remoteAddress || 'unknown';
     if(p===prefix+'signup'){
       if(signupLimiter.blocked(remote))return send(res,429,{error:'Too many sign-ups. Try again later.'});
       if(current)return send(res,409,{error:'That business card handle is already in use.'});
+      if(input.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});
+      if(loginEmail&&emailInUse(state,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});
       const profile=profileFields({name:input.name});
       if(!profile)return send(res,400,{error:'Enter your business or personal name.'});
       signupLimiter.failed(remote);
-      const salt=id(), code=recovery(), card={slug,profile,listed:input.listed===true,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
+      const salt=id(), code=recovery(), card={slug,profile,...(loginEmail?{loginEmail}:{}),listed:input.listed===true,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
       await write(card);
       return send(res,201,{token:card.token,card:publicCard(card),recoveryCode:code});
     }
@@ -96,10 +100,16 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     await write(card);limiter.clear(key);
     return send(res,200,{token:card.token,card:publicCard(card)});
   }
-  if(p===prefix+'me' || p===prefix+'logout'){
+  if(p===prefix+'me' || p===prefix+'logout' || p===prefix+'sign-in-email'){
     const token=bearerToken(req.headers.authorization), current=token && cards.find(c=>c.token===token);
     if(!current)return send(res,401,{error:'Sign in required.'});
-    if(method==='GET' && p===prefix+'me')return send(res,200,{card:publicCard(current)});
+    if(method==='GET' && p===prefix+'me')return send(res,200,{card:publicCard(current),loginEmail:current.loginEmail||''});
+    if(method==='POST'&&p===prefix+'sign-in-email'){
+      const input=await body(req,3000), email=normalizeAccountEmail(input?.email);
+      if(!email||typeof input?.password!=='string'||input.password.length>128||!verifyPassword(current,input.password))return send(res,400,{error:'Enter a valid email and your current password.'});
+      if(emailInUse(state,email,current))return send(res,409,{error:'This email is already registered.'});
+      await write({...current,loginEmail:email});return send(res,200,{loginEmail:email});
+    }
     if(method==='PATCH' && p===prefix+'me'){
       const input=await body(req), profile=profileFields(input || {});
       if(!profile)return send(res,400,{error:'Check your name, phone number, public email and website links.'});
