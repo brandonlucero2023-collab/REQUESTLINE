@@ -1,0 +1,104 @@
+'use strict';
+const crypto = require('node:crypto');
+const {bearerToken, createLoginLimiter} = require('./security');
+const {makePasswordHash, verifyPassword, normalizeAccountEmail} = require('./account-recovery');
+const limiter = createLoginLimiter();
+const signupLimiter = createLoginLimiter({max:50});
+const slugPattern = /^[a-z0-9-]{3,35}$/;
+const clean = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
+const id = () => crypto.randomBytes(24).toString('hex');
+const recovery = () => crypto.randomBytes(20).toString('hex');
+const digest = value => crypto.createHash('sha256').update(value).digest('hex');
+function website(value) {
+  const input = clean(value,400);
+  if (!input) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(input) ? input : 'https://' + input);
+    if (!['https:','http:'].includes(url.protocol) || url.username || url.password || !url.hostname) return null;
+    return url.href;
+  } catch {return null;}
+}
+function profileFields(input) {
+  const name = clean(input.name,100), headline=clean(input.headline,100), bio=clean(input.bio,500);
+  const phone=clean(input.phone,40), rawEmail=clean(input.email,254);
+  const email=rawEmail ? normalizeAccountEmail(rawEmail) : '';
+  const site=website(input.website), social=website(input.social);
+  if (!name || email===null || site===null || social===null || (phone && !/^[+0-9(). -]{3,40}$/.test(phone))) return null;
+  return {name, headline, bio, phone, email, website:site, social};
+}
+const publicCard = card => ({slug:card.slug,...card.profile});
+const escapeVCF = value => String(value || '').replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+const cardUrl = (origin,slug) => new URL('/business-card?card='+encodeURIComponent(slug),origin).href;
+async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,qrBuffer}) {
+  const method=req.method, p=url.pathname, prefix='/api/business-card/';
+  const cards=state.businessCards || [];
+  const write = async card => {
+    const next=cards.some(c=>c.slug===card.slug)?cards.map(c=>c.slug===card.slug?card:c):[...cards,card];
+    await saveState({...state,businessCards:next});
+  };
+  const route = /^\/api\/business-card\/(card|qr|contact)\/([a-z0-9-]{3,35})$/.exec(p);
+  if (method==='GET' && route) {
+    const card=cards.find(c=>c.slug===route[2]);
+    if (!card) return send(res,404,{error:'Business card not found.'});
+    if (route[1]==='card') return send(res,200,{card:publicCard(card)});
+    if (route[1]==='qr') {
+      const png=await (qrBuffer || require('qrcode').toBuffer)(cardUrl(origin,card.slug),{width:400,margin:4,errorCorrectionLevel:'M'});
+      res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=300','Content-Length':png.length});
+      return res.end(png);
+    }
+    const c=publicCard(card), fields=['BEGIN:VCARD','VERSION:3.0','FN:'+escapeVCF(c.name),'N:;'+escapeVCF(c.name)+';;;','URL:'+escapeVCF(cardUrl(origin,c.slug))];
+    if(c.phone)fields.push('TEL;TYPE=VOICE:'+escapeVCF(c.phone));
+    if(c.email)fields.push('EMAIL;TYPE=INTERNET:'+escapeVCF(c.email));
+    fields.push('END:VCARD','');
+    res.writeHead(200,{'Content-Type':'text/vcard; charset=utf-8','Content-Disposition':'attachment; filename="requestdrop-'+c.slug+'.vcf"','Cache-Control':'no-store'});
+    return res.end(fields.join('\r\n'));
+  }
+  if (method==='POST' && [prefix+'signup',prefix+'login',prefix+'recover'].includes(p)) {
+    const input=await body(req);
+    const slug=clean(input?.slug,100).toLowerCase(), password=input?.password;
+    if (!slugPattern.test(slug) || typeof password!=='string' || password.length<8 || password.length>128) return send(res,400,{error:'Use a 3–35 character handle and a password of 8–128 characters.'});
+    const current=cards.find(c=>c.slug===slug), key='business:'+slug, remote=req.socket?.remoteAddress || 'unknown';
+    if(p===prefix+'signup'){
+      if(signupLimiter.blocked(remote))return send(res,429,{error:'Too many sign-ups. Try again later.'});
+      if(current)return send(res,409,{error:'That business card handle is already in use.'});
+      const profile=profileFields({name:input.name});
+      if(!profile)return send(res,400,{error:'Enter your business or personal name.'});
+      signupLimiter.failed(remote);
+      const salt=id(), code=recovery(), card={slug,profile,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
+      await write(card);
+      return send(res,201,{token:card.token,card:publicCard(card),recoveryCode:code});
+    }
+    if(limiter.blocked(key))return send(res,429,{error:'Too many attempts. Try again in 15 minutes.'});
+    if(p===prefix+'recover'){
+      const code=clean(input.recoveryCode,100).toLowerCase();
+      if(!current || !/^[a-f0-9]{40}$/.test(code) || current.recoveryHash!==digest(code)){
+        limiter.failed(key);return send(res,401,{error:'Invalid handle or recovery code.'});
+      }
+      const salt=id(),nextCode=recovery(),card={...current,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(nextCode)};
+      await write(card);limiter.clear(key);
+      return send(res,200,{token:card.token,card:publicCard(card),recoveryCode:nextCode});
+    }
+    if(!current || !verifyPassword(current,password)){
+      limiter.failed(key);return send(res,401,{error:'Invalid handle or password.'});
+    }
+    const card={...current,token:id()};
+    await write(card);limiter.clear(key);
+    return send(res,200,{token:card.token,card:publicCard(card)});
+  }
+  if(p===prefix+'me' || p===prefix+'logout'){
+    const token=bearerToken(req.headers.authorization), current=token && cards.find(c=>c.token===token);
+    if(!current)return send(res,401,{error:'Sign in required.'});
+    if(method==='GET' && p===prefix+'me')return send(res,200,{card:publicCard(current)});
+    if(method==='PATCH' && p===prefix+'me'){
+      const input=await body(req), profile=profileFields(input || {});
+      if(!profile)return send(res,400,{error:'Check your name, phone number, public email and website links.'});
+      const card={...current,profile};await write(card);
+      return send(res,200,{card:publicCard(card)});
+    }
+    if(method==='POST' && p===prefix+'logout'){
+      await write({...current,token:null});return send(res,200,{ok:true});
+    }
+  }
+  return send(res,404,{error:'Not found.'});
+}
+module.exports={handleBusinessCard,profileFields,publicCard,cardUrl};
