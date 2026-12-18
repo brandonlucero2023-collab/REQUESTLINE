@@ -1,0 +1,21 @@
+/* Shared responsive wordmark and public page headers. All navigation remains accessible. */
+.rd-brand-header{display:grid;justify-items:center;align-items:center;gap:10px;width:100%;min-width:0;margin:0 auto 18px;padding:4px 0 12px;border-bottom:1px solid #c79de826}
+.rd-brand-lockup{display:block;width:min(100%,440px);max-width:100%;min-width:0;margin:0 auto;padding:0;line-height:0;text-decoration:none;mix-blend-mode:screen}
+.rd-brand-image{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:3/1;object-fit:contain;object-position:center;image-rendering:auto;mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent)}
+.rd-brand-lockup:focus-visible,.rd-brand-nav a:focus-visible{outline:2px solid #e7c3ff;outline-offset:4px;border-radius:8px}
+.rd-brand-header .rd-brand-lockup{width:min(100%,400px)}
+.rd-brand-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;margin:0 0 18px;padding:0;min-width:0}
+.rd-brand-nav a{display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:8px 6px;border:1px solid #c79de829;border-radius:10px;text-align:center;text-decoration:none;color:#dac7e8;font-size:12px;font-weight:650;line-height:1.2;background:#ffffff05;overflow-wrap:anywhere}
+.rd-brand-nav a:hover,.rd-brand-nav a[aria-current="page"]{background:#b56bed20;border-color:#b56bed80;color:#fff}
+.rd-brand-header .rd-brand-meta{font-size:11px;font-weight:700;letter-spacing:.12em;color:#b9aecb}
+body.home main>.home-menu-header{width:100%;min-width:0;max-width:100%;padding-inline:0;align-items:center}
+body.home main>.home-menu-header .rd-brand-lockup{width:min(100%,440px);max-width:100%;min-width:0;margin:0 auto}
+body.home main>.home-menu-header .rd-brand-image{mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 2%,#000 98%,transparent)}
+body.home main>.home-menu-header:has(.home-account-actions[hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;padding:0 0 8px;margin-bottom:12px}
+body.home main>.home-menu-header:has(.home-account-actions[hidden]) .rd-brand-lockup{grid-column:2;grid-row:1;width:min(100%,360px)}
+body.home main>.home-menu-header:has(.home-account-actions[hidden]) .home-menu-trigger{position:static;transform:none;grid-column:1;grid-row:1;margin:0}
+body.home main>.home-menu-header:has(.home-account-actions[hidden]) .desktop-dj-motto{display:none}
+#auth .dj-auth-brand.rd-brand-lockup{max-width:100%;width:min(100%,400px);margin-inline:auto}
+@media(min-width:520px){.rd-brand-nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:960px){body.home main>.home-menu-header:has(.home-account-actions[hidden]){grid-template-columns:minmax(44px,1fr) minmax(0,380px) minmax(44px,1fr)}}
+@media(min-width:960px){body.home main:has(> #auth[data-mode="signup"]:not(.hidden))>.home-menu-header{display:none}}
