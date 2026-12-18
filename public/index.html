@@ -354,6 +354,15 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #dashboard a.rd-show-business-card:active{transform:scale(.99);}
 @media(hover:hover){#dashboard a.rd-show-business-card:hover{box-shadow:0 4px 20px #a85ae470;}}
 @media(prefers-reduced-motion:reduce){#dashboard a.rd-show-business-card{transition:none;}}
+</style><style>
+.home-business-card{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid #c4a4e52e;border-radius:16px;background:linear-gradient(110deg,#1a1521,#19121f);color:#f5edf8;min-width:0}
+.home-business-card h2{font-size:16px;font-weight:700;line-height:1.3;margin:0 0 4px}
+.home-business-card p{font-size:13px;line-height:1.5;color:#c9b8d4;margin:0}
+.home-business-card a{flex:none;display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:10px 15px;border:1px solid #c6a3e9;border-radius:12px;color:#e5d2f5;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.home-business-card a:hover{background:#352444}
+.home-business-card a:focus-visible{outline:2px solid #e4c5ff;outline-offset:3px}
+@media(max-width:480px){.home-business-card{display:block;padding:16px}.home-business-card a{margin-top:12px;width:100%}}
+@media(min-width:960px){body.home .home-landing .home-business-card{grid-area:auto;grid-column:1/-1}}
 </style></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="DJ account">
   <a href="/?view=dj">DJ LOGIN</a>
 </nav></header>
@@ -464,6 +473,10 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
       <button type="button" aria-label="Show manage your birthday shout-outs"></button>
     </div>
   </div>
+</section>
+<section class="home-business-card" aria-labelledby="homeBusinessCardTitle">
+  <div><h2 id="homeBusinessCardTitle">Have a business?</h2><p>Create a digital business card. Share your contact info and links with one QR code.</p></div>
+  <a href="/business-card?mode=signup">Create your business card <span aria-hidden="true">&nbsp;→</span></a>
 </section>
 <script>
 (() => {
