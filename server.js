@@ -654,6 +654,7 @@ const brandAssets = {
   '/home-song-request.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
   '/requestdrop-desktop.css': 'text/css; charset=utf-8',
+  '/requestdrop-brand.css': 'text/css; charset=utf-8',
   '/benefits-dj-requests.webp': 'image/webp',
   '/benefits-dj-profile.webp': 'image/webp',
   '/benefits-guest-requests.webp': 'image/webp',
