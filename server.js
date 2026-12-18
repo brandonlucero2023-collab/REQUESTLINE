@@ -634,6 +634,9 @@ if (method === 'GET' && ['/requestline-wordmark.jpg','/requestline-wordmark.png'
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
+  '/requestdrop-header-600.webp': 'image/webp',
+  '/requestdrop-header-1086.webp': 'image/webp',
+  '/requestdrop-header-2172.webp': 'image/webp',
   '/requestline-wordmark.png': 'image/png',
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
