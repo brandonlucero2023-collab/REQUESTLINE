@@ -382,6 +382,16 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #homeMenu .rd-nav-account{border-top:1px solid #493550;padding-top:5px}
 #homeMenu .rd-nav-account a{min-height:48px}
 #openHomeMenu{border-color:#8964a1;background:linear-gradient(145deg,#352047,#1b1224);box-shadow:inset 0 1px 0 #ffffff19,0 3px 12px #0004}
+.dj-queue-tip{display:inline-flex;align-items:center;width:fit-content;margin:6px 0 2px;padding:4px 9px;border:1px solid #4d9f70;border-radius:999px;background:#173827;color:#b3f6c5;font-size:12px;font-weight:800;line-height:1.5}
+#venueQrViewfinder{position:relative;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:4/3;max-height:48vh;background:#0b0810;border:1px solid #75548d;border-radius:16px;margin:12px 0}
+#venueQrViewfinder #venueQrVideo{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}
+#venueQrViewfinder #venueQrVideo[hidden]{display:none}
+.rd-qr-target{position:absolute;inset:13% 19%;border:2px solid #e0b4ff;border-radius:14px;box-shadow:0 0 0 100vw #0004;pointer-events:none}
+.rd-qr-target span{position:absolute;top:50%;left:5%;right:5%;height:2px;background:#de9bff;box-shadow:0 0 10px #d58cff;opacity:0}
+#venueQrViewfinder[data-state="scanning"] .rd-qr-target span{opacity:1;animation:rdQrScan 2s ease-in-out infinite alternate}
+@keyframes rdQrScan{from{transform:translateY(-70px)}to{transform:translateY(70px)}}
+#venueQrViewLabel{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#0b0810cc;border-radius:20px;padding:4px 12px;font-size:12px;color:#fff;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#venueQrViewfinder .rd-qr-target span{animation:none!important}}
 </style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
   <a href="/?view=account">SIGN IN</a>
 </nav></header>
@@ -522,12 +532,18 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 })();
 </script>
 
+
+</div>
 <dialog id="venueQrScanner" class="guest-tip-dialog" aria-labelledby="venueQrTitle">
   <form method="dialog" class="tip-close-form">
     <button type="submit" aria-label="Close camera" autofocus>×</button>
   </form>
   <h2 id="venueQrTitle">Scan a Venue or DJ QR Code</h2>
-  <video id="venueQrVideo" muted playsinline hidden></video>
+  <div id="venueQrViewfinder" data-state="idle">
+    <video id="venueQrVideo" autoplay muted playsinline hidden></video>
+    <div class="rd-qr-target" aria-hidden="true"><span></span></div>
+    <span id="venueQrViewLabel">Camera preview</span>
+  </div>
   <p id="venueQrStatus" role="status"></p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
         <button type="button" class="btn" id="venueQrRetry">Restart camera</button>
@@ -536,7 +552,6 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
       </div>
       <p class="small" style="opacity:.75">QR codes are read on your device. No camera photos are uploaded.</p>
 </dialog>
-</div>
 <section id="auth" class="hidden" aria-labelledby="djAuthTitle">
   <div class="dj-auth-visual">
     <a class="dj-auth-brand brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home">
@@ -1379,7 +1394,7 @@ async function sendSongRequest(tipAmount = 0) {
     form.reset();
     syncRequestSms('song');
     trackRequest('song', result.id);
-    if (tipAmount && !$('guestSupport').hidden) openTipOptions(tipAmount);
+    if (tipAmount && !$('guestSupport').hidden) openTipOptions(tipAmount, result.tipCheckout);
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -1389,10 +1404,23 @@ async function sendSongRequest(tipAmount = 0) {
   }
 }
 
-function openTipOptions(amount = 0) {
+let requestCheckoutLink = '';
+function applyRequestTipLinks() {
+  const trackedBase = stripeTipLink(requestCheckoutLink);
+  for (const anchor of $('paymentButtons').querySelectorAll('[data-stripe-base]')) {
+    anchor.href = trackedBase && trackedBase === anchor.dataset.stripeBase ? requestCheckoutLink : anchor.dataset.stripeBase;
+  }
+}
+$('tipDialog').addEventListener('close', () => {requestCheckoutLink = ''; applyRequestTipLinks();});
+function openTipOptions(amount = 0, checkout = '') {
+  requestCheckoutLink = typeof checkout === 'string' && stripeTipLink(checkout) ? checkout : '';
+  applyRequestTipLinks();
   const help = $('selectedTipHelp');
-  help.textContent = amount ? 'Suggested tip: $' + amount + '. Enter this amount on the payment page.' : '';
-  help.hidden = !amount;
+  help.textContent = [
+    amount ? 'Suggested tip: $' + amount + '. Enter this amount on the payment page.' : '',
+    requestCheckoutLink ? 'Confirmed card or wallet payments will appear on this request. External payment links are not automatically matched.' : ''
+  ].filter(Boolean).join(' ');
+  help.hidden = !help.textContent;
   if (!$('tipDialog').open) $('tipDialog').showModal();
 }
 
@@ -1612,6 +1640,9 @@ function renderDJRequestQueue() {
       request.venueName
     ].filter(Boolean);
     if (metadata.length) copy.append(replyElement('p', metadata.join(' · '), 'dj-queue-meta'));
+    if (Number.isSafeInteger(request.tipCents) && request.tipCents > 0) {
+      copy.append(replyElement('span', new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(request.tipCents / 100) + ' tipped', 'dj-queue-tip'));
+    }
     top.append(icon, copy);
     if (djQueueFilter === 'history') top.append(requestBadge(request.status, request.kind));
     card.append(top);
@@ -1731,7 +1762,11 @@ function trackRequest(scope, id, started = Date.now(), restored = false) {
   const controls = replyElement('div', '', 'request-reply-buttons');
   const feedback = replyElement('p', '', 'request-emoji-feedback');
   feedback.setAttribute('role', 'status');
-  const receipt = {id, scope, started, card, title, badge, outcome, reply, label, controls, busy: false, revision: 0, previous: restored ? null : {status: 'pending', djReply: ''}};
+  const tipButton = replyButton('Tip this request', () => openTipOptions(0, receipt.tipCheckout));
+  tipButton.hidden = true;
+  const tipConfirmed = replyElement('p', '', 'dj-queue-tip');
+  tipConfirmed.hidden = true;
+  const receipt = {id, scope, started, card, title, badge, outcome, reply, label, controls, tipButton, tipConfirmed, busy: false, revision: 0, previous: restored ? null : {status: 'pending', djReply: ''}};
   const endpoint = '/api/request-status/' + id;
   for (const [reaction, description] of [['🔥', 'Fire'], ['🙌', 'Celebrate'], ['💜', 'Purple heart']]) {
     const button = replyButton(reaction, async () => {
@@ -1753,7 +1788,7 @@ function trackRequest(scope, id, started = Date.now(), restored = false) {
     controls.append(button);
   }
   label.hidden = controls.hidden = true;
-  card.append(title, badge, outcome, reply, label, controls, feedback);
+  card.append(title, badge, outcome, reply, tipConfirmed, tipButton, label, controls, feedback);
   $('guestRequestCards').prepend(card);
   requestReceipts.set(id, receipt);
   if (requestReceipts.size > 12) removeReceipt(requestReceipts.values().next().value);
@@ -1775,6 +1810,10 @@ function renderRequestReceipt(receipt, result) {
   title.textContent = (scope === 'birthday' ? '🎂 ' : '🎵 ') + result.title;
   requestBadge(result.status, scope, badge);
   outcome.textContent = result.message;
+  receipt.tipCheckout = result.tipCheckout || '';
+  receipt.tipButton.hidden = !receipt.tipCheckout;
+  receipt.tipConfirmed.hidden = !(result.tipCents > 0);
+  receipt.tipConfirmed.textContent = result.tipCents > 0 ? new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(result.tipCents / 100) + ' tip confirmed' : '';
   reply.textContent = result.djReply ? 'DJ reply · ' + result.djReply : '';
   reply.hidden = !result.djReply;
   label.hidden = controls.hidden = !result.replyOpen;
@@ -2108,6 +2147,7 @@ function renderPaymentButtons(dj) {
   function appendPaymentTile(link, label, brand, opensInNewTab) {
     const anchor = document.createElement('a');
     anchor.href = link;
+    if (!opensInNewTab && stripeTipLink(link)) anchor.dataset.stripeBase = link;
     anchor.referrerPolicy='no-referrer';
     anchor.rel='noopener noreferrer';
     if(opensInNewTab)anchor.target='_blank';
@@ -2131,6 +2171,7 @@ function renderPaymentButtons(dj) {
     const brand = paymentBrand(link);
     appendPaymentTile(link,names[brand]||(brand==='link'?'External payment link · '+new URL(link).hostname:label),brand,true);
   }
+  applyRequestTipLinks();
 }
 const fields = {
   realName: 'Real name (optional, public)', city: 'City / Hometown', headline: 'Artist title or tagline', instagram: 'Instagram', tiktok: 'TikTok',
@@ -3011,7 +3052,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=tip-ledger-reply-v1" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=requestdrop-domain-v4" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=tip-ledger-reply-v1" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>
