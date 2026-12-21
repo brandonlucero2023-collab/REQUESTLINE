@@ -27,7 +27,7 @@ function profileFields(input) {
   if (!name || email===null || site===null || social===null || (phone && !/^[+0-9(). -]{3,40}$/.test(phone))) return null;
   return {name, headline, bio, phone, email, website:site, social, ownerName:clean(input.ownerName,100), city:clean(input.city,80)};
 }
-const publicCard = card => ({slug:card.slug,...card.profile,listed:card.listed===true});
+const publicCard = card => ({slug:card.slug,...card.profile,listed:card.listed===true,...(card.photo && card.photoVersion ? {photoUrl:'/api/business-card/photo/'+encodeURIComponent(card.slug)+'/'+card.photoVersion+'.jpg'} : {})});
 const escapeVCF = value => String(value || '').replace(/\\/g,'\\\\').replace(/\r?\n|\r/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
 const cardUrl = (origin,slug) => new URL('/business-card?card='+encodeURIComponent(slug),origin).href;
 async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,qrBuffer}) {
@@ -47,6 +47,14 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     }).filter(c=>words.every(word=>Object.values(c).join(' ').toLowerCase().includes(word)))
       .sort((a,b)=>a.name.localeCompare(b.name)||a.slug.localeCompare(b.slug));
     return send(res,200,{cards:matches.slice(offset,offset+50),next:offset+50<matches.length?offset+50:null});
+  }
+  const photoRoute=/^\/api\/business-card\/photo\/([a-z0-9-]{3,35})\/([a-f0-9]{24})\.jpg$/.exec(p);
+  if(method==='GET' && photoRoute){
+    const card=cards.find(c=>c.slug===photoRoute[1] && c.photoVersion===photoRoute[2]);
+    if(!card?.photo)return send(res,404,{error:'Business card photo not found.'});
+    const image=Buffer.from(card.photo,'base64');
+    res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':image.length,'Cache-Control':'private, no-cache','X-Content-Type-Options':'nosniff'});
+    return res.end(image);
   }
   const route = /^\/api\/business-card\/(card|qr|contact)\/([a-z0-9-]{3,35})$/.exec(p);
   if (method==='GET' && route) {
@@ -103,7 +111,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     await write(card);limiter.clear(key);
     return send(res,200,{token:card.token,card:publicCard(card)});
   }
-  if(p===prefix+'me' || p===prefix+'logout' || p===prefix+'sign-in-email'){
+  if(p===prefix+'me' || p===prefix+'me/photo' || p===prefix+'logout' || p===prefix+'sign-in-email'){
     const token=bearerToken(req.headers.authorization), current=token && cards.find(c=>c.token===token);
     if(!current)return send(res,401,{error:'Sign in required.'});
     if(method==='GET' && p===prefix+'me')return send(res,200,{card:publicCard(current),loginEmail:current.loginEmail||''});
@@ -112,6 +120,24 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
       if(!email||typeof input?.password!=='string'||input.password.length>128||!verifyPassword(current,input.password))return send(res,400,{error:'Enter a valid email and your current password.'});
       if(emailInUse(state,email,current))return send(res,409,{error:'This email is already registered.'});
       await write({...current,loginEmail:email});return send(res,200,{loginEmail:email});
+    }
+    if(method==='PATCH' && p===prefix+'me/photo'){
+      const input=await body(req,220000);
+      if(input?.expectedCardSlug!==current.slug)return send(res,403,{error:'You can only edit your own business card.'});
+      const card={...current};
+      if(input.photo===null){
+        delete card.photo;
+        delete card.photoVersion;
+      }else{
+        const data=input.photo;
+        if(typeof data!=='string'||data.length>200000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))return send(res,400,{error:'Choose a JPEG photo up to 150 KB.'});
+        const image=Buffer.from(data,'base64');
+        if(image.length<5||image.length>150000||image[0]!==0xff||image[1]!==0xd8||image.at(-2)!==0xff||image.at(-1)!==0xd9)return send(res,400,{error:'Invalid JPEG image.'});
+        card.photo=data;
+        card.photoVersion=crypto.createHash('sha256').update(image).digest('hex').slice(0,24);
+      }
+      await write(card);
+      return send(res,200,{card:publicCard(card)});
     }
     if(method==='PATCH' && p===prefix+'me'){
       const input=await body(req);
