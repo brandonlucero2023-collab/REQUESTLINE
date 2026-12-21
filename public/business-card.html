@@ -20,7 +20,7 @@
 </section>
 <section class="panel" id="editor" hidden>
 <div class="section-title"><h2>Your business card</h2><button type="button" class="text-button" id="signOut">Sign out</button></div>
-<p>Only add contact information and links you want people to see publicly.</p>
+<p>Only add contact information and links you want people to see publicly.</p><a id="returnToPublicCard" class="text-button">View my public card</a>
 <div id="recoveryNotice" hidden><h2>Save your private recovery code</h2><p>Keep this somewhere safe. It is shown only now and can reset your password if you forget it.</p><div class="code" id="newRecoveryCode"></div><button class="secondary" type="button" id="copyRecovery">Copy recovery code</button><button class="text-button" type="button" id="dismissRecovery">I saved it</button></div>
 <details id="privateEmailSettings" style="margin:14px 0"><summary style="cursor:pointer;font-weight:700">Private sign-in email</summary><p class="help">This email is for signing in, not your public card. Enter your password to add or change it.</p><form id="privateEmailForm"><label for="privateEmail">Email address</label><input id="privateEmail" type="email" autocomplete="email" required maxlength="254"><label for="privatePassword">Current password</label><input id="privatePassword" type="password" autocomplete="current-password" required maxlength="128"><button class="secondary" type="submit">Save sign-in email</button><p id="privateEmailStatus" class="feedback" role="status"></p></form></details>
 <form id="profileForm">
@@ -43,6 +43,7 @@
 </section>
 <section class="panel public" id="public" hidden>
 <div class="initial" id="initial" aria-hidden="true"></div><h1 id="publicName"></h1><p id="publicHeadline" hidden></p><p id="publicLocation" hidden></p><p id="publicBio" hidden></p>
+<button type="button" class="secondary" id="publicEditCard" hidden>✎ Edit my business card</button>
 <div id="publicLinks"></div>
 <a class="button" id="saveContact">Save contact</a><img class="qr" id="publicQr" alt="Scan to open this business card"><button class="secondary" id="publicShare">Share this card</button><p id="publicFeedback" class="feedback" role="status"></p>
 <a href="/?view=account&amp;mode=signup&amp;type=business">Create your own digital business card</a>
@@ -82,7 +83,7 @@ function renderEditor(card,code){
   for(const field of profileKeys)$(field).value=card[field]||'';$('listed').checked=card.listed===true;
   $('ownerQr').src=qrPath(card.slug);$('downloadQR').href=qrPath(card.slug);
   $('ownerLink').href=cardPath(card.slug);$('ownerLink').textContent=new URL(cardPath(card.slug),location.origin).href;
-  $('preview').href=cardPath(card.slug);
+  $('preview').href=cardPath(card.slug);$('returnToPublicCard').href=cardPath(card.slug);
   $('recoveryNotice').hidden=!code;$('newRecoveryCode').textContent=code||'';
 }
 async function copy(value,status){try{await navigator.clipboard.writeText(value);$(status).textContent='Copied.';}catch{prompt('Copy this text:',value);}}
@@ -103,7 +104,7 @@ $('authForm').onsubmit=async event=>{
 };
 $('profileForm').onsubmit=async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;$('editorFeedback').textContent='';
-  try{const result=await request('me','PATCH',{...Object.fromEntries(profileKeys.map(k=>[k,$(k).value])),listed:$('listed').checked});
+  try{const result=await request('me','PATCH',{...Object.fromEntries(profileKeys.map(k=>[k,$(k).value])),listed:$('listed').checked,expectedCardSlug:current.slug});
     current=result.card;$('editorFeedback').textContent='Saved. Your public card is updated.';
   }catch(error){$('editorFeedback').textContent=error.message;}finally{button.disabled=false;}
 };
@@ -112,8 +113,8 @@ $('copyRecovery').onclick=async()=>{await copy($('newRecoveryCode').textContent,
 $('dismissRecovery').onclick=()=>{$('recoveryNotice').hidden=true;$('newRecoveryCode').textContent='';};
 $('share').onclick=()=>shareCard('shareFeedback');$('publicShare').onclick=()=>shareCard('publicFeedback');
 function addLink(label,url){const a=document.createElement('a');a.className='button secondary';a.textContent=label;a.href=url;if(/^https?:/.test(url)){a.target='_blank';a.rel='noopener noreferrer';}$('publicLinks').append(a);}
-function renderPublic(card){
-  current=card;show('public');$('publicName').textContent=card.name;$('initial').textContent=card.name.trim().charAt(0).toUpperCase();
+function renderPublic(card,canEdit=false){
+  current=card;show('public');$('publicEditCard').hidden=!(token && canEdit===true);$('publicName').textContent=card.name;$('initial').textContent=card.name.trim().charAt(0).toUpperCase();
   $('publicHeadline').textContent=card.headline;$('publicHeadline').hidden=!card.headline;
   $('publicLocation').textContent=[card.ownerName,card.city].filter(Boolean).join(' · ');$('publicLocation').hidden=!$('publicLocation').textContent;
   $('publicBio').textContent=card.bio;$('publicBio').hidden=!card.bio;
@@ -123,6 +124,32 @@ function renderPublic(card){
   for(const [label,value] of [['Visit website',card.website],['Social profile',card.social]]){if(value){try{const u=new URL(value);if(['http:','https:'].includes(u.protocol))addLink(label,u.href);}catch{}}}
   $('saveContact').href=prefix+'contact/'+encodeURIComponent(card.slug);$('publicQr').src=qrPath(card.slug);
 }
+$('publicEditCard').onclick=async()=>{
+  const button=$('publicEditCard'), slug=current?.slug, checkedToken=token;
+  if(button.hidden||!checkedToken||!slug)return;
+  button.disabled=true;
+  try{
+    const result=await request('me');
+    if(token!==checkedToken||result.card?.slug!==slug||current?.slug!==slug){button.hidden=true;return;}
+    renderEditor(result.card);$('privateEmail').value=result.loginEmail||'';
+  }catch(error){
+    button.hidden=true;$('publicFeedback').textContent=error.status===401?'Please sign in again to edit your card.':'Could not verify ownership. Refresh to try again.';
+  }finally{button.disabled=false;}
+};
+async function refreshPublicCardOwner(){
+  if($('public').hidden||!current?.slug||!token)return;
+  const checkedToken=token,slug=current.slug;
+  try{
+    const result=await request('card/'+encodeURIComponent(slug));
+    if(token===checkedToken&&current?.slug===slug&&!$('public').hidden)$('publicEditCard').hidden=result.canEdit!==true;
+  }catch{if(token===checkedToken)$('publicEditCard').hidden=true;}
+}
+window.addEventListener('storage',event=>{
+  if(event.key===key&&event.oldValue===token&&event.newValue!==token){token='';$('publicEditCard').hidden=true;if(!$('editor').hidden)location.replace('/?view=account');}
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)void refreshPublicCardOwner();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshPublicCardOwner();});
+setInterval(refreshPublicCardOwner,15000);
 $('privateEmailForm').onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true;
  try{const r=await request('sign-in-email','POST',{email:$('privateEmail').value,password:$('privatePassword').value});$('privateEmail').value=r.loginEmail;$('privatePassword').value='';$('privateEmailStatus').textContent='Sign-in email saved.';}
@@ -151,7 +178,7 @@ $('directoryForm').onsubmit=e=>{e.preventDefault();loadDirectory();};
 $('directoryMore').onclick=()=>loadDirectory(true);
 (async()=>{
   const slug=params.get('card');
-  if(slug){try{const result=await request('card/'+encodeURIComponent(slug));renderPublic(result.card);}catch{$('loadingText').textContent='This business card could not be found.';}return;}
+  if(slug){try{const result=await request('card/'+encodeURIComponent(slug));renderPublic(result.card,result.canEdit);}catch{$('loadingText').textContent='This business card could not be found.';}return;}
   if(params.get('mode')==='directory'){show('directory');await loadDirectory();return;}
   if(token){try{const r=await request('me');let code;try{code=sessionStorage.getItem('rd_business_recovery_once');sessionStorage.removeItem('rd_business_recovery_once');}catch{}renderEditor(r.card,code);$('privateEmail').value=r.loginEmail||'';return;}catch(error){if(error.status===401)session('');else{$('loadingText').textContent='Could not reconnect. Refresh to try again.';return;}}}
   if(params.get('mode')==='recover'){authMode('recover');return;}
