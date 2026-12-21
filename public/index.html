@@ -383,6 +383,12 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #homeMenu .rd-nav-account a{min-height:48px}
 #openHomeMenu{border-color:#8964a1;background:linear-gradient(145deg,#352047,#1b1224);box-shadow:inset 0 1px 0 #ffffff19,0 3px 12px #0004}
 .dj-queue-tip{display:inline-flex;align-items:center;width:fit-content;margin:6px 0 2px;padding:4px 9px;border:1px solid #4d9f70;border-radius:999px;background:#173827;color:#b3f6c5;font-size:12px;font-weight:800;line-height:1.5}
+#guest .rd-owner-edit{display:inline-flex;align-items:center;justify-content:center;min-height:40px;gap:6px;padding:8px 13px;margin:6px 0 8px;border-radius:11px;background:#30203d;border:1px solid #9a6bb6;color:#f2d9ff;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+#guest .rd-owner-edit[hidden]{display:none!important}
+#guestEditProfileDialog{max-height:85dvh;overflow-y:auto;overscroll-behavior:contain}
+#guestEditProfileDialog label{display:block;margin:12px 0 5px}
+#guestEditProfileDialog input,#guestEditProfileDialog textarea{width:100%;min-height:44px}
+#guestProfileEditStatus:empty{display:none}
 #venueQrViewfinder{position:relative;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:4/3;max-height:48vh;background:#0b0810;border:1px solid #75548d;border-radius:16px;margin:12px 0}
 #venueQrViewfinder #venueQrVideo{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}
 #venueQrViewfinder #venueQrVideo[hidden]{display:none}
@@ -935,6 +941,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
         <p id="guestRealName" class="guest-real-name hidden"></p>
         <p id="guestArtistTitle" class="guest-artist-title hidden"></p>
         <p id="guestCity" class="guest-headline hidden"></p><p id="guestAvailabilityBadge" style="font-size:12px;font-weight:600;margin:6px 0" role="status"></p>
+        <button type="button" id="guestEditProfile" class="rd-owner-edit" aria-haspopup="dialog" aria-controls="guestEditProfileDialog" hidden>✎ Edit my profile</button>
         <button type="button" id="favoriteGuestDJ" class="guest-favorite-toggle" aria-pressed="false" aria-describedby="guestFollowNote" hidden>♡ Follow DJ</button>
         <p id="guestFollowNote" class="small" style="margin:2px 0 4px" hidden>Follow for their next public set and request alerts.</p>
         <a id="guestFavoriteShortcut" class="small" href="/#guestFavorites" hidden>Following &amp; alerts</a>
@@ -993,6 +1000,16 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section id="publicSchedule" class="public-schedule" hidden><h3>Upcoming appearances</h3><div id="publicScheduleList"></div></section>
   </div>
 </section>
+<dialog id="guestEditProfileDialog" class="guest-tip-dialog rd-profile-editor" aria-labelledby="guestEditProfileTitle">
+  <form method="dialog" class="tip-close-form"><button type="submit" aria-label="Close profile editor">×</button></form>
+  <h2 id="guestEditProfileTitle">Edit my profile</h2>
+  <p>Update the public details guests see on your DJ request page.</p>
+  <form id="guestProfileEditForm">
+    <div id="guestProfileEditFields"></div>
+    <button class="primary" type="submit" id="guestProfileEditSave">Save profile</button>
+    <p id="guestProfileEditStatus" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
 <dialog id="tipDialog" class="guest-tip-dialog" aria-labelledby="tipTitle" aria-describedby="tipHelp selectedTipHelp">
   <form method="dialog" class="tip-close-form">
     <button type="submit" aria-label="Close tip options" autofocus>×</button>
@@ -1362,7 +1379,7 @@ async function refreshQRScans() {
     qrScansLoading = false;
   }
 }
-async function refreshGuest(){try{let x=await api('/api/dj/'+encodeURIComponent(guestSlug));renderGuestIdentity(x.dj);renderGuestAvailability(x.dj);renderPublic(x.dj);renderTrackCard($('guestNow'), x.dj.nowPlaying, 'Waiting for the DJ’s next track');renderPaymentButtons(x.dj);alignGuestAction();$('sendSong').disabled=!x.dj.requestsOpen||songSending;setRequestSmsAvailability(x.smsAvailable);guestRequestsOpen=x.dj.requestsOpen;$('sendBirthday').disabled=!guestRequestsOpen||birthdaySending}catch(e){msg(e.message)}}
+async function refreshGuest(){const requestSession=session;try{let x=await api('/api/dj/'+encodeURIComponent(guestSlug));setGuestProfileOwner(x.dj,x.canEdit,requestSession);renderGuestIdentity(x.dj);renderGuestAvailability(x.dj);renderPublic(x.dj);renderTrackCard($('guestNow'), x.dj.nowPlaying, 'Waiting for the DJ’s next track');renderPaymentButtons(x.dj);alignGuestAction();$('sendSong').disabled=!x.dj.requestsOpen||songSending;setRequestSmsAvailability(x.smsAvailable);guestRequestsOpen=x.dj.requestsOpen;$('sendBirthday').disabled=!guestRequestsOpen||birthdaySending}catch(e){setGuestProfileOwner(null,false,requestSession);renderGuestPhotoEdit();msg(e.message)}}
 $('requestForm').onsubmit = event => {
   event.preventDefault();
   if (!guestRequestsOpen || songSending) return;
@@ -2535,7 +2552,6 @@ if (guestSlug) {
 let activeGuestProfile;
 let guestPhotoOwnerId = null;
 let guestPhotoOwnerToken = null;
-let guestPhotoOwnerCheck = null;
 let guestPhotoSaving = false;
 
 function ownsGuestPhoto() {
@@ -2548,6 +2564,8 @@ function renderGuestPhotoEdit() {
   const image = $('guestPhoto');
   const button = $('guestPhotoEdit');
   button.hidden = !owner;
+  $('guestEditProfile').hidden = !owner;
+  if (!owner && $('guestEditProfileDialog').open) $('guestEditProfileDialog').close();
   $('guestInstallOwner').hidden = !owner;
   button.disabled = guestPhotoSaving;
   image.classList.toggle('is-owner-editable', owner && !guestPhotoSaving);
@@ -2563,23 +2581,83 @@ function renderGuestPhotoEdit() {
   button.setAttribute('aria-busy', String(guestPhotoSaving));
 }
 
-function verifyGuestPhotoOwner() {
-  if (!guestSlug || !session || guestPhotoOwnerCheck === session) return;
-  const token = session;
-  guestPhotoOwnerCheck = token;
-  api('/api/me').then(result => {
-    if (session !== token) return;
-    guestPhotoOwnerToken = token;
-    guestPhotoOwnerId = result.dj?.id || null;
-    renderGuestPhotoEdit();
-  }).catch(error => {
-    if (session !== token) return;
-    guestPhotoOwnerId = null;
-    guestPhotoOwnerToken = null;
-    if (error.message !== 'Sign in required') guestPhotoOwnerCheck = null;
-    renderGuestPhotoEdit();
-  });
+function setGuestProfileOwner(dj, canEdit, requestSession) {
+  if (requestSession !== session) return;
+  const verified = Boolean(requestSession && canEdit === true && dj?.id);
+  guestPhotoOwnerToken = verified ? requestSession : null;
+  guestPhotoOwnerId = verified ? dj.id : null;
 }
+
+let guestProfileEditTarget = null;
+$('guestEditProfile').addEventListener('click', async () => {
+  if (!ownsGuestPhoto()) return;
+  const token = session, id = activeGuestProfile.id;
+  const edit = $('guestEditProfile');
+  edit.disabled = true;
+  try {
+    const result = await api('/api/dj/' + encodeURIComponent(guestSlug));
+    setGuestProfileOwner(result.dj, result.canEdit, token);
+    if (!ownsGuestPhoto() || result.dj.id !== id || session !== token) {
+      renderGuestPhotoEdit();
+      return;
+    }
+    guestProfileEditTarget = {id, token, initial:result.dj};
+    const box = $('guestProfileEditFields');
+    box.replaceChildren();
+    const values = {name:result.dj.name, ...result.dj.profile};
+    for (const [key,label] of [['name','DJ name'], ...Object.entries(fields)]) {
+      const field = document.createElement(key === 'bio' ? 'textarea' : 'input');
+      field.id = 'guestEdit_' + key;
+      field.value = values[key] || '';
+      field.maxLength = key === 'name' ? 70 : ['realName','city'].includes(key) ? 80 : key === 'bio' ? 500 : 160;
+      field.required = key === 'name';
+      if (key === 'bio') field.rows = 3;
+      if (key === 'email') field.type = 'email';
+      else if (key === 'phone') field.type = 'tel';
+      else if (Object.hasOwn(socialPlatforms,key) || key === 'website') {field.type='url';field.placeholder='https://';}
+      const title = document.createElement('label');
+      title.htmlFor = field.id;
+      title.textContent = label;
+      box.append(title, key === 'city' ? attachProfileCitySuggestions(field) : field);
+    }
+    $('guestProfileEditStatus').textContent = '';
+    $('guestEditProfileDialog').showModal();
+  } catch {
+    setGuestProfileOwner(null,false,token);
+    renderGuestPhotoEdit();
+  } finally {edit.disabled = false;}
+});
+$('guestProfileEditForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const target = guestProfileEditTarget;
+  if (!target || !ownsGuestPhoto() || target.id !== activeGuestProfile.id || target.token !== session) return;
+  const button = $('guestProfileEditSave'), status = $('guestProfileEditStatus');
+  const values = Object.fromEntries(Object.keys(fields).map(key => [key,$('guestEdit_'+key).value.trim()]));
+  const name = $('guestEdit_name').value.trim();
+  // Send only changed details so concurrent edits to untouched fields are preserved.
+  const profile = Object.fromEntries(Object.entries(values).filter(([key,value]) => value !== (target.initial.profile?.[key] || '')));
+  const changes = {expectedProfileId:target.id,...(name !== target.initial.name ? {name} : {}),profile};
+  button.disabled = true;
+  status.textContent = 'Saving…';
+  try {
+    const result = await api('/api/me','PATCH',changes);
+    if (session !== target.token || result.dj?.id !== target.id) throw new Error('You can only edit your own DJ profile.');
+    guestProfileEditTarget = {...target,initial:result.dj};
+    renderGuestIdentity(result.dj);
+    renderPublic(result.dj);
+    status.textContent = 'Saved. Your public profile is updated.';
+  } catch(error) {
+    status.textContent = error.message;
+    if (error.message === 'Sign in required' || error.message === 'You can only edit your own DJ profile.') {
+      setGuestProfileOwner(null,false,target.token);
+      renderGuestPhotoEdit();
+    }
+  } finally {button.disabled = false;}
+});
+$('guestEditProfileDialog').addEventListener('close', () => {
+  guestProfileEditTarget = null;
+  $('guestProfileEditFields').replaceChildren();
+});
 
 function chooseGuestProfilePhoto() {
   if (ownsGuestPhoto() && !guestPhotoSaving) $('guestPhotoFile').click();
@@ -2606,7 +2684,7 @@ $('guestPhotoFile').addEventListener('change', async event => {
       throw new Error('You can only edit your own DJ profile.');
     }
     status.textContent = 'Saving image…';
-    const result = await api('/api/me', 'PATCH', {photo});
+    const result = await api('/api/me', 'PATCH', {photo, expectedProfileId:targetId});
     if (result.dj?.id !== targetId || !result.dj.photoUrl) throw new Error('Photo was not saved. Please try again.');
     renderGuestIdentity(result.dj);
     renderPublic(result.dj);
@@ -2642,7 +2720,6 @@ function renderGuestIdentity(dj) {
   $('guestCity').classList.toggle('hidden', !city);
   renderProfilePhoto($('guestPhoto'), dj.photoUrl);
   renderGuestPhotoEdit();
-  verifyGuestPhotoOwner();
   if (nameChanged) fitGuestName(title, guestNameMeasure);
   renderProfilePhoto($('guestQrCover'), dj.photoUrl);
   const qrImage = $('guestQrImage');
