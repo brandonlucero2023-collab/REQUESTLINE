@@ -852,6 +852,14 @@ async function loadGuestDJs() {
   if (djCatalog) {
     document.title = 'Find a DJ | REQUESTDROP';
     element('guestDJTitle').textContent = 'Find a DJ';
+  } else {
+    const roster = element('guestDJDirectory');
+    roster.classList.add('rd-request-roster');
+    const heading = document.createElement('h2');
+    heading.id = 'guestDJTitle';
+    heading.textContent = 'DJ roster';
+    element('guestDJTitle').replaceWith(heading);
+    element('venueSearchGuide').before(roster);
   }
   feedback.textContent = 'Loading DJs…';
   try {
@@ -859,26 +867,37 @@ async function loadGuestDJs() {
     const filter = element('djCatalogFilter');
     const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
     function render() {
-      const terms = djCatalog ? fold(filter.value).trim().replace(/^@/, '').split(/\s+/).filter(Boolean) : [];
+      const terms = fold(filter.value).trim().replace(/^@/, '').split(/\s+/).filter(Boolean);
       const matches = djs.filter(dj => terms.every(term => fold(dj.name + ' ' + dj.slug).includes(term)));
       list.replaceChildren();
       for (const dj of matches) {
         const row = document.createElement('li');
         const link = document.createElement('a');
         link.href = guestDJUrl(dj.slug);
-        addText(link, 'strong', dj.name);
-        addText(link, 'span', '@' + dj.slug);
-        if (!dj.requestsOpen) addText(link, 'span', 'Requests closed');
+        if (djCatalog) {
+          addText(link, 'strong', dj.name);
+          addText(link, 'span', '@' + dj.slug);
+          if (!dj.requestsOpen) addText(link, 'span', 'Requests closed');
+        } else {
+          const identity = addText(link, 'div', '');
+          identity.className = 'rd-dj-identity';
+          addText(identity, 'strong', dj.name);
+          addText(identity, 'span', '@' + dj.slug);
+          const state = addText(link, 'span', dj.requestsOpen ? 'Taking requests' : 'Requests closed');
+          state.className = 'rd-dj-state';
+          state.dataset.open = String(Boolean(dj.requestsOpen));
+          const arrow = addText(link, 'span', '›');
+          arrow.className = 'rd-dj-arrow';
+          arrow.setAttribute('aria-hidden', 'true');
+        }
         row.append(link);
         list.append(row);
       }
       list.hidden = !matches.length;
       feedback.textContent = matches.length ? '' : djs.length ? 'No DJs match your search.' : 'No DJs have signed up yet.';
     }
-    if (djCatalog) {
-      element('djCatalogSearch').hidden = false;
-      filter.addEventListener('input', render);
-    }
+    element('djCatalogSearch').hidden = false;
+    filter.addEventListener('input', render);
     render();
   } catch {
     feedback.textContent = 'Could not load DJs. Refresh to try again.';
@@ -892,6 +911,7 @@ async function openDirectory() {
       ? 'Request a Song / Birthday Shout-Out'
       : guestActions[guestAction][0];
     element('venueQrPrompt').hidden = false;
+    void loadGuestDJs();
   }
   await loadDirectory();
   if (preselectedVenue) selectVenue(preselectedVenue);
