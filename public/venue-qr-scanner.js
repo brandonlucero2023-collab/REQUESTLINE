@@ -4,6 +4,12 @@
   const dialog = document.getElementById('venueQrScanner');
   const video = document.getElementById('venueQrVideo');
   const status = document.getElementById('venueQrStatus');
+  const viewfinder = document.getElementById('venueQrViewfinder');
+  const viewLabel = document.getElementById('venueQrViewLabel');
+  function cameraState(state, label) {
+    if (viewfinder) viewfinder.dataset.state = state;
+    if (viewLabel) viewLabel.textContent = label;
+  }
   const photo = document.getElementById('venueQrPhoto');
   const retry = document.getElementById('venueQrRetry');
   if (!triggers.length || !dialog || !video || !status) return;
@@ -42,6 +48,7 @@
     camera = null;
     video.srcObject = null;
     video.hidden = true;
+    cameraState('idle', 'Camera preview');
   }
   function loadDecoder() {
     if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
@@ -69,6 +76,7 @@
     captured = true;
     status.textContent = 'QR code captured! Opening profile…';
     stopCamera();
+    cameraState('captured', 'QR code detected');
     location.assign(new URL(target,'https://requestdrop.us').href);
     return true;
   }
@@ -100,6 +108,7 @@
     } catch {
       if (version !== attempt || !dialog.open) return;
       stopCamera();
+      cameraState('error', 'Use a QR photo');
       status.textContent = 'Live scanning is unavailable. Choose a photo of the QR code below.';
       return;
     }
@@ -109,6 +118,7 @@
     stopCamera();
     captured = false;
     const version = attempt;
+    cameraState('loading', 'Waiting for camera…');
     status.textContent = 'Allow camera access, then hold a QR code in view.';
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable');
@@ -117,15 +127,20 @@
       camera = stream;
       video.muted = true;
       video.playsInline = true;
+      video.setAttribute('playsinline', '');
+      video.setAttribute('autoplay', '');
+      video.setAttribute('muted', '');
       video.srcObject = stream;
       video.hidden = false;
       await video.play();
       if (version !== attempt || !dialog.open) return;
+      cameraState('scanning', 'Scanning…');
       status.textContent = 'Center the QR code in the camera. It will open automatically.';
       scan(version);
     } catch {
       if (version !== attempt || !dialog.open) return;
       stopCamera();
+      cameraState('error', 'Camera unavailable');
       status.textContent = 'Camera access is unavailable. Allow camera access in your browser or choose a QR photo below.';
     }
   }
@@ -135,6 +150,8 @@
     if (dialog.open) return;
     action = event.currentTarget.dataset.scanAction || pageAction || 'profile';
     if (!['request','birthday','profile'].includes(action)) action = 'profile';
+    const menu = document.getElementById('homeMenu');
+    if (menu?.open) menu.close();
     dialog.showModal();
     await startCamera();
   }
@@ -145,6 +162,7 @@
     stopCamera();
     captured = false;
     const version = attempt;
+    cameraState('loading', 'Reading QR photo…');
     status.textContent = 'Reading your QR photo…';
     let objectUrl;
     try {
@@ -155,6 +173,7 @@
       await image.decode();
       const value = await decode(image,image.naturalWidth,image.naturalHeight,1800);
       if (version !== attempt || !dialog.open) return;
+      cameraState('idle', 'Photo scan complete');
       if (!value) status.textContent = 'No QR code found. Try a clearer photo or restart the camera.';
       else accept(value);
     } catch {
@@ -168,3 +187,4 @@
   dialog.addEventListener('close',stopCamera);
   window.addEventListener('pagehide',stopCamera);
 })();
+

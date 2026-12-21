@@ -152,6 +152,24 @@ function publicTipLinks(d){
   if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
   return links;
 }
+function trackedRequestTipLink(d) {
+  const wallet = stripeCheckoutKey(publicTipLinks(d).wallet);
+  if (!wallet) return '';
+  if (stripeTips.connectEnabled && d.stripeConnectReady && wallet === stripeCheckoutKey(d.stripeConnectTipLink)) return wallet;
+  if (stripeTips.enabled && legacyTipDJ()?.id === d.id && wallet === stripeCheckoutKey(process.env.REQUESTLINE_STRIPE_TIP_URL)) return wallet;
+  return '';
+}
+function requestCheckout(request, dj) {
+  const link = dj && trackedRequestTipLink(dj);
+  if (!link || !request.tipReference) return '';
+  const url = new URL(link);
+  url.searchParams.set('client_reference_id', request.tipReference);
+  return url.href;
+}
+function guestReceipt(request) {
+  return {...guestOutcome(request), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
+    tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
+}
 function checkedManualPayment(value,d,key){
   if(!value)return {link:''};
   const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
@@ -357,8 +375,12 @@ async function showMapVenue(placeId, res) {
 
 let queue=Promise.resolve();
 function djRequestActivity(djId) {
+  const totals = stripeTips.requestTipTotals(db, djId);
   const requests = db.requests.filter(request => request.djId === djId)
-    .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
+    .sort((a, b) => b.created - a.created).map(request => {
+      const {tipReference, ...safe} = excludeSmsDetails(request);
+      return {...safe, tipCents: totals.get(request.id) || 0};
+    });
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   return {
     requests,
@@ -443,7 +465,8 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     dj = legacyTipDJ();
     if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   }
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now()}]};
+  const requestId = stripeTips.linkedRequestId(db, dj.id, tip.reference);
+  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]};
   await save(nextState);
   db = nextState;
   void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
@@ -734,7 +757,7 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   // The random receipt ID grants access to just this request.
   const request = db.requests.find(item => item.id === receiptId);
   if (!request) return send(res, 404, {error: 'Request not found'});
-  if (method === 'GET') return send(res, 200, guestOutcome(request));
+  if (method === 'GET') return send(res, 200, guestReceipt(request));
 
   const {reaction} = await body(req);
   if (!guestReactions.includes(reaction)) return send(res, 400, {error: 'Choose an emoji reply.'});
@@ -743,7 +766,7 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
   await save(nextState);
   db = nextState;
-  return send(res, 200, guestOutcome(updated));
+  return send(res, 200, guestReceipt(updated));
 }
 if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
   const input = await body(req);
@@ -760,7 +783,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
+  const request = {id: token(), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
@@ -794,7 +817,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   notifyDJByText(dj, request.kind);
   void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
     .catch(() => console.warn('Could not send a DJ phone alert'));
-  return send(res, 200, {ok: true, id: request.id, smsRequested: Boolean(request.smsPhone)});
+  return send(res, 200, {ok: true, id: request.id, tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
