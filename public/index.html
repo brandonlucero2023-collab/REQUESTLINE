@@ -389,6 +389,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #guestEditProfileDialog label{display:block;margin:12px 0 5px}
 #guestEditProfileDialog input,#guestEditProfileDialog textarea{width:100%;min-height:44px}
 #guestProfileEditStatus:empty{display:none}
+.rd-dialog-photo{display:grid;gap:8px;margin:12px 0 16px;padding:12px;border:1px solid #6a477c;border-radius:14px}.rd-dialog-photo img{max-width:100%;max-height:170px;object-fit:contain;margin:0 auto;border-radius:12px}.rd-dialog-photo .btn{min-height:44px}.rd-dialog-photo p{margin:0}
 #venueQrViewfinder{position:relative;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:4/3;max-height:48vh;background:#0b0810;border:1px solid #75548d;border-radius:16px;margin:12px 0}
 #venueQrViewfinder #venueQrVideo{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}
 #venueQrViewfinder #venueQrVideo[hidden]{display:none}
@@ -1004,6 +1005,12 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <form method="dialog" class="tip-close-form"><button type="submit" aria-label="Close profile editor">×</button></form>
   <h2 id="guestEditProfileTitle">Edit my profile</h2>
   <p>Update the public details guests see on your DJ request page.</p>
+  <div class="rd-dialog-photo">
+    <img id="guestEditorPhoto" class="profile-photo-preview hidden" alt="Your DJ profile photo or logo">
+    <input type="file" id="guestEditorPhotoFile" accept="image/*" hidden>
+    <button type="button" class="btn" id="guestEditorPhotoChange">Add photo or logo</button>
+    <p class="small" id="guestEditorPhotoStatus" role="status" hidden></p>
+  </div>
   <form id="guestProfileEditForm">
     <div id="guestProfileEditFields"></div>
     <button class="primary" type="submit" id="guestProfileEditSave">Save profile</button>
@@ -2572,6 +2579,9 @@ function renderGuestPhotoEdit() {
   if (owner) image.title = 'Tap to change your profile photo';
   else image.removeAttribute('title');
   const hasPhoto = Boolean(activeGuestProfile?.photoUrl);
+  $('guestEditorPhotoChange').disabled = !owner || guestPhotoSaving;
+  $('guestEditorPhotoChange').textContent = guestPhotoSaving ? 'Saving photo…' : hasPhoto ? 'Change photo or logo' : 'Add photo or logo';
+  renderProfilePhoto($('guestEditorPhoto'), activeGuestProfile?.photoUrl);
   const frame = $('guestPhotoFrame');
   frame.hidden = !hasPhoto && !owner;
   frame.classList.toggle('is-empty', !hasPhoto && owner);
@@ -2621,6 +2631,8 @@ $('guestEditProfile').addEventListener('click', async () => {
       box.append(title, key === 'city' ? attachProfileCitySuggestions(field) : field);
     }
     $('guestProfileEditStatus').textContent = '';
+    $('guestEditorPhotoStatus').hidden = true;
+    renderGuestPhotoEdit();
     $('guestEditProfileDialog').showModal();
   } catch {
     setGuestProfileOwner(null,false,token);
@@ -2665,13 +2677,14 @@ function chooseGuestProfilePhoto() {
 
 $('guestPhoto').addEventListener('click', chooseGuestProfilePhoto);
 $('guestPhotoEdit').addEventListener('click', chooseGuestProfilePhoto);
-$('guestPhotoFile').addEventListener('change', async event => {
+$('guestEditorPhotoChange').addEventListener('click', () => {if (ownsGuestPhoto() && !guestPhotoSaving) $('guestEditorPhotoFile').click();});
+for (const fileId of ['guestPhotoFile','guestEditorPhotoFile']) $(fileId).addEventListener('change', async event => {
   const input = event.target;
   const file = input.files[0];
   if (!file || !ownsGuestPhoto() || guestPhotoSaving) { input.value = ''; return; }
   const targetId = activeGuestProfile.id;
   const token = session;
-  const status = $('guestPhotoStatus');
+  const status = $(input.id === 'guestEditorPhotoFile' ? 'guestEditorPhotoStatus' : 'guestPhotoStatus');
   guestPhotoSaving = true;
   renderGuestPhotoEdit();
   status.hidden = false;
