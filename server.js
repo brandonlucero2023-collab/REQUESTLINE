@@ -749,7 +749,7 @@ if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
@@ -966,6 +966,7 @@ if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
 }
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
+  if (updates.expectedProfileId !== undefined && updates.expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own DJ profile.'});
   const nextDJ = {...d};
 
   if (updates.slug !== undefined) {

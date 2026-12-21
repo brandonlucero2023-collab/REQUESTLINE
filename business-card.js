@@ -52,7 +52,10 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
   if (method==='GET' && route) {
     const card=cards.find(c=>c.slug===route[2]);
     if (!card) return send(res,404,{error:'Business card not found.'});
-    if (route[1]==='card') return send(res,200,{card:publicCard(card)});
+    if (route[1]==='card') {
+      const token=bearerToken(req.headers.authorization);
+      return send(res,200,{card:publicCard(card),canEdit:Boolean(token && token===card.token)});
+    }
     if (route[1]==='qr') {
       const png=await (qrBuffer || require('qrcode').toBuffer)(cardUrl(origin,card.slug),{width:400,margin:4,errorCorrectionLevel:'M'});
       res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=300','Content-Length':png.length});
@@ -111,7 +114,9 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
       await write({...current,loginEmail:email});return send(res,200,{loginEmail:email});
     }
     if(method==='PATCH' && p===prefix+'me'){
-      const input=await body(req), profile=profileFields(input || {});
+      const input=await body(req);
+      if(input?.expectedCardSlug!==undefined && input.expectedCardSlug!==current.slug)return send(res,403,{error:'You can only edit your own business card.'});
+      const profile=profileFields(input || {});
       if(!profile)return send(res,400,{error:'Check your name, phone number, public email and website links.'});
       const card={...current,profile,listed:typeof input.listed==="boolean"?input.listed:current.listed===true};await write(card);
       return send(res,200,{card:publicCard(card)});
