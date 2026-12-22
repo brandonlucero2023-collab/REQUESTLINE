@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const os=require('node:os');
+const net=require('node:net');
+const {once}=require('node:events');
+const {makePasswordHash}=require('../account-recovery');
+async function localPort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const port=s.address().port;await new Promise(r=>s.close(r));return port;}
+test('staged native DJ session preserves web access, scopes owner writes and logout',async t=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'rd-mobile-'));
+ const dataFile=path.join(dir,'state.json'), password='Synthetic-test-only-2026!', salt='c'.repeat(48);
+ const djA={id:'1'.repeat(48),slug:'dj-one',name:'DJ One',token:'a'.repeat(48),salt,passwordHash:makePasswordHash(salt,password),loginEmail:'dj-one@example.test',requestsOpen:true};
+ const djB={id:'2'.repeat(48),slug:'dj-two',name:'DJ Two',token:'b'.repeat(48),salt,passwordHash:makePasswordHash(salt,password),loginEmail:'dj-two@example.test',requestsOpen:true};
+ await fs.writeFile(dataFile,JSON.stringify({djs:[djA,djB],requests:[],bookings:[],announcements:[],defaultOnlineRolloutV1:true}));
+ const port=await localPort();
+ const child=spawn(process.execPath,[path.join(__dirname,'../server.js')],{env:{PATH:process.env.PATH,PORT:String(port),DATA_FILE:dataFile,REQUESTDROP_MOBILE_ENABLED:'true'},stdio:['ignore','pipe','pipe']});
+ t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit');}await fs.rm(dir,{recursive:true,force:true});});
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);child.stdout.on('data',b=>{if(String(b).includes('REQUESTDROP running')){clearTimeout(timer);resolve();}});child.once('exit',c=>{clearTimeout(timer);reject(Error('Server exited '+c));});});
+ async function api(p,method='GET',token,body){const r=await fetch('http://127.0.0.1:'+port+p,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json()};}
+ assert.equal((await api('/api/mobile/login','POST',null,{identifier:djA.loginEmail,password:'incorrect'})).status,401);
+ const login=await api('/api/mobile/login','POST',null,{identifier:djA.loginEmail,password});assert.equal(login.status,200);const token=login.body.token;
+ assert.equal((await api('/api/mobile/me','GET',token)).body.dj.id,djA.id);
+ assert.equal((await api('/api/me','GET',djA.token)).status,200);
+ assert.equal((await api('/api/me','GET',token)).status,403);
+ assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djB.id,profile:{bio:'bad'}})).status,403);
+ assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djA.id,profile:{bio:'native edit'}})).status,200);
+ const payload={song:'Synthetic song',artist:'Synthetic artist',clientRequestId:'f1d12345-aaaa-4f01-8bbb-123456789001'};const request=await api('/api/request/'+djA.slug,'POST',null,payload);
+ assert.equal(request.status,200);const requestId=request.body.id;
+ assert.equal((await api('/api/request/'+djA.slug,'POST',null,payload)).body.id,requestId);
+ assert.equal((await api('/api/request/'+djA.slug,'POST',null,{...payload,song:'Different'})).status,409);
+ const queue=(await api('/api/requests','GET',token)).body.requests;assert.equal(queue.length,1);assert.equal(queue[0].id,requestId);assert.equal(queue[0].mobileRequestKey,undefined);
+ assert.equal((await api('/api/requests/'+requestId,'PATCH',token,{status:'accepted'})).status,200);
+ assert.equal((await api('/api/request-status/'+requestId)).body.status,'accepted');
+ assert.equal((await api('/api/me/logout','POST',token)).status,403);
+ assert.equal((await api('/api/mobile/logout','POST',token)).status,200);
+ assert.equal((await api('/api/mobile/me','GET',token)).status,401);
+ assert.equal((await api('/api/me','GET',djA.token)).status,200);
+ assert.ok(!(await fs.readFile(dataFile,'utf8')).includes(token));
+});

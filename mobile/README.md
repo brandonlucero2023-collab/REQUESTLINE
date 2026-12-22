@@ -1,0 +1,39 @@
+# REQUESTDROP native application
+**Development branch; NOT release-approved.** Native React Native/Expo SDK 56, not a WebView. The existing website remains authoritative. The app consumes REQUESTDROP's existing API and the additive feature-gated native DJ sessions. The logo and icon are copied/derived from the website's current brand assets. Build configuration deliberately defaults to read-only; do not publish it.
+
+## Local development
+- Node 24; install root and mobile packages using npm ci.
+- In mobile, copy .env.example to .env.local and supply the HTTPS origin of an isolated staging instance. Enable EXPO_PUBLIC_MOBILE_WRITE_ENABLED only on a verified staging build. The server must set REQUESTDROP_MOBILE_ENABLED=true in staging for DJ sign-in.
+- Without an origin override, the app uses https://requestdrop.us for public read operations only. No production writes are performed automatically.
+- npm start from mobile; use an Android emulator/iOS simulator or compatible physical device. npm run check validates the SDK dependency matrix and exports both platform JS bundles; it does not produce a signed IPA/AAB.
+- Expo prebuild generates native projects; Android Studio/SDK 36+ and a Mac with Xcode 26.4+ are required to compile the actual iOS/Android binaries locally. Use EAS profiles only after project ownership and any cost are confirmed.
+- Do not directly install a development or signing profile into production. Do not set the write flag in EAS production until launch acceptance, code review and database backup.
+
+## Included implementation
+- Native stack navigation; exact existing logo, dark violet styling; Expo Camera QR scan with trusted-domain/path checks; haptics and OS sharing.
+- DJ and venue discovery; venue rosters, current/upcoming sets, native link to directions; read-only business directory and cards.
+- Public DJ profiles, status, recently reported Serato tracks, song/birthday submission and receipt status/emoji replies. Open screens refresh via the existing REST API; this is polling, not background push or WebSocket delivery.
+- Existing DJ email/password sign-in over HTTPS with independent hashed, expiring mobile device sessions, secure device keychain/keystore; no web token rotation. Password changes invalidate mobile sessions; mobile logout only revokes that session.
+- DJ queue moderation, preset replies, status control, owner-scoped card updates and verified versus manually entered tip history. The app never marks an unverified transfer as paid.
+- Request submissions carry a random idempotency key, and identical retries on the same form return the original receipt. HTTP calls time out after 15 seconds. No payment initiation, unverified native notification, account creation/deletion, or subscription fulfillment is advertised as working.
+
+## Launch checklist (blocking)
+- Secure, separate staging database and synthetic data; production backup + restore drill; no staging connections to production payment, SMS or user data. Current Render service is free, production auto-deploys main; do not point it to this branch.
+- Multi-session business accounts, signup/recovery, account deletion including associated data and necessary financial retention; report/block/moderation for user-generated requests and bios; server-side spam and abuse controls. Complete role-specific mobile parity.
+- Payment policy review for each storefront: optional DJ tips must not buy digital features/queue position, and 100% should go to recipient if relying on person-to-person gift exception. Do not enable external links or tip checkout until review. Digital DJ Pro and Event Pass features need the applicable StoreKit/Play Billing entitlement flows or an applicable reviewed exception. Never mark Zelle/Venmo/Cash App as verified without provider confirmation. Use sandbox-only payment credentials; existing server uses live Connect settings, so isolate before enabling.
+- APNs/FCM setup and native device token registry, event outbox, receipt verification, deep links to conversation, preferences/opt-out and physical tests for every event. Existing web push subscriptions remain separate.
+- Finish request inbox/history, full text messaging server moderation and preferences, owner photo upload, native QR sharing/downloading, contact saving, business owner editing, location permissions, venue roster registration/scheduling, kiosk provisioning and business management, now-playing connection heartbeat.
+- Add crash monitoring, durable request idempotency across app termination, session reauthentication UX, security review, accessibility and load/cross-device synchronization testing. Production single JSON state row and per-process serialization are not suitable for horizontal scaling without redesign.
+- Verify bundle/package identifiers with the owner and existing registrations. Associated domains and Digital Asset Links require signed app identifiers/fingerprints; existing web password association is not native app linkage.
+- App icon and splash configured; store screenshots must be captured from actual installed builds. Create reviewed privacy policy, terms, support URL, data safety labels, required reasons and permission disclosures, age rating & review account.
+- Signing: Apple Developer team and APNs keys, Google Play Console and FCM, app signing key managed securely, TestFlight/internal testing, AAB, distribution agreements. Confirm costs before account purchases or service creation.
+- Release gates: full parity matrix; staging E2E, live-like sandbox payment integration, notification delivery, camera, sign in/out, interruptions, access control, privacy, physical phones/tablets. Distribute only after checks pass.
+
+## Sources reviewed (2026-12-21)
+- https://developer.apple.com/app-store/review/guidelines/
+- https://developer.apple.com/support/upcoming-requirements/
+- https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/
+- https://support.google.com/googleplay/android-developer/answer/10281818
+- https://support.google.com/googleplay/android-developer/answer/11926878
+- https://support.google.com/googleplay/android-developer/answer/13327111
+- https://docs.expo.dev/versions/v56.0.0/

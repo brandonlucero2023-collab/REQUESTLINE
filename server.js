@@ -47,7 +47,10 @@ async function save(state=db){if(pool){await pool.query('UPDATE requestline_priv
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
-const auth=req=>{const t=bearerToken(req.headers.authorization);return t?db.djs.find(d=>d.token===t):undefined;};
+const {findMobileSession,issueMobileSession,revokeMobileSession}=require('./mobile-session');
+const mobileEnabled=()=>process.env.REQUESTDROP_MOBILE_ENABLED==='true';
+const mobileSession=req=>mobileEnabled()?findMobileSession(db,bearerToken(req.headers.authorization)):null;
+const auth=req=>{const t=bearerToken(req.headers.authorization);return t?(db.djs.find(d=>d.token===t)||mobileSession(req)?.dj):undefined;};
 
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
@@ -389,7 +392,7 @@ function djRequestActivity(djId) {
   for (const tip of db.manualTips || []) if (tip.djId === djId && tip.requestId) manualTotals.set(tip.requestId,(manualTotals.get(tip.requestId)||0)+tip.cents);
   const requests = db.requests.filter(request => request.djId === djId)
     .sort((a, b) => b.created - a.created).map(request => {
-      const {tipReference, ...safe} = excludeSmsDetails(request);
+      const {tipReference,mobileRequestKey,mobileRequestFingerprint, ...safe} = excludeSmsDetails(request);
       return {...safe, tipCents: totals.get(request.id) || 0, recordedTipCents: manualTotals.get(request.id) || 0};
     });
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
@@ -405,6 +408,16 @@ function djRequestActivity(djId) {
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+// Never allow a mobile session to revoke the existing web session or obtain the companion key.
+if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&method==='PATCH') ||
+ (p==='/api/requests'&&method==='GET') ||
+ (/^\/api\/requests\/[a-f0-9]{48}(?:\/quick-reply)?$/.test(p)&&method==='PATCH') ||
+ (p==='/api/djs'&&method==='GET') || (p.startsWith('/api/dj/')&&method==='GET') ||
+ (p.startsWith('/api/venues')&&method==='GET') ||
+ (/^\/api\/venues\/[a-f0-9]{48}\/roster$/.test(p)&&['POST','DELETE'].includes(method)) ||
+ (p==='/api/venue-sets'&&method==='GET')
+ )) return send(res,403,{error:'This operation is not available in the native DJ session.'});
+
 if(method==='GET' && p==='/business-card'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
   return fs.createReadStream(path.join(__dirname,'public','business-card.html')).pipe(res);
@@ -726,6 +739,31 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
+// Additive mobile DJ session routes. Disabled unless explicitly configured in staging.
+if(p.startsWith('/api/mobile/')){
+ if(!mobileEnabled())return send(res,503,{error:'Native DJ access is not enabled on this environment.'});
+ if(method==='POST'&&p==='/api/mobile/login'){
+   const input=await body(req,3000);
+   const identifier=typeof input?.identifier==='string'?input.identifier.trim().toLowerCase():'';
+   if(!identifier||identifier.length>254||typeof input.password!=='string'||input.password.length<1||input.password.length>128)return send(res,400,{error:'Enter your email and password.'});
+   const email=normalizeAccountEmail(identifier);
+   const dj=email?(findEmailAccount(db.djs,email)||db.djs.find(x=>!x.recoveryContacts?.email&&normalizeAccountEmail(x.loginEmail)===email)):findByHandle(db.djs,identifier);
+   // Share the existing DJ login limiter across the two endpoints.
+   const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
+   if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
+   if(!verifyPassword(dj,input.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}
+   const issued=issueMobileSession(db,dj);await save(issued.state);db=issued.state;loginLimiter.clear(loginKey);
+   return send(res,200,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(dj)});
+ }
+ const session=mobileSession(req);
+ if(!session)return send(res,401,{error:'Sign in required'});
+ if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj)});
+ if(method==='POST'&&p==='/api/mobile/logout'){
+   const next=revokeMobileSession(db,bearerToken(req.headers.authorization));await save(next);db=next;
+   return send(res,200,{ok:true});
+ }
+ return send(res,404,{error:'Mobile route not found'});
+}
 if(method==='POST'&&p==='/api/account/login'){
   return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
 }
@@ -793,6 +831,19 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     input.guest=station.label;input.smsOptIn=false;
   }else dj=findByHandle(db.djs,p.split('/')[3]);
   if (!dj) return send(res, 404, {error: 'DJ not found'});
+  // A high-entropy idempotency key lets a guest retry an ambiguous network
+  // response without enqueueing the same request or re-sending alerts.
+  let mobileRequestKey, mobileRequestFingerprint;
+  if(!station && input.clientRequestId!==undefined){
+    if(typeof input.clientRequestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.clientRequestId))return send(res,400,{error:'Invalid request retry key.'});
+    mobileRequestKey=crypto.createHash('sha256').update(input.clientRequestId.toLowerCase()).digest('hex');
+    mobileRequestFingerprint=crypto.createHash('sha256').update(JSON.stringify([input.kind,input.song,input.artist,input.birthdayName,input.guest,input.message,input.venueSet,input.smsOptIn,input.smsPhone])).digest('hex');
+    const existing=db.requests.find(r=>r.djId===dj.id&&r.mobileRequestKey===mobileRequestKey);
+    if(existing){
+      if(existing.mobileRequestFingerprint!==mobileRequestFingerprint)return send(res,409,{error:'A retry key cannot be reused for a different request.'});
+      return send(res,200,{ok:true,id:existing.id,tipCheckout:requestCheckout(existing,dj),smsRequested:Boolean(existing.smsPhone)});
+    }
+  }
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
   const request = {id: token(), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
@@ -823,6 +874,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     Object.assign(request, {smsPhone: phone, smsKey: key, smsConsentAt: request.created});
   }
 
+  if(mobileRequestKey)Object.assign(request,{mobileRequestKey,mobileRequestFingerprint});
   const nextState = {...db, requests: [...db.requests, request]};
   await save(nextState);
   db = nextState;
