@@ -8,12 +8,12 @@
     background:linear-gradient(155deg,#100b15,#080609 65%);
   }
   body.home .home-menu-header:has(.home-account-actions:not([hidden])) {
-    grid-template-columns:minmax(120px,1fr) minmax(0,440px) minmax(120px,1fr);
+    grid-template-columns:minmax(120px,1fr) minmax(0,460px) minmax(120px,1fr);
     gap:16px;align-items:center;margin:0 0 22px;padding:0 0 14px;
     border-bottom:1px solid #382342;
   }
   body.home .home-menu-header:has(.home-account-actions:not([hidden])) .brand-lockup {
-    grid-column:2;grid-row:1;width:100%;max-width:400px;
+    grid-column:2;grid-row:1;width:100%;max-width:460px;
   }
   body.home .home-menu-header:has(.home-account-actions:not([hidden])) .home-menu-trigger {
     grid-column:1;grid-row:1;justify-self:start;

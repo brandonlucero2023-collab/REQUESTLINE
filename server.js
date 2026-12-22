@@ -1,4 +1,6 @@
 const stripeTips = require('./stripe-tip-alerts');
+const {handleBusinessCard} = require('./business-card');
+const {emailInUse,universalLogin}=require('./universal-account');
 const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
@@ -13,7 +15,7 @@ const {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues} = r
 const {handleDirections} = require('./venue-directions');
 const {handleVenueLogoAdmin} = require('./venue-logos');
 const {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount} = require('./account-recovery');
-const {passReasons, guestOutcome, quickReplies, guestReactions, requestReplyLifetime} = require('./request-outcomes');
+const {appendReplyEvent, passReasons, guestOutcome, quickReplies, guestReactions, requestReplyLifetime} = require('./request-outcomes');
 const {smsAvailable, smsLifetime, smsRateWindow, smsNumber, smsRateKey, excludeSmsDetails, sendAcceptedText, sendText} = require('./request-sms');
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const PORT=Number(process.env.PORT||3000),FILE=process.env.DATA_FILE||path.join(__dirname,'data.json');
@@ -151,6 +153,24 @@ function publicTipLinks(d){
   if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
   return links;
 }
+function trackedRequestTipLink(d) {
+  const wallet = stripeCheckoutKey(publicTipLinks(d).wallet);
+  if (!wallet) return '';
+  if (stripeTips.connectEnabled && d.stripeConnectReady && wallet === stripeCheckoutKey(d.stripeConnectTipLink)) return wallet;
+  if (stripeTips.enabled && legacyTipDJ()?.id === d.id && wallet === stripeCheckoutKey(process.env.REQUESTLINE_STRIPE_TIP_URL)) return wallet;
+  return '';
+}
+function requestCheckout(request, dj) {
+  const link = dj && trackedRequestTipLink(dj);
+  if (!link || !request.tipReference) return '';
+  const url = new URL(link);
+  url.searchParams.set('client_reference_id', request.tipReference);
+  return url.href;
+}
+function guestReceipt(request) {
+  return {...guestOutcome(request), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
+    tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
+}
 function checkedManualPayment(value,d,key){
   if(!value)return {link:''};
   const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
@@ -163,7 +183,16 @@ function checkedManualPayment(value,d,key){
   if(!isHttpsLink(value,500)||!publicManualLink(value,d,db.djs,legacy,legacyUrl))return {error:'Enter a valid HTTPS payment link.'};
   return {link:value};
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+function normalizeZelleRecipient(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(trimmed)) return trimmed.toLowerCase();
+  if (!/^\+?[0-9 ().-]+$/.test(trimmed)) return null;
+  const digits = trimmed.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
+  return /^\d{10}$/.test(digits) ? '+1'+digits : null;
+}
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',zelleRecipientName:d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -356,8 +385,14 @@ async function showMapVenue(placeId, res) {
 
 let queue=Promise.resolve();
 function djRequestActivity(djId) {
+  const totals = stripeTips.requestTipTotals(db, djId);
+  const manualTotals = new Map();
+  for (const tip of db.manualTips || []) if (tip.djId === djId && tip.requestId) manualTotals.set(tip.requestId,(manualTotals.get(tip.requestId)||0)+tip.cents);
   const requests = db.requests.filter(request => request.djId === djId)
-    .sort((a, b) => b.created - a.created).map(excludeSmsDetails);
+    .sort((a, b) => b.created - a.created).map(request => {
+      const {tipReference, ...safe} = excludeSmsDetails(request);
+      return {...safe, tipCents: totals.get(request.id) || 0, recordedTipCents: manualTotals.get(request.id) || 0};
+    });
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   return {
     requests,
@@ -371,6 +406,13 @@ function djRequestActivity(djId) {
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+if(method==='GET' && p==='/business-card'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+  return fs.createReadStream(path.join(__dirname,'public','business-card.html')).pipe(res);
+}
+if(p.startsWith('/api/business-card/')){
+  return await handleBusinessCard(req,res,url,db,{send,body,origin:connectOrigin,async saveState(state){await save(state);db=state;}});
+}
 if(p==='/venue-connect'||p==='/table-connect'||p.startsWith('/table-connect-qr/')||p==='/api/venue-connect'||p==='/api/public-table-connect'||p==='/api/admin/venue-connect'){
   // All /api/ mutations run through the existing server queue, including SMS expiry.
   return await handleVenueConnect(req,res,url,db,{body,send,findVenue,async saveState(state){await save(state);db=state;}});
@@ -439,7 +481,8 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     dj = legacyTipDJ();
     if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   }
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now()}]};
+  const requestId = stripeTips.linkedRequestId(db, dj.id, tip.reference);
+  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]};
   await save(nextState);
   db = nextState;
   void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
@@ -639,6 +682,9 @@ if (method === 'GET' && ['/requestline-wordmark.jpg','/requestline-wordmark.png'
 const brandAssets = {
   '/requestline-wordmark.jpg': 'image/jpeg',
   '/requestline-neon.webp': 'image/webp',
+  '/requestdrop-header-600.webp': 'image/webp',
+  '/requestdrop-header-1086.webp': 'image/webp',
+  '/requestdrop-header-2172.webp': 'image/webp',
   '/requestline-wordmark.png': 'image/png',
   '/wordmark-mask.png': 'image/png',
   '/violet-vinyl.webp': 'image/webp',
@@ -648,6 +694,7 @@ const brandAssets = {
   '/home-song-request.webp': 'image/webp',
   '/violet.css': 'text/css; charset=utf-8',
   '/requestdrop-desktop.css': 'text/css; charset=utf-8',
+  '/requestdrop-brand.css': 'text/css; charset=utf-8',
   '/benefits-dj-requests.webp': 'image/webp',
   '/benefits-dj-profile.webp': 'image/webp',
   '/benefits-guest-requests.webp': 'image/webp',
@@ -684,12 +731,15 @@ if (p.startsWith('/api/recovery/')) {
     }
   });
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||'');if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/account/login'){
+  return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
+}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
   const email = normalizeAccountEmail(identifier);
-  const dj = email ? findEmailAccount(db.djs, email) : findByHandle(db.djs, identifier);
+  const dj = email ? (findEmailAccount(db.djs, email) || db.djs.find(d=>!d.recoveryContacts?.email&&normalizeAccountEmail(d.loginEmail)===email)) : findByHandle(db.djs, identifier);
   const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
   if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
   if(!verifyPassword(dj,input?.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}
@@ -715,7 +765,7 @@ if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
 if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
@@ -723,16 +773,17 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   // The random receipt ID grants access to just this request.
   const request = db.requests.find(item => item.id === receiptId);
   if (!request) return send(res, 404, {error: 'Request not found'});
-  if (method === 'GET') return send(res, 200, guestOutcome(request));
+  if (method === 'GET') return send(res, 200, guestReceipt(request));
 
   const {reaction} = await body(req);
   if (!guestReactions.includes(reaction)) return send(res, 400, {error: 'Choose an emoji reply.'});
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = {...request, reaction};
+  const updated = appendReplyEvent({...request, reaction}, 'guestReactionEvents', reaction);
   const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
   await save(nextState);
   db = nextState;
-  return send(res, 200, guestOutcome(updated));
+  void phonePush.send(request.djId, 'reply').catch(() => console.warn('Reply push could not be delivered'));
+  return send(res, 200, guestReceipt(updated));
 }
 if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
   const input = await body(req);
@@ -749,7 +800,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
+  const request = {id: token(), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
@@ -788,7 +839,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   notifyDJByText(dj, request.kind);
   void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
     .catch(() => console.warn('Could not send a DJ phone alert'));
-  return send(res, 200, {ok: true, id: request.id, smsRequested: Boolean(request.smsPhone)});
+  return send(res, 200, {ok: true, id: request.id, tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
@@ -902,6 +953,34 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   const qrScans = await bestEffort(djQrScans.counts(d.id), null);
   return send(res, 200, {qrScans});
 }
+if (method === 'PATCH' && p === '/api/me/zelle') {
+  const {recipient, recipientName, expectedProfileId} = await body(req,2048);
+  if (expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own payment settings.'});
+  const normalized = normalizeZelleRecipient(recipient);
+  if (normalized === null) return send(res,400,{error:'Enter a valid Zelle email or U.S. phone number.'});
+  const name = typeof recipientName === 'string' ? recipientName.trim().replace(/\s+/g,' ') : '';
+  if (normalized && (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name))) return send(res,400,{error:'Enter the name shown on your Zelle account (up to 100 characters).'});
+  const nextDJ = {...d,zelleRecipient:normalized,zelleRecipientName:normalized?name:''};
+  const nextState = {...db,djs:db.djs.map(item=>item.id===d.id?nextDJ:item)};
+  await save(nextState); db=nextState;
+  return send(res,200,{dj:publicDJ(nextDJ)});
+}
+if (method === 'POST' && p === '/api/me/manual-tips') {
+  const {id,cents,paymentMethod,created,requestId} = await body(req,2048);
+  const allowed = ['venmo','cashapp','paypal','applepay','googlepay','cash','zelle','other'];
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || !Number.isSafeInteger(cents) || cents < 1 || cents > 1000000 || !allowed.includes(paymentMethod) || !Number.isSafeInteger(created) || created < 946684800000 || created > Date.now()) return send(res,400,{error:'Enter a valid amount, payment method and past date.'});
+  if ((db.manualTips || []).some(t => t.djId === d.id && t.id === id)) return send(res,200,{tipSummary:stripeTips.tipSummary(db,d.id)});
+  if (requestId && !db.requests.some(request=>request.id===requestId && request.djId===d.id)) return send(res,404,{error:'Request not found'});
+  const nextState = {...db,manualTips:[...(db.manualTips || []),{id,djId:d.id,cents,method:paymentMethod,created,...(requestId?{requestId}:{})}]};
+  await save(nextState); db=nextState;
+  return send(res,201,{tipSummary:stripeTips.tipSummary(db,d.id)});
+}
+if (method === 'DELETE' && p === '/api/me/manual-tips') {
+  const {id} = await body(req,1024);
+  const nextState = {...db,manualTips:(db.manualTips || []).filter(t => !(t.djId === d.id && t.id === id))};
+  await save(nextState); db=nextState;
+  return send(res,200,{tipSummary:stripeTips.tipSummary(db,d.id)});
+}
 if (method === 'GET' && p === '/api/me') {
   const profile = {dj: publicDJ(d), bridgeKey: d.bridgeKey || null, manualTipLinks: {...(d.tipLinks || {})}};
   if (d.stripeConnectTipLink) for (const key of Object.keys(profile.manualTipLinks)) if (profile.manualTipLinks[key] === d.stripeConnectTipLink) delete profile.manualTipLinks[key];
@@ -922,6 +1001,7 @@ if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
 }
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
+  if (updates.expectedProfileId !== undefined && updates.expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own DJ profile.'});
   const nextDJ = {...d};
 
   if (updates.slug !== undefined) {
@@ -1015,7 +1095,12 @@ if (method === 'PATCH' && p === '/api/me') {
   const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
   await save(nextState);
   db = nextState;
-  return send(res, 200, {dj: publicDJ(nextDJ)});
+  const result = {dj: publicDJ(nextDJ)};
+  if (updates.tipUrl !== undefined || updates.tipLinks !== undefined) {
+    result.manualTipLinks = {...(nextDJ.tipLinks || {})};
+    if (nextDJ.stripeConnectTipLink) for (const key of Object.keys(result.manualTipLinks)) if (result.manualTipLinks[key] === nextDJ.stripeConnectTipLink) delete result.manualTipLinks[key];
+  }
+  return send(res, 200, result);
 }
 if (method === 'POST' && p === '/api/me/serato-companion') {
   const {zipSync, strToU8} = require('fflate');
@@ -1062,7 +1147,7 @@ if (method === 'PATCH' && replyRequestId) {
     return send(res, 400, {error: 'Choose a quick reply for this request.'});
   }
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = {...request, quickReply: reply};
+  const updated = appendReplyEvent({...request, quickReply: reply}, 'djReplyEvents', reply);
   const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
   await save(nextState);
   db = nextState;
@@ -1151,7 +1236,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/widget.html','/companion.html','/admin.html','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');

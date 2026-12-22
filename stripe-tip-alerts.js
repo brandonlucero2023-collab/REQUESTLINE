@@ -35,6 +35,8 @@ async function readEvent(req, now = Date.now(), connected = false) {
   return JSON.parse(payload.toString('utf8'));
 }
 
+const requestTipReference = value => typeof value === "string" && /^rdreq_[a-f0-9]{48}$/.test(value) ? value : "";
+
 function confirmedTip(event, connected = false) {
   if (!event || event.livemode !== true ||
       !['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return null;
@@ -43,7 +45,24 @@ function confirmedTip(event, connected = false) {
       session.mode !== 'payment' || session.payment_status !== 'paid' || session.currency !== 'usd' ||
       !/^cs_live_[A-Za-z0-9]+$/.test(session.id || '') ||
       !Number.isSafeInteger(session.amount_total) || session.amount_total <= 0) return null;
-  return {id: session.id, cents: session.amount_total, ...(connected ? {account: event.account, paymentLink: session.payment_link} : {})};
+  const reference = requestTipReference(session.client_reference_id);
+  return {id: session.id, cents: session.amount_total, ...(reference ? {reference} : {}), ...(connected ? {account: event.account, paymentLink: session.payment_link} : {})};
+}
+
+function linkedRequestId(state, djId, reference) {
+  if (!requestTipReference(reference)) return undefined;
+  return (state.requests || []).find(r => r.djId === djId && r.tipReference === reference)?.id;
+}
+
+function requestTipTotals(state, djId) {
+  const totals = new Map(), seen = new Set();
+  for (const tip of state.confirmedTips || []) {
+    if (tip.djId !== djId || !tip.requestId || seen.has(tip.id) ||
+        !Number.isSafeInteger(tip.cents) || tip.cents <= 0) continue;
+    seen.add(tip.id);
+    totals.set(tip.requestId, (totals.get(tip.requestId) || 0) + tip.cents);
+  }
+  return totals;
 }
 
 function recentTipAlerts(state, djId) {
@@ -53,9 +72,12 @@ function recentTipAlerts(state, djId) {
 }
 
 function tipSummary(state, djId, now = Date.now()) {
-  const tips = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).sort((a,b) => b.created-a.created);
+  const verified = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, method:'stripe', verified:true}));
+  const manual = (state.manualTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, verified:false}));
+  const tips = [...verified, ...manual].sort((a,b) => b.created-a.created);
   const recent = tips.filter(t => t.created >= now - 86400000);
   return {totalCents: tips.reduce((s,t)=>s+t.cents,0), last24hCents: recent.reduce((s,t)=>s+t.cents,0), count: tips.length,
-    recent: tips.slice(0,10).map(({cents,created})=>({cents,created}))};
+    verifiedCents: verified.reduce((s,t)=>s+t.cents,0), manualCents: manual.reduce((s,t)=>s+t.cents,0),
+    recent: tips.slice(0,10).map(({id,cents,created,method,verified})=>({id,cents,created,method,verified}))};
 }
-module.exports = {enabled, connectEnabled, djSlug, readEvent, confirmedTip, recentTipAlerts, tipSummary};
+module.exports = {enabled, connectEnabled, djSlug, readEvent, confirmedTip, linkedRequestId, requestTipTotals, recentTipAlerts, tipSummary};

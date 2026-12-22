@@ -152,7 +152,7 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
       normalizeAccountEmail(dj.recoveryContacts?.email) === normalizeAccountEmail(record.contact))) {
       return send(res, 409, {error: 'That email is already linked to a DJ account. Use another email.'});
     }
-    const next = {...viewer, recoveryContacts: {...viewer.recoveryContacts, [record.channel]: record.contact}};
+    const next = {...viewer, ...(record.channel==='email'?{loginEmail:normalizeAccountEmail(record.contact)}:{}), recoveryContacts: {...viewer.recoveryContacts, [record.channel]: record.contact}};
     delete next.recoverySetup;
     delete next.recoveryReset;
     await replace(viewer, next);

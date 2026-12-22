@@ -200,13 +200,15 @@
   const seenRequestIds = new Set();
   let alertOwner;
   let pendingAlerts = [];
-  function setupAlertSound(alertSound, status) {
+  function setupAlertSound(alertSound, status, autoEnable = false) {
     let soundContext;
     let soundEnabled = false;
+    let nextSoundTime = 0;
 
     function playAlertSound(birthday = false) {
       if (!soundEnabled || soundContext?.state !== 'running') return;
-      const start = soundContext.currentTime;
+      const start = Math.max(soundContext.currentTime, nextSoundTime);
+      nextSoundTime = start + .5;
       const notes = birthday ? [523.25, 659.25, 783.99] : [587.33, 783.99];
       notes.forEach((frequency, index) => {
         const time = start + index * .12;
@@ -222,7 +224,9 @@
       });
     }
 
-    alertSound.addEventListener('click', async () => {
+    let choseSound = false;
+    async function toggleSound() {
+      choseSound = true;
       alertSound.disabled = true;
       try {
         if (soundEnabled) {
@@ -246,21 +250,39 @@
         alertSound.setAttribute('aria-pressed', String(soundEnabled));
         alertSound.disabled = false;
       }
-    });
+    }
+    alertSound.addEventListener('click', toggleSound);
+    if (autoEnable) for (const form of [$('requestForm'), $('birthdayForm')]) {
+      form.addEventListener('submit', () => {
+        if (!choseSound && !soundEnabled) void toggleSound();
+      },{capture:true});
+    }
     return playAlertSound;
   }
   const playAlertSound = setupAlertSound($('djAlertSound'), $('djAlertSoundStatus'));
 
   if (guestSlug) {
     const guestAlertPanel = $('guestRequestAlert');
-    const playGuestSound = setupAlertSound($('guestAlertSound'), $('guestAlertSoundStatus'));
-    $('guestRequestAlertClose').addEventListener('click', () => { guestAlertPanel.hidden = true; });
+    let alertReceiptId = null;
+    const guestAlerts = [];
+    const playGuestSound = setupAlertSound($('guestAlertSound'), $('guestAlertSoundStatus'), true);
+    $('guestRequestAlertClose').addEventListener('click', nextGuestAlert);
     $('guestRequestAlertOpen').addEventListener('click', () => {
       guestAlertPanel.hidden = true;
-      $('guestRequestRepliesTitle').focus({preventScroll: true});
-      $('guestRequestReplies').scrollIntoView({block: 'start'});
+      const receipt = requestReceipts.get(alertReceiptId);
+      const target = receipt?.card || $('guestRequestRepliesTitle');
+      target.tabIndex = -1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center'});
+      nextGuestAlert();
     });
-    window.addEventListener('requestline:guest-request-update', ({detail: {result, statusChanged}}) => {
+    function nextGuestAlert() {
+      guestAlerts.pop();
+      if (guestAlerts.length) showGuestAlert(guestAlerts.at(-1));
+      else guestAlertPanel.hidden=true;
+    }
+    function showGuestAlert({result,statusChanged,receiptId,replyChanged}) {
+      alertReceiptId = receiptId;
       const birthday = result.kind === 'birthday';
       const titles = {
         pending: 'Request back in the queue',
@@ -268,10 +290,15 @@
         skipped: birthday ? 'Birthday shout-out passed' : 'Song request passed',
         played: birthday ? '🎤 Birthday shout-out given' : '🎵 Your song was played'
       };
-      $('guestRequestAlertTitle').textContent = statusChanged ? titles[result.status] || 'Request updated' : '💬 New DJ reply';
-      $('guestRequestAlertDetail').textContent = result.title;
+      $('guestRequestAlertTitle').textContent = replyChanged ? '💬 DJ replied' : (statusChanged ? titles[result.status] || 'Request updated' : 'Request updated');
+      $('guestRequestAlertDetail').textContent = (replyChanged ? result.djReply : result.title) + (guestAlerts.length>1?' · '+guestAlerts.length+' updates':'');
+      $('guestRequestAlertOpen').textContent = replyChanged ? 'View reply' : 'View request';
       guestAlertPanel.hidden = false;
-      playGuestSound(birthday);
+    }
+    window.addEventListener('requestline:guest-request-update', ({detail}) => {
+      guestAlerts.push(detail);
+      showGuestAlert(guestAlerts.at(-1));
+      playGuestSound(detail.result.kind==='birthday');
     });
   }
 
@@ -323,6 +350,48 @@
     playAlertSound(arrivals.some(request => request.kind === 'birthday'));
   }
 
+  const replyPanel = $('djGuestReplyAlert');
+  let reactionOwner, reactionCursors = {}, reactionAlerts = [];
+  function showReactionAlert() {
+    const item = reactionAlerts[0];
+    replyPanel.hidden = !item;
+    if (!item) return;
+    $('djGuestReplyAlertDetail').textContent = item.event.value + ' · ' + (item.request.birthdayName || item.request.song || 'Request') + (reactionAlerts.length>1?' · '+reactionAlerts.length+' new replies':'');
+  }
+  function advanceReactionAlert() { reactionAlerts.shift(); showReactionAlert(); }
+  $('djGuestReplyAlertClose').onclick = advanceReactionAlert;
+  $('djGuestReplyAlertOpen').onclick = () => {
+    const item=reactionAlerts[0];
+    if (!item) return;
+    openView('requests',true);
+    const request=latestRequests?.find(r=>r.id===item.request.id)||item.request;
+    djQueueFilters.find(t=>t.dataset.queueFilter===djQueueGroup(request))?.click();
+    const card=$('queue').querySelector('[data-queue-id="'+request.id+'"]');
+    if(card){const details=card.querySelector('details');if(details)details.open=true;card.scrollIntoView({block:'center'});}
+    advanceReactionAlert();
+  };
+  function announceReactions(requests) {
+    const owner=current?.id;
+    if(!owner || guestSlug)return;
+    const key='rl-reaction-cursors:'+owner;
+    const first=reactionOwner!==owner;
+    if(first){reactionOwner=owner;reactionAlerts=[];showReactionAlert();try{reactionCursors=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{reactionCursors={};}}
+    const next={};
+    for(const request of requests){
+      const events=request.guestReactionEvents||[];
+      const last=events.at(-1)?.id||0;
+      const baseline=Object.hasOwn(reactionCursors,request.id)?reactionCursors[request.id]:(first?last:0);
+      for(const event of events.filter(e=>e.id>baseline)) {
+        reactionAlerts.push({request,event});
+        playAlertSound();
+      }
+      if(events.length || Date.now()-request.created<86400000)next[request.id]=last;
+    }
+    reactionCursors=next;
+    try{sessionStorage.setItem(key,JSON.stringify(next));}catch{}
+    showReactionAlert();
+  }
+
   const tipPanel = $('djTipAlert');
   const seenTipIds = new Set();
   const tipCurrency = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
@@ -361,6 +430,49 @@
     playAlertSound();
   }
 
+  const tipMethods={stripe:'Stripe',venmo:'Venmo',cashapp:'Cash App',paypal:'PayPal',zelle:'Zelle',applepay:'Apple Pay',googlepay:'Google Pay',cash:'Cash',other:'Other'};
+  const tipDetails=document.createElement('details');tipDetails.className='rd-log-tip';
+  const tipToggle=document.createElement('summary');
+  const logIcon=document.createElement('span');logIcon.className='rd-payment-icon';logIcon.textContent='＋';logIcon.setAttribute('aria-hidden','true');
+  const logCopy=document.createElement('span');logCopy.className='rd-payment-label';
+  const logTitle=document.createElement('strong');logTitle.textContent='Log received tip';
+  const logDesc=document.createElement('small');logDesc.textContent='Record an external or cash tip';
+  logCopy.append(logTitle,logDesc);tipToggle.append(logIcon,logCopy);tipDetails.append(tipToggle);
+  const tipForm=document.createElement('form');
+  const addField=(label,input)=>{const l=document.createElement('label');l.textContent=label;l.append(input);tipForm.append(l);return input;};
+  const method=addField('Payment method',document.createElement('select'));
+  for(const [key,name] of Object.entries(tipMethods)){if(key==='stripe')continue;const opt=document.createElement('option');opt.value=key;opt.textContent=name;method.append(opt);}
+  const amountField=addField('Amount ($)',document.createElement('input'));amountField.type='number';amountField.min='0.01';amountField.max='10000';amountField.step='0.01';amountField.required=true;
+  const dateField=addField('Received on',document.createElement('input'));dateField.type='datetime-local';dateField.required=true;
+  const localNow=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
+  dateField.value=localNow();
+  const requestSelect=addField('Attach to request (optional)',document.createElement('select'));
+  function updateTipRequests(requests) {
+    const selected=requestSelect.value;
+    const signature=JSON.stringify(requests.slice(0,100).map(r=>r.id));
+    if(requestSelect.dataset.signature===signature)return;
+    requestSelect.dataset.signature=signature;
+    requestSelect.replaceChildren(new Option('Standalone tip',''));
+    for(const request of requests.slice(0,100)){
+      const title=[request.birthdayName||request.song,request.artist,request.guest].filter(Boolean).join(' · ');
+      requestSelect.add(new Option(title+' · '+new Date(request.created).toLocaleString(), request.id));
+    }
+    if([...requestSelect.options].some(o=>o.value===selected))requestSelect.value=selected;
+  }
+  updateTipRequests([]);
+  const tipNote=document.createElement('p');tipNote.className='small';tipNote.textContent='Record only money you have received. Manual entries are not provider verified. Do not duplicate Stripe-confirmed tips.';
+  const tipSave=document.createElement('button');tipSave.type='submit';tipSave.className='primary';tipSave.textContent='Save tip';
+  const tipFeedback=document.createElement('p');tipFeedback.className='small';tipFeedback.setAttribute('role','status');
+  tipForm.append(tipNote,tipSave,tipFeedback);tipDetails.append(tipForm);
+  $('djTipsRecentPayments').before(tipDetails);
+  let pendingManualId=null, pendingManualKey=null;
+  tipForm.addEventListener('submit',async(e)=>{e.preventDefault();tipSave.disabled=true;tipFeedback.textContent='';try{
+    const cents=Math.round(Number(amountField.value)*100),created=new Date(dateField.value).getTime();
+    const key=JSON.stringify([method.value,cents,created,requestSelect.value]);
+    if(!pendingManualId||key!==pendingManualKey){pendingManualId=crypto.randomUUID();pendingManualKey=key;}
+    const result=await api('/api/me/manual-tips','POST',{id:pendingManualId,cents,paymentMethod:method.value,created,requestId:requestSelect.value||undefined});
+    renderTipSummary(result.tipSummary);pendingManualId=null;pendingManualKey=null;amountField.value='';dateField.value=localNow();tipFeedback.textContent='Tip recorded.';requestSelect.value='';void refreshDJ();
+  }catch(e){tipFeedback.textContent=e.message;}finally{tipSave.disabled=false;}});
   function renderTipSummary(summary) {
     if (!summary) return;
     for (const suffix of ['Overview','Payments']) {
@@ -369,12 +481,18 @@
       const list = $('djTipsRecent'+suffix);
       list.replaceChildren();
       const rows = (summary.recent || []).slice(0, suffix === 'Overview' ? 3 : 10);
-      if (!rows.length) {const empty=document.createElement('p');empty.className='small';empty.textContent='No confirmed tips yet.';list.append(empty);}
+      if (!rows.length) {const empty=document.createElement('p');empty.className='small';empty.textContent='No recorded tips yet.';list.append(empty);}
       for (const tip of rows) {
         const row = document.createElement('div');row.className='rl-tip-row';
-        const when = document.createElement('span');when.textContent = new Date(tip.created).toLocaleString();
+        const when = document.createElement('span');when.textContent = (tipMethods[tip.method] || 'Other') + ' · ' + (tip.verified ? 'Verified' : 'Manual') + ' · ' + new Date(tip.created).toLocaleString();
         const amount = document.createElement('strong');amount.textContent = '+' + tipCurrency.format(tip.cents / 100);
-        row.append(when, amount);list.append(row);
+        row.append(when, amount);
+        if (suffix === 'Payments' && !tip.verified) {
+          const remove = document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='Remove';
+          remove.addEventListener('click',async()=>{if(!confirm('Remove this manually recorded tip?'))return;remove.disabled=true;try{const r=await api('/api/me/manual-tips','DELETE',{id:tip.id});renderTipSummary(r.tipSummary);}catch(e){alert(e.message);remove.disabled=false;}});
+          row.append(remove);
+        }
+        list.append(row);
       }
     }
   }
@@ -454,6 +572,8 @@
     latestRequests = event.detail.requests;
     renderOverview();
     announceNewRequests(latestRequests);
+    announceReactions(latestRequests);
+    updateTipRequests(latestRequests);
     renderTipSummary(event.detail.tipSummary);
     announceTips(event.detail.tipAlerts);
     showMetrics();
