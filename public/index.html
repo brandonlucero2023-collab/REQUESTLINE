@@ -1683,7 +1683,19 @@ function replyButton(text, action) {
 const djQueueFilters = [...document.querySelectorAll('[data-queue-filter]')];
 let djQueueFilter = 'pending';
 let djQueueSnapshot;
+let djQueueSnapshotOwner;
 let djQueueSignature;
+// Notification receipt identifiers stay in the fragment (never sent to HTTP logs).
+function queueTargetFromLocation() {
+  const params = new URLSearchParams(location.search);
+  return params.get('view') === 'dj' && params.get('tab') === 'requests'
+    ? /^#request=([a-f0-9]{48})$/.exec(location.hash)?.[1] : undefined;
+}
+let pendingQueueTarget = queueTargetFromLocation();
+window.addEventListener('hashchange', () => {
+  pendingQueueTarget = queueTargetFromLocation();
+  if (pendingQueueTarget && session && current && djQueueSnapshotOwner === current.id) updateDJRequestQueue(djQueueSnapshot);
+});
 
 function djQueueGroup(request) {
   if (request.status === 'accepted') return 'accepted';
@@ -1693,10 +1705,31 @@ function djQueueGroup(request) {
 
 function updateDJRequestQueue(result) {
   djQueueSnapshot = result;
+  djQueueSnapshotOwner = current?.id;
   const signature = JSON.stringify([result.requests, result.quickReplies, result.passReasons]);
-  if (djQueueSignature === signature) return;
+  if (djQueueSignature === signature && !pendingQueueTarget) return;
   djQueueSignature = signature;
+  // Select the status group only from the signed-in DJ's authorized queue.
+  const target = pendingQueueTarget && result.requests.find(request => request.id === pendingQueueTarget);
+  if (target) {
+    djQueueFilter = djQueueGroup(target);
+    for (const tab of djQueueFilters) tab.setAttribute('aria-pressed', String(tab.dataset.queueFilter === djQueueFilter));
+  }
   renderDJRequestQueue();
+  if (target) {
+    const card = [...$('queue').querySelectorAll('[data-queue-id]')].find(item => item.dataset.queueId === target.id);
+    if (card) {
+      const details = card.querySelector('details');
+      if (details) details.open = true;
+      card.tabIndex = -1;
+      card.focus({preventScroll: true});
+      card.scrollIntoView({block: 'nearest'});
+    }
+  }
+  if (pendingQueueTarget) {
+    pendingQueueTarget = undefined;
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
 }
 
 function renderDJRequestQueue() {

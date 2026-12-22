@@ -10,11 +10,18 @@ const enabled = /^whsec_\S+$/.test(signingSecret || '') &&
   /^[a-z0-9-]{3,35}$/.test(djSlug || '');
 
 async function readEvent(req, now = Date.now(), connected = false) {
+  const secret = connected ? connectSecret : signingSecret;
+  if (!/^whsec_\S+$/.test(secret || '')) throw new Error('Stripe webhook is not configured');
   const header = req.headers['stripe-signature'];
   if (typeof header !== 'string') throw new Error('Stripe signature required');
   const parts = header.split(',').map(part => part.trim());
-  const timestamp = parts.find(part => /^t=\d+$/.test(part))?.slice(2);
-  if (!timestamp || Math.abs(Math.floor(now / 1000) - Number(timestamp)) > 300) {
+  const timestamps = parts.filter(part => part.startsWith('t='));
+  if (timestamps.length !== 1 || !/^t=\d+$/.test(timestamps[0])) {
+    throw new Error('Invalid Stripe timestamp');
+  }
+  const timestamp = timestamps[0].slice(2);
+  if (!Number.isSafeInteger(Number(timestamp)) ||
+      Math.abs(Math.floor(now / 1000) - Number(timestamp)) > 300) {
     throw new Error('Stripe signature expired');
   }
   const signatures = parts.filter(part => /^v1=[a-f0-9]{64}$/.test(part));
@@ -28,7 +35,7 @@ async function readEvent(req, now = Date.now(), connected = false) {
     chunks.push(chunk);
   }
   const payload = Buffer.concat(chunks);
-  const expected = createHmac('sha256', connected ? connectSecret : signingSecret).update(timestamp + '.').update(payload).digest();
+  const expected = createHmac('sha256', secret).update(timestamp + '.').update(payload).digest();
   if (!signatures.some(part => timingSafeEqual(expected, Buffer.from(part.slice(3), 'hex')))) {
     throw new Error('Invalid Stripe signature');
   }
@@ -54,12 +61,23 @@ function linkedRequestId(state, djId, reference) {
   return (state.requests || []).find(r => r.djId === djId && r.tipReference === reference)?.id;
 }
 
-function requestTipTotals(state, djId) {
-  const totals = new Map(), seen = new Set();
-  for (const tip of state.confirmedTips || []) {
-    if (tip.djId !== djId || !tip.requestId || seen.has(tip.id) ||
-        !Number.isSafeInteger(tip.cents) || tip.cents <= 0) continue;
+// Preserve the first valid persisted payment per source and DJ. A repeated
+// Stripe event (or manual submission) must not change the amount or recency
+// of an existing ledger entry, even if legacy data already contains duplicates.
+function uniqueTips(tips, djId) {
+  const seen = new Set();
+  return (tips || []).filter(tip => {
+    if (!tip || tip.djId !== djId || typeof tip.id !== 'string' || !tip.id ||
+        seen.has(tip.id) || !Number.isSafeInteger(tip.cents) || tip.cents <= 0) return false;
     seen.add(tip.id);
+    return true;
+  });
+}
+
+function requestTipTotals(state, djId) {
+  const totals = new Map();
+  for (const tip of uniqueTips(state.confirmedTips, djId)) {
+    if (!tip.requestId) continue;
     totals.set(tip.requestId, (totals.get(tip.requestId) || 0) + tip.cents);
   }
   return totals;
@@ -67,13 +85,13 @@ function requestTipTotals(state, djId) {
 
 function recentTipAlerts(state, djId) {
   const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  return (state.confirmedTips || []).filter(tip => tip.djId === djId && tip.created >= cutoff)
+  return uniqueTips(state.confirmedTips, djId).filter(tip => tip.created >= cutoff)
     .slice(-50).map(({id, cents, created}) => ({id, cents, created}));
 }
 
 function tipSummary(state, djId, now = Date.now()) {
-  const verified = (state.confirmedTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, method:'stripe', verified:true}));
-  const manual = (state.manualTips || []).filter(t => t.djId === djId && Number.isSafeInteger(t.cents) && t.cents > 0).map(t => ({...t, verified:false}));
+  const verified = uniqueTips(state.confirmedTips, djId).map(t => ({...t, method:'stripe', verified:true}));
+  const manual = uniqueTips(state.manualTips, djId).map(t => ({...t, verified:false}));
   const tips = [...verified, ...manual].sort((a,b) => b.created-a.created);
   const recent = tips.filter(t => t.created >= now - 86400000);
   return {totalCents: tips.reduce((s,t)=>s+t.cents,0), last24hCents: recent.reduce((s,t)=>s+t.cents,0), count: tips.length,

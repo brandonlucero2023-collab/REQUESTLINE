@@ -1,21 +1,37 @@
 const {networkInterfaces} = require('node:os');
 const {join} = require('node:path');
 
-// Load the pinned package's Remote module without its native history/database readers.
-const remoteModule = join(__dirname, 'node_modules', 'serato-connect', 'dist', 'remote', 'client.js');
-const {SeratoRemoteClient} = require(remoteModule);
+// Keep module loading lazy: track selection and delivery policy can be tested
+// without installed Serato dependencies or a paired account.
+function loadLocalSeratoClient() {
+  const remoteModule = join(__dirname, 'node_modules', 'serato-connect', 'dist', 'remote', 'client.js');
+  const {SeratoRemoteClient} = require(remoteModule);
+  if (typeof SeratoRemoteClient !== 'function') throw new Error('Remote module not available');
+  return class LocalSeratoClient extends SeratoRemoteClient {
+    // Accept telemetry only from a network address belonging to this DJ computer.
+    attachSession(session) {
+      const rawAddress = session?.remotePeer?.remoteAddress;
+      const address = typeof rawAddress === 'string' ? rawAddress.replace(/^::ffff:/, '').split('%')[0] : '';
+      const isLoopback = address === '127.0.0.1' || address === '::1';
+      const isLocal = address && Object.values(networkInterfaces()).flat()
+        .some(item => item?.address?.split('%')[0] === address);
+      if (isLoopback || isLocal) super.attachSession(session);
+      else session.close();
+    }
+  };
+}
 
-class LocalSeratoClient extends SeratoRemoteClient {
-  // The pinned client advertises the computer's network address over Bonjour.
-  // Accept telemetry only from an address belonging to this DJ computer.
-  attachSession(session) {
-    const address = session.remotePeer.remoteAddress.replace(/^::ffff:/, '').split('%')[0];
-    const isLoopback = address === '127.0.0.1' || address === '::1';
-    const isLocal = () => Object.values(networkInterfaces()).flat()
-      .some(item => item.address.split('%')[0] === address);
-    if (isLoopback || isLocal()) super.attachSession(session);
-    else session.close();
-  }
+const HEARTBEAT_MS = 45000;
+const SILENCE_GRACE_MS = 4000;
+
+function shouldPublishTrack({track, lastPublished, lastPublishedAt, lastAudible, now}) {
+  const signature = track ? JSON.stringify(track) : '';
+  if (!track) return Boolean(lastPublished) && now - lastAudible >= SILENCE_GRACE_MS;
+  return signature !== lastPublished || now - lastPublishedAt >= HEARTBEAT_MS;
+}
+
+function retryDelay(failures) {
+  return Math.min(30000, 1000 * 2 ** Math.min(5, Math.max(0, failures - 1)));
 }
 
 function chooseTrack(decks, upfaders, now) {
@@ -40,11 +56,15 @@ function pairedKey() {
 async function run() {
   const bridgeKey = pairedKey();
 
+  const LocalSeratoClient = loadLocalSeratoClient();
   const remote = new LocalSeratoClient({peerName: 'REQUESTDROP', maxFrameBytes: 65536});
   const decks = new Map();
   const streams = new Set();
   let upfaders = [];
   let lastPublished;
+  let lastPublishedAt = 0;
+  let failures = 0;
+  let retryAt = 0;
   let lastAudible = 0;
   let publishing = false;
   let interval;
@@ -81,16 +101,15 @@ async function run() {
     const now = Date.now();
     const track = chooseTrack(decks, upfaders, now);
     if (track) lastAudible = now;
-    if (!track && (!lastPublished || now - lastAudible < 4000)) return;
+    if (now < retryAt || !shouldPublishTrack({track, lastPublished, lastPublishedAt, lastAudible, now})) return;
     const signature = track ? JSON.stringify(track) : '';
-    if (signature === lastPublished) return;
 
     publishing = true;
     try {
       const response = await fetch('https://requestdrop.us/api/bridge/now-playing', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Bridge-Key': bridgeKey},
-        body: JSON.stringify(track || {song: '', artist: ''}),
+        body: JSON.stringify({... (track || {song: '', artist: ''}), heartbeat: true}),
         signal: AbortSignal.timeout(10000)
       });
       if (response.status === 401) {
@@ -101,9 +120,14 @@ async function run() {
         return;
       }
       if (!response.ok) throw new Error('Could not reach REQUESTDROP.');
+      const changed = lastPublished !== signature;
       lastPublished = signature;
-      console.log(track ? 'Now playing: ' + track.song + (track.artist ? ' — ' + track.artist : '') : 'No track playing.');
+      lastPublishedAt = Date.now();
+      failures = 0;
+      retryAt = 0;
+      if (changed) console.log(track ? 'Now playing: ' + track.song + (track.artist ? ' — ' + track.artist : '') : 'No track playing.');
     } catch (error) {
+      retryAt = Date.now() + retryDelay(++failures);
       console.error(error.message + ' Retrying…');
     } finally {
       publishing = false;
@@ -122,7 +146,7 @@ async function run() {
 if (require.main === module && process.argv.includes('--check')) {
   try {
     pairedKey();
-    if (typeof SeratoRemoteClient !== 'function') throw new Error('Remote module not available');
+    loadLocalSeratoClient();
     console.log('REQUESTDROP companion self-check passed.');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 } else if (require.main === module) {
@@ -131,4 +155,5 @@ if (require.main === module && process.argv.includes('--check')) {
     process.exitCode = 1;
   });
 }
-module.exports = {chooseTrack};
+module.exports = {chooseTrack, shouldPublishTrack, retryDelay, HEARTBEAT_MS, SILENCE_GRACE_MS};
+
