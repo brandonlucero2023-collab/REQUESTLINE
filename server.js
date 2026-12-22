@@ -49,6 +49,10 @@ const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const {findMobileSession,issueMobileSession,revokeMobileSession}=require('./mobile-session');
 const mobileEnabled=()=>process.env.REQUESTDROP_MOBILE_ENABLED==='true';
+const mobilePush=require('./mobile-push');
+const {matchesActiveSong}=require('./request-dedup');
+const mobilePushEnabled=()=>mobileEnabled()&&process.env.REQUESTDROP_NATIVE_PUSH_ENABLED==='true'&&Boolean(process.env.REQUESTDROP_EXPO_ACCESS_TOKEN);
+const withMobilePush=(state,event)=>mobilePushEnabled()?mobilePush.enqueue(state,event):state;
 const mobileSession=req=>mobileEnabled()?findMobileSession(db,bearerToken(req.headers.authorization)):null;
 const auth=req=>{const t=bearerToken(req.headers.authorization);return t?(db.djs.find(d=>d.token===t)||mobileSession(req)?.dj):undefined;};
 
@@ -169,8 +173,16 @@ function requestCheckout(request, dj) {
   url.searchParams.set('client_reference_id', request.tipReference);
   return url.href;
 }
+function mobileMessageKey(value){
+ if(value===undefined)return null;
+ return typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)?crypto.createHash('sha256').update(value.toLowerCase()).digest('hex'):false;
+}
+function attachMessageKey(request,field,key){
+ if(key)request[field]=request[field].map((event,index)=>index===request[field].length-1?{...event,mobileMessageKey:key}:event);
+ return request;
+}
 function guestReceipt(request) {
-  return {...guestOutcome(request), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
+  return {...guestOutcome(request), alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
     tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
 }
 function checkedManualPayment(value,d,key){
@@ -194,7 +206,7 @@ function normalizeZelleRecipient(value) {
   const digits = trimmed.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
   return /^\d{10}$/.test(digits) ? '+1'+digits : null;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',zelleRecipientName:d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -386,6 +398,22 @@ async function showMapVenue(placeId, res) {
 }
 
 let queue=Promise.resolve();
+let nativePushBusy=false;
+const nativePushTimer=setInterval(async()=>{
+ if(!mobilePushEnabled()||nativePushBusy)return;
+ const item=mobilePush.nextJob(db);
+ if(!item)return;
+ nativePushBusy=true;
+ try{
+   // Network calls occur outside the request serialization queue. The
+   // resulting provider ticket/receipt is settled against the latest state.
+   const result=await mobilePush.perform(item.job,item.target,{accessToken:process.env.REQUESTDROP_EXPO_ACCESS_TOKEN});
+   const task=queue.then(async()=>{const next=mobilePush.settle(db,item.job,result);if(next!==db){await save(next);db=next;}});
+   queue=task.catch(()=>console.warn('Native notification state could not be saved'));
+   await queue;
+ }finally{nativePushBusy=false;}
+},1500);
+nativePushTimer.unref();
 function djRequestActivity(djId) {
   const totals = stripeTips.requestTipTotals(db, djId);
   const manualTotals = new Map();
@@ -490,7 +518,7 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   }
   const requestId = stripeTips.linkedRequestId(db, dj.id, tip.reference);
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]};
+  const nextState = withMobilePush({...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]},{scope:'dj',ref:dj.id,eventId:'tip:'+tip.id,kind:'tip',requestId});
   await save(nextState);
   db = nextState;
   void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
@@ -755,11 +783,32 @@ if(p.startsWith('/api/mobile/')){
    const issued=issueMobileSession(db,dj);await save(issued.state);db=issued.state;loginLimiter.clear(loginKey);
    return send(res,200,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(dj)});
  }
+ if(method==='POST'&&p==='/api/mobile/request-check'){
+   const input=await body(req,2048);
+   const dj=typeof input.slug==='string'&&findByHandle(db.djs,input.slug);
+   if(!dj)return send(res,404,{error:'DJ not found'});
+   if(typeof input.song!=='string'||typeof input.artist!=='string'||input.song.length>120||input.artist.length>120)return send(res,400,{error:'Enter song and artist.'});
+   return send(res,200,{alreadyRequested:matchesActiveSong(db.requests,dj.id,input).length>0});
+ }
+ if(method==='POST'&&p==='/api/mobile/push/guest'){
+   if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
+   const {requestId,token:pushToken,enabled}=await body(req,2048);
+   const request=typeof requestId==='string'&&/^[a-f0-9]{48}$/.test(requestId)&&db.requests.find(r=>r.id===requestId&&Date.now()-r.created<requestReplyLifetime);
+   if(!request)return send(res,404,{error:'Request unavailable'});
+   const next=mobilePush.setTarget(db,{scope:'guest',ref:request.id,token:pushToken,enabled});await save(next);db=next;
+   return send(res,200,{enabled});
+ }
  const session=mobileSession(req);
  if(!session)return send(res,401,{error:'Sign in required'});
+ if(method==='POST'&&p==='/api/mobile/push/dj'){
+   if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
+   const {token:pushToken,enabled}=await body(req,2048);
+   const next=mobilePush.setTarget(db,{scope:'dj',ref:session.dj.id,sessionHash:session.session.hash,token:pushToken,enabled});await save(next);db=next;
+   return send(res,200,{enabled});
+ }
  if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj)});
  if(method==='POST'&&p==='/api/mobile/logout'){
-   const next=revokeMobileSession(db,bearerToken(req.headers.authorization));await save(next);db=next;
+   const revoked=revokeMobileSession(db,bearerToken(req.headers.authorization));const next={...revoked,mobilePushTargets:(revoked.mobilePushTargets||[]).filter(x=>x.sessionHash!==session.session.hash)};await save(next);db=next;
    return send(res,200,{ok:true});
  }
  return send(res,404,{error:'Mobile route not found'});
@@ -767,7 +816,7 @@ if(p.startsWith('/api/mobile/')){
 if(method==='POST'&&p==='/api/account/login'){
   return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug)||(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -808,11 +857,15 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   if (!request) return send(res, 404, {error: 'Request not found'});
   if (method === 'GET') return send(res, 200, guestReceipt(request));
 
-  const {reaction} = await body(req);
+  const {reaction,clientMessageId} = await body(req);
+  const messageKey=mobileMessageKey(clientMessageId);
+  if(messageKey===false)return send(res,400,{error:'Invalid reply retry key.'});
+  const prior=messageKey&&request.guestReactionEvents?.find(x=>x.mobileMessageKey===messageKey);
+  if(prior)return prior.value===reaction?send(res,200,guestReceipt(request)):send(res,409,{error:'Reply retry key has already been used.'});
   if (!guestReactions.includes(reaction)) return send(res, 400, {error: 'Choose an emoji reply.'});
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = appendReplyEvent({...request, reaction}, 'guestReactionEvents', reaction);
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updated = attachMessageKey(appendReplyEvent({...request, reaction}, 'guestReactionEvents', reaction),'guestReactionEvents',messageKey);
+  const nextState = withMobilePush({...db, requests: db.requests.map(item => item === request ? updated : item)},{scope:'dj',ref:request.djId,eventId:'guest-reply:'+request.id+':'+updated.guestReactionEvents.at(-1).id,kind:'guest-reply',requestId:request.id});
   await save(nextState);
   db = nextState;
   void phonePush.send(request.djId, 'reply').catch(() => console.warn('Reply push could not be delivered'));
@@ -841,7 +894,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const existing=db.requests.find(r=>r.djId===dj.id&&r.mobileRequestKey===mobileRequestKey);
     if(existing){
       if(existing.mobileRequestFingerprint!==mobileRequestFingerprint)return send(res,409,{error:'A retry key cannot be reused for a different request.'});
-      return send(res,200,{ok:true,id:existing.id,tipCheckout:requestCheckout(existing,dj),smsRequested:Boolean(existing.smsPhone)});
+      return send(res,200,{ok:true,id:existing.id,alreadyRequested:Boolean(existing.songAlreadyRequested),tipCheckout:requestCheckout(existing,dj),smsRequested:Boolean(existing.smsPhone)});
     }
   }
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
@@ -863,6 +916,8 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const artist = String(input.artist || '').trim().slice(0, 120);
     if (!song || !artist) return send(res, 400, {error: 'Song and artist required'});
     Object.assign(request, {song, artist, guest: String(input.guest || '').slice(0, 60)});
+    const matches=matchesActiveSong(db.requests,dj.id,{song,artist,venueSet:request.venueSet},request.created);
+    if(matches.length)Object.assign(request,{songAlreadyRequested:true,songGroupId:matches[0].songGroupId||matches[0].id});
   }
   if (input.smsOptIn === true) {
     if (!smsAvailable) return send(res, 503, {error: 'Text alerts are unavailable. Uncheck the text option to send your request.'});
@@ -875,13 +930,13 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   }
 
   if(mobileRequestKey)Object.assign(request,{mobileRequestKey,mobileRequestFingerprint});
-  const nextState = {...db, requests: [...db.requests, request]};
+  const nextState = withMobilePush({...db, requests: [...db.requests, request]},{scope:'dj',ref:dj.id,eventId:'request:'+request.id,kind:request.kind==='birthday'?'birthday':'song',requestId:request.id});
   await save(nextState);
   db = nextState;
   notifyDJByText(dj, request.kind);
   void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
     .catch(() => console.warn('Could not send a DJ phone alert'));
-  return send(res, 200, {ok: true, id: request.id, tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
+  return send(res, 200, {ok: true, id: request.id, alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
@@ -996,11 +1051,13 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   return send(res, 200, {qrScans});
 }
 if (method === 'PATCH' && p === '/api/me/zelle') {
-  const {recipient, expectedProfileId} = await body(req,2048);
+  const {recipient, recipientName, expectedProfileId} = await body(req,2048);
   if (expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own payment settings.'});
   const normalized = normalizeZelleRecipient(recipient);
   if (normalized === null) return send(res,400,{error:'Enter a valid Zelle email or U.S. phone number.'});
-  const nextDJ = {...d,zelleRecipient:normalized};
+  const name = typeof recipientName === 'string' ? recipientName.trim().replace(/\s+/g,' ') : '';
+  if (normalized && (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name))) return send(res,400,{error:'Enter the name shown on your Zelle account (up to 100 characters).'});
+  const nextDJ = {...d,zelleRecipient:normalized,zelleRecipientName:normalized?name:''};
   const nextState = {...db,djs:db.djs.map(item=>item.id===d.id?nextDJ:item)};
   await save(nextState); db=nextState;
   return send(res,200,{dj:publicDJ(nextDJ)});
@@ -1047,6 +1104,7 @@ if (method === 'PATCH' && p === '/api/me') {
   if (updates.slug !== undefined) {
     const result = changeHandle(db.djs, d, updates.slug);
     if (result.error) return send(res, result.status, {error: result.error});
+    if(result.slug!==d.slug&&(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===result.slug))return send(res,409,{error:'Username already taken. Please choose another.'});
     Object.assign(nextDJ, result);
   }
 
@@ -1135,7 +1193,12 @@ if (method === 'PATCH' && p === '/api/me') {
   const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
   await save(nextState);
   db = nextState;
-  return send(res, 200, {dj: publicDJ(nextDJ)});
+  const result = {dj: publicDJ(nextDJ)};
+  if (updates.tipUrl !== undefined || updates.tipLinks !== undefined) {
+    result.manualTipLinks = {...(nextDJ.tipLinks || {})};
+    if (nextDJ.stripeConnectTipLink) for (const key of Object.keys(result.manualTipLinks)) if (result.manualTipLinks[key] === nextDJ.stripeConnectTipLink) delete result.manualTipLinks[key];
+  }
+  return send(res, 200, result);
 }
 if (method === 'POST' && p === '/api/me/serato-companion') {
   const {zipSync, strToU8} = require('fflate');
@@ -1176,14 +1239,18 @@ const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?
 if (method === 'PATCH' && replyRequestId) {
   const request = db.requests.find(item => item.id === replyRequestId && item.djId === d.id);
   if (!request) return send(res, 404, {error: 'Request not found'});
-  const {reply} = await body(req);
+  const {reply,clientMessageId} = await body(req);
+  const messageKey=mobileMessageKey(clientMessageId);
+  if(messageKey===false)return send(res,400,{error:'Invalid reply retry key.'});
+  const prior=messageKey&&request.djReplyEvents?.find(x=>x.mobileMessageKey===messageKey);
+  if(prior)return prior.value===reply?send(res,200,{ok:true}):send(res,409,{error:'Reply retry key has already been used.'});
   if (typeof reply !== 'string' || !Object.hasOwn(quickReplies, reply) ||
       (reply === 'mic-soon' && request.kind !== 'birthday')) {
     return send(res, 400, {error: 'Choose a quick reply for this request.'});
   }
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = appendReplyEvent({...request, quickReply: reply}, 'djReplyEvents', reply);
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updated = attachMessageKey(appendReplyEvent({...request, quickReply: reply}, 'djReplyEvents', reply),'djReplyEvents',messageKey);
+  const nextState = withMobilePush({...db, requests: db.requests.map(item => item === request ? updated : item)},{scope:'guest',ref:request.id,eventId:'dj-reply:'+request.id+':'+updated.djReplyEvents.at(-1).id,kind:'dj-reply',requestId:request.id});
   await save(nextState);
   db = nextState;
   return send(res, 200, {ok: true});
@@ -1204,7 +1271,8 @@ if (method === 'PATCH' && p.startsWith('/api/requests/')) {
     delete updated.smsPhone;
     updated.smsStatus = 'unconfirmed';
   }
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updatedState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const nextState = status!==request.status&&status!=='pending'?withMobilePush(updatedState,{scope:'guest',ref:request.id,eventId:'status:'+request.id+':'+token(),kind:status==='skipped'?'declined':status,requestId:request.id}):updatedState;
   // Save the acceptance and consume the phone number before starting the one-time send.
   await save(nextState);
   db = nextState;

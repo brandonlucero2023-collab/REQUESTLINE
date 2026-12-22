@@ -2,7 +2,7 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const {handleBusinessCard,profileFields}=require('../business-card');
 test('business signup, privacy, editing, sharing, recovery, isolation and signout',async()=>{
- let db={djs:[{slug:'studio',token:'a'.repeat(48)}],requests:[{id:'existing'}]};
+ let db={djs:[{slug:'studio-dj',token:'a'.repeat(48)}],requests:[{id:'existing'}]};
  async function req(method,path,input,token){
   let output;
   const res={writeHead(status,headers){output={status,headers}},end(body){output.body=body;}};
@@ -11,6 +11,7 @@ test('business signup, privacy, editing, sharing, recovery, isolation and signou
   return output;
  }
  const p='/api/business-card/';
+ assert.equal((await req('POST',p+'signup',{slug:'studio-dj',name:'Duplicate',password:'long-test-pass'})).status,409);
  const signup=await req('POST',p+'signup',{slug:'studio',name:'Studio A',password:'long-test-pass'});
  assert.equal(signup.status,201);const {token,recoveryCode}=signup.body;
  assert.equal(db.djs.length,1);assert.equal(db.requests.length,1);assert.equal(db.businessCards.length,1);
