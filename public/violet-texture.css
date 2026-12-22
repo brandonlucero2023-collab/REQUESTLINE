@@ -1,5 +1,30 @@
-body,
-body.home.signed-in-dj {
+/* Liquid Neon — brand violet, magenta and glossy obsidian. */
+body, body.home.signed-in-dj {
   min-height: 100vh;
-  background: #050505;
+  background-color: #050505;
+  background-image:
+    radial-gradient(ellipse at 12% 12%, #6526a84d, transparent 46%),
+    radial-gradient(ellipse at 90% 38%, #c72b9d30, transparent 43%),
+    radial-gradient(ellipse at 24% 85%, #4220a53d, transparent 45%),
+    linear-gradient(145deg, #050505 15%, #160b22 48%, #050505 85%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+body :is(.panel, .tip-card, .guest-profile-card, .home-plans a) {
+  background-image: linear-gradient(155deg, #ffffff0d, transparent 42%), linear-gradient(135deg, #261332, #100b18 65%, #21102d);
+  border-color: #a86bd066;
+  box-shadow: inset 0 1px 0 #ffffff22, 0 8px 24px #0005, 0 0 16px #a24de512;
+}
+body :is(.primary, .tip-button, a.cta) {
+  background-image: linear-gradient(115deg, #f7d8ff, #df9bff 48%, #f0a8e9) !important;
+  color: #19051e !important;
+  box-shadow: inset 0 1px 0 #ffffff99, 0 4px 18px #c85af44d;
+}
+body :is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid #f2c3ff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body :is(.primary, .tip-button, a.cta) { transition: box-shadow .2s ease; }
+  body :is(.primary, .tip-button, a.cta):hover { box-shadow: inset 0 1px 0 #ffffff99, 0 4px 24px #c85af477; }
 }

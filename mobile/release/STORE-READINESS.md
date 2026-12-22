@@ -56,7 +56,8 @@ Sources reviewed:
 The current mobile lockfile resolves Expo 56.0.24, glob 13.0.7, minimatch 10.2.6, plist 3.1.1 and zod 3.25.76. Local npm audit reports 16 findings (13 high, 3 moderate) through Expo build/CLI dependencies. Fixed versions are outside the current declared dependency ranges; do not force-downgrade Expo or assume untested major overrides are safe. npm audit --audit-level=moderate must pass against the chosen, compatible release toolchain (or a documented, reviewed exception before release), in addition to bundle export and native build verification. The advisory count is not a count of independent exploited defects.
 
 ## Launch acceptance (all still required)
-- [ ] Integrate PR #18 and #2 into an isolated candidate branch, resolve conflicts, rerun full regression including PostgreSQL, browser and native tests.
+- [x] Integrate PR #18 and #2 into an isolated candidate branch; resolve conflicts and pass local combined regression (76 tests).
+- [ ] Verify new integrated remote CI including real TLS PostgreSQL, browser and native bundle tests.
 - [ ] Isolated HTTPS staging, no shared production secrets, backup and restore drill.
 - [ ] Remaining native feature parity, moderation, signup/recovery, deletion completion, crash handling and accessibility.
 - [ ] Safe mobile dependency remediation and review.

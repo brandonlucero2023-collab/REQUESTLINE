@@ -479,6 +479,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
     <div class="rd-nav-group"><h3>Business</h3>
       <a href="/?view=account&amp;mode=signup&amp;type=business"><span class="rd-nav-icon" aria-hidden="true">▤</span><span><strong>Digital business cards</strong><small>Create your own personal or business card</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
       <a href="/business-card?mode=directory"><span class="rd-nav-icon" aria-hidden="true">⌕</span><span><strong>Find a business</strong><small>Explore the business directory</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
+      <a href="/venue-connect"><span class="rd-nav-icon" aria-hidden="true">▦</span><span><strong>Table Connect</strong><small>Venue management and table QR codes</small></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a>
     </div>
     <div class="rd-nav-group rd-nav-account"><h3>Account</h3><a href="/?view=account"><span class="rd-nav-icon" aria-hidden="true">◎</span><span><strong>Sign in</strong></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a><a href="/?view=account&amp;mode=signup"><span class="rd-nav-icon" aria-hidden="true">＋</span><span><strong>Create account</strong></span><span class="rd-nav-arrow" aria-hidden="true">›</span></a></div>
   </nav>
@@ -1169,7 +1170,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <span id="saveToastMessage"></span>
 </div>
 <script>
-const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;let legacyAuth=false, chooseAccount=false;
+const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set'),tableConnect=qs.get('table');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;let legacyAuth=false, chooseAccount=false;
 function updateAccountFields(){
   const business=$('accountType').value==='business';
   $('accountNameLabel').textContent=business?'Business or personal name':$('accountType').value==='dj'?'DJ name':'Display name';
@@ -1481,7 +1482,8 @@ async function sendSongRequest(tipAmount = 0) {
       ...requestSmsData('song'),
       song: $('song').value, artist: $('artist').value,
       guest: $('guestName').value, message: $('message').value,
-      ...(venueSet ? {venueSet} : {})
+      ...(venueSet ? {venueSet} : {}),
+      ...(tableConnect!==null ? {tableConnect} : {})
     });
     status.textContent = 'Request sent! ' + (result.smsRequested
       ? 'We’ll text you if the DJ accepts.' : 'The DJ decides which tracks to play.');
@@ -1683,7 +1685,19 @@ function replyButton(text, action) {
 const djQueueFilters = [...document.querySelectorAll('[data-queue-filter]')];
 let djQueueFilter = 'pending';
 let djQueueSnapshot;
+let djQueueSnapshotOwner;
 let djQueueSignature;
+// Notification receipt identifiers stay in the fragment (never sent to HTTP logs).
+function queueTargetFromLocation() {
+  const params = new URLSearchParams(location.search);
+  return params.get('view') === 'dj' && params.get('tab') === 'requests'
+    ? /^#request=([a-f0-9]{48})$/.exec(location.hash)?.[1] : undefined;
+}
+let pendingQueueTarget = queueTargetFromLocation();
+window.addEventListener('hashchange', () => {
+  pendingQueueTarget = queueTargetFromLocation();
+  if (pendingQueueTarget && session && current && djQueueSnapshotOwner === current.id) updateDJRequestQueue(djQueueSnapshot);
+});
 
 function djQueueGroup(request) {
   if (request.status === 'accepted') return 'accepted';
@@ -1693,10 +1707,31 @@ function djQueueGroup(request) {
 
 function updateDJRequestQueue(result) {
   djQueueSnapshot = result;
+  djQueueSnapshotOwner = current?.id;
   const signature = JSON.stringify([result.requests, result.quickReplies, result.passReasons]);
-  if (djQueueSignature === signature) return;
+  if (djQueueSignature === signature && !pendingQueueTarget) return;
   djQueueSignature = signature;
+  // Select the status group only from the signed-in DJ's authorized queue.
+  const target = pendingQueueTarget && result.requests.find(request => request.id === pendingQueueTarget);
+  if (target) {
+    djQueueFilter = djQueueGroup(target);
+    for (const tab of djQueueFilters) tab.setAttribute('aria-pressed', String(tab.dataset.queueFilter === djQueueFilter));
+  }
   renderDJRequestQueue();
+  if (target) {
+    const card = [...$('queue').querySelectorAll('[data-queue-id]')].find(item => item.dataset.queueId === target.id);
+    if (card) {
+      const details = card.querySelector('details');
+      if (details) details.open = true;
+      card.tabIndex = -1;
+      card.focus({preventScroll: true});
+      card.scrollIntoView({block: 'nearest'});
+    }
+  }
+  if (pendingQueueTarget) {
+    pendingQueueTarget = undefined;
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
 }
 
 function renderDJRequestQueue() {
@@ -2041,7 +2076,8 @@ $('birthdayForm').onsubmit = async event => {
       kind: 'birthday',
       birthdayName: $('birthdayName').value,
       message: $('birthdayMessage').value,
-      ...(venueSet ? {venueSet} : {})
+      ...(venueSet ? {venueSet} : {}),
+      ...(tableConnect!==null ? {tableConnect} : {})
     });
     status.textContent = 'Birthday message sent to the DJ!'+(result.smsRequested ? ' We’ll text you if the DJ accepts.' : '');
     event.target.reset();
@@ -3313,7 +3349,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=payment-drawer-v3" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=payment-drawer-v3" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-table-v6" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>

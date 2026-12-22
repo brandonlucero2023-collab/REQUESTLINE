@@ -1,6 +1,7 @@
 const stripeTips = require('./stripe-tip-alerts');
 const {handleBusinessCard} = require('./business-card');
 const {emailInUse,universalLogin}=require('./universal-account');
+const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
 const deletionIntake=require('./account-deletion').createDeletionIntake();
@@ -474,6 +475,10 @@ if(method==='GET' && p==='/business-card'){
 if(p.startsWith('/api/business-card/')){
   return await handleBusinessCard(req,res,url,db,{send,body,origin:connectOrigin,async saveState(state){await save(state);db=state;}});
 }
+if(p==='/venue-connect'||p==='/table-connect'||p.startsWith('/table-connect-qr/')||p==='/api/venue-connect'||p==='/api/public-table-connect'||p==='/api/admin/venue-connect'){
+  // All /api/ mutations run through the existing server queue, including SMS expiry.
+  return await handleVenueConnect(req,res,url,db,{body,send,findVenue,async saveState(state){await save(state);db=state;}});
+}
 if(method==='GET' && p==='/table'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
   return fs.createReadStream(path.join(__dirname,'public','table.html')).pipe(res);
@@ -896,7 +901,7 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   const nextState = withMobilePush({...db, requests: db.requests.map(item => item === request ? updated : item)},{scope:'dj',ref:request.djId,eventId:'guest-reply:'+request.id+':'+updated.guestReactionEvents.at(-1).id,kind:'guest-reply',requestId:request.id});
   await save(nextState);
   db = nextState;
-  void phonePush.send(request.djId, 'reply').catch(() => console.warn('Reply push could not be delivered'));
+  void phonePush.send(request.djId, 'reply', undefined, undefined, request.id).catch(() => console.warn('Reply push could not be delivered'));
   return send(res, 200, guestReceipt(updated));
 }
 if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
@@ -933,6 +938,11 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
     Object.assign(request, {venueId: venue.id, venueName: venue.name, venueSet: input.venueSet});
   }
+  if(input.tableConnect!==undefined){
+    const table=resolveTableRequest(db,input.tableConnect,dj,input.venueSet,request.created);
+    if(!table||station)return send(res,409,{error:'This table or DJ set has changed. Scan the table QR again.'});
+    Object.assign(request,{venueConnectTableId:table.id,tableLabel:'Table '+String(table.number).padStart(2,'0')});
+  }
   if (input.kind === 'birthday') {
     const birthdayName = String(input.birthdayName || '').trim().slice(0, 80);
     if (!birthdayName || !message) {
@@ -962,7 +972,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   await save(nextState);
   db = nextState;
   notifyDJByText(dj, request.kind);
-  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
+  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song', undefined, undefined, request.id)
     .catch(() => console.warn('Could not send a DJ phone alert'));
   return send(res, 200, {ok: true, id: request.id, alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
@@ -1334,7 +1344,7 @@ if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   });
 }
 if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});if(method==='GET'&&p==='/api/admin/overview')return send(res,200,{djs:db.djs.map(publicDJ),bookings:db.bookings,announcements:db.announcements});if(method==='POST'&&p==='/api/admin/announcements'){let b=await body(req),title=String(b.title||'').trim().slice(0,120),message=String(b.message||'').trim().slice(0,1000);if(!title||!message)return send(res,400,{error:'Title and message required'});let a={id:token(),title,message,published:true,created:Date.now()};db.announcements.push(a);await save();return send(res,200,{announcement:a})}if(method==='DELETE'&&p.startsWith('/api/admin/announcements/')){db.announcements=db.announcements.filter(a=>a.id!==p.split('/')[4]);await save();return send(res,200,{ok:true})}}
-if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:b.heartbeat===true?'serato-live':'companion'};await save();return send(res,200,{ok:true})}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
 // Expire stored phone numbers from requests the DJ has not accepted in time.
@@ -1371,7 +1381,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');
@@ -1397,3 +1407,4 @@ async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS re
     console.log('Default-online DJ rollout applied');
   }
   server.listen(PORT,()=>{console.log('REQUESTDROP running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+
