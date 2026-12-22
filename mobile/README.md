@@ -9,6 +9,11 @@
 - Expo prebuild generates native projects; Android Studio/SDK 36+ and a Mac with Xcode 26.4+ are required to compile the actual iOS/Android binaries locally. Use EAS profiles only after project ownership and any cost are confirmed.
 - Do not directly install a development or signing profile into production. Do not set the write flag in EAS production until launch acceptance, code review and database backup.
 
+### Public deep links
+- Website QR scanning accepts HTTPS DJ, venue, and business card routes on requestdrop.us, www.requestdrop.us, and the existing redirected requestline-ylof.onrender.com hostname. DJ `set` identifiers are preserved when included in a supported DJ link; the backend remains responsible for validating the set and DJ relationship.
+- Native OS deep links also recognize `requestdrop://dj/<handle>`, `requestdrop://venue/<venue-id>`, and `requestdrop://business/<handle>`. The DJ form accepts an optional `?set=<venue-set-id>`. Custom-scheme URLs are not accepted as camera-scanned QR codes. These routes must remain public; private receipts, authentication, payment, or administration links are not accepted by this parser.
+- Parser and route parameter tests run without a native device. Verify installed-app cold/warm starts, camera scan behavior, and HTTPS domain association on physical signed builds before release.
+
 ## Included implementation
 - Native stack navigation; exact existing logo, dark violet styling; Expo Camera QR scan with trusted-domain/path checks; haptics and OS sharing.
 - DJ and venue discovery; venue rosters, current/upcoming sets, native link to directions; read-only business directory and cards.

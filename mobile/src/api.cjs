@@ -6,21 +6,42 @@ function apiOrigin(value) {
  if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.hash||u.port) throw Error('Set an HTTPS API origin.');
  return u.origin;
 }
-function parseLink(value) {
+const webOrigins=new Set(['https://requestdrop.us','https://www.requestdrop.us','https://requestline-ylof.onrender.com']);
+const routeKeys=['dj','venue','card','set'];
+function parsePublicLink(value,allowNative=false) {
  try{
+  if(typeof value!=='string')return null;
   const u=new URL(value);
-  if(u.origin!=='https://requestdrop.us' && u.origin!=='https://www.requestdrop.us')return null;
-  const slug=u.pathname.match(/^\/q\/([a-z0-9-]{3,35})\/?$/)?.[1] || u.searchParams.get('dj');
-  if(slug && handle.test(slug))return {type:'DJ',slug};
-  const card=u.pathname==='/business-card'&&u.searchParams.get('card');
-  if(card && handle.test(card))return {type:'Business',slug:card};
-  const venue=u.searchParams.get('venue');
-  if(venue && id.test(venue))return {type:'Venue',id:venue};
+  if(u.username||u.password||u.port)return null;
+  const params=u.searchParams;
+  const only=(...allowed)=>routeKeys.every(key=>params.getAll(key).length<=(allowed.includes(key)?1:0));
+  const dj=slug=>{const set=params.get('set');return handle.test(slug||'')&&(!params.has('set')||id.test(set||''))?{type:'DJ',slug,...(set?{venueSet:set}:{})}:null;};
+  // Custom-scheme links are untrusted OS input. Permit only public profile screens,
+  // never account, admin, payment, or private receipt navigation.
+  if(allowNative&&u.protocol==='requestdrop:'){
+   const value=u.pathname.match(/^\/([a-z0-9-]+)\/?$/)?.[1];
+   if(!value)return null;
+   if(u.hostname==='dj'&&only('set'))return dj(value);
+   if(u.hostname==='venue'&&only()&&id.test(value))return {type:'Venue',id:value};
+   if(u.hostname==='business'&&only()&&handle.test(value))return {type:'Business',slug:value};
+   return null;
+  }
+  if(!webOrigins.has(u.origin))return null;
+  const slug=u.pathname.match(/^\/q\/([a-z0-9-]{3,35})\/?$/)?.[1];
+  if(slug&&only('set'))return dj(slug);
+  if(['/', '/index.html'].includes(u.pathname)&&only('dj','set'))return dj(params.get('dj'));
+  const card=params.get('card');
+  if(/^\/business-card\/?$/.test(u.pathname)&&only('card')&&handle.test(card||''))return {type:'Business',slug:card};
+  const venue=params.get('venue');
+  if(/^\/(venues|djs)\/?$/.test(u.pathname)&&only('venue')&&id.test(venue||''))return {type:'Venue',id:venue};
   return null;
  }catch{return null}
 }
+const parseLink=value=>parsePublicLink(value);
+const parseDeepLink=value=>parsePublicLink(value,true);
+const routeParams=target=>target.type==='Venue'?{id:target.id}:{slug:target.slug,...(target.venueSet?{venueSet:target.venueSet}:{})};
 function pathSegment(value, kind) {
- if(!(kind==='handle'?handle:id).test(value))throw Error('Invalid profile or request identifier.');
+ if(typeof value!=='string'||!(kind==='handle'?handle:id).test(value))throw Error('Invalid profile or request identifier.');
  return value;
 }
 function createApi(origin, fetcher=fetch, {timeoutMs=15000}={}) {
@@ -50,4 +71,4 @@ function createApi(origin, fetcher=fetch, {timeoutMs=15000}={}) {
   return data;
  };
 }
-module.exports={apiOrigin,parseLink,pathSegment,createApi};
+module.exports={apiOrigin,parseLink,parseDeepLink,routeParams,pathSegment,createApi};
