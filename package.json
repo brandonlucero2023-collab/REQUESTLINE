@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test test/*.test.js mobile/test/api.test.cjs",
     "start": "node server.js"
   },
   "keywords": [],
@@ -20,4 +20,3 @@
     "web-push": "^3.6.7"
   }
 }
-
