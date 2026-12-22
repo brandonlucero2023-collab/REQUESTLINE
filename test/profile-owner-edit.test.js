@@ -41,12 +41,15 @@ test('public DJ and business card edit authorization is bound to the authenticat
     const result=await api(djRoute,token);assert.equal(result.status,200);assert.equal(result.body.canEdit,false);assert.equal(result.cache,'no-store');
   }
   assert.equal((await api(djRoute,djA.token)).body.canEdit,true);
-  const zelle='/api/me/zelle', recipient='payment@example.com';
+  const zelle='/api/me/zelle', recipient='payment@example.com', recipientName='Test Recipient';
   assert.equal((await api(zelle,undefined,'PATCH',{recipient,expectedProfileId:djA.id})).status,401);
   assert.equal((await api(zelle,djB.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,403);
   assert.equal((await api(zelle,djA.token,'PATCH',{recipient:'not valid',expectedProfileId:djA.id})).status,400);
-  assert.equal((await api(zelle,djA.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,200);
+  assert.equal((await api(zelle,djA.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,400);
+  assert.equal((await api(zelle,djA.token,'PATCH',{recipient,recipientName,expectedProfileId:djA.id})).status,200);
   assert.equal((await api(djRoute)).body.dj.zelleRecipient,recipient);
+  assert.equal((await api(djRoute)).body.dj.zelleRecipientName,recipientName);
+  assert.equal((await api('/api/dj/'+djB.slug)).body.dj.zelleRecipientName,'');
   const id='e'.repeat(48), reply='/api/requests/'+id+'/quick-reply', receipt='/api/request-status/'+id;
   for(let i=0;i<2;i++){
     assert.equal((await api(reply,djA.token,'PATCH',{reply:'great-pick'})).status,200);
@@ -64,6 +67,7 @@ test('public DJ and business card edit authorization is bound to the authenticat
   assert.equal(activity.tipSummary.totalCents,500);
   assert.equal((await api(zelle,djA.token,'PATCH',{recipient:'',expectedProfileId:djA.id})).status,200);
   assert.equal((await api(djRoute)).body.dj.zelleRecipient,'');
+  assert.equal((await api(djRoute)).body.dj.zelleRecipientName,'');
 
   assert.equal((await api('/api/me',undefined,'PATCH',{expectedProfileId:djA.id,profile:{bio:'Guest'}})).status,401);
   assert.equal((await api('/api/me',djB.token,'PATCH',{expectedProfileId:djA.id,profile:{bio:'Hijack'}})).status,403);
