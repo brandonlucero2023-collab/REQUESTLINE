@@ -431,8 +431,13 @@
   }
 
   const tipMethods={stripe:'Stripe',venmo:'Venmo',cashapp:'Cash App',paypal:'PayPal',zelle:'Zelle',applepay:'Apple Pay',googlepay:'Google Pay',cash:'Cash',other:'Other'};
-  const tipDetails=document.createElement('details');
-  const tipToggle=document.createElement('summary');tipToggle.textContent='＋ Log received tip';tipDetails.append(tipToggle);
+  const tipDetails=document.createElement('details');tipDetails.className='rd-log-tip';
+  const tipToggle=document.createElement('summary');
+  const logIcon=document.createElement('span');logIcon.className='rd-payment-icon';logIcon.textContent='＋';logIcon.setAttribute('aria-hidden','true');
+  const logCopy=document.createElement('span');logCopy.className='rd-payment-label';
+  const logTitle=document.createElement('strong');logTitle.textContent='Log received tip';
+  const logDesc=document.createElement('small');logDesc.textContent='Record an external or cash tip';
+  logCopy.append(logTitle,logDesc);tipToggle.append(logIcon,logCopy);tipDetails.append(tipToggle);
   const tipForm=document.createElement('form');
   const addField=(label,input)=>{const l=document.createElement('label');l.textContent=label;l.append(input);tipForm.append(l);return input;};
   const method=addField('Payment method',document.createElement('select'));
