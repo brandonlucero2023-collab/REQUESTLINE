@@ -678,6 +678,11 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <button type="button" class="btn" id="djRequestAlertOpen">View requests</button>
   <button type="button" class="btn dj-request-alert-close" id="djRequestAlertClose" aria-label="Dismiss request alert">×</button>
 </aside>
+<aside id="djGuestReplyAlert" class="dj-request-alert" aria-label="Guest reply" hidden style="bottom:calc(140px + env(safe-area-inset-bottom,0px))">
+  <div class="dj-request-alert-copy" role="status" aria-atomic="true"><strong>💬 Guest replied</strong><span id="djGuestReplyAlertDetail"></span></div>
+  <button type="button" class="btn" id="djGuestReplyAlertOpen">View reply</button>
+  <button type="button" class="btn dj-request-alert-close" id="djGuestReplyAlertClose" aria-label="Dismiss reply alert">×</button>
+</aside>
 <aside id="djTipAlert" class="dj-request-alert dj-tip-alert" aria-label="Tip received" hidden>
   <div class="dj-request-alert-copy" role="status" aria-atomic="true">
     <small style="display:block;font-size:9px;letter-spacing:.12em;color:#d8b3f6;font-weight:750">REQUESTDROP</small>
@@ -712,7 +717,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 </section>
 <section class="panel rl-tip-summary" data-desktop-view="overview" aria-label="Incoming recorded tips"><div class="rl-tip-heading"><h2>Incoming tips</h2><button type="button" class="btn" data-desktop-open="tips">View tips ›</button></div><div class="rl-tip-totals"><div><span>Last 24 hours</span><strong id="djTips24hOverview">—</strong></div><div><span>All recorded tips</span><strong id="djTipsTotalOverview">—</strong></div></div><p class="small">Recorded tips · Stripe verified or manually logged · before fees/refunds</p><div id="djTipsRecentOverview" aria-label="Recent tips"></div></section>
 <section class="panel rl-tip-summary" data-desktop-view="tips" aria-label="Incoming recorded tips"><div class="rl-tip-heading"><h2>Incoming tips</h2><button id="rlManageTipping" type="button" class="btn" data-desktop-open="settings" hidden>Payment settings ›</button></div><div class="rl-tip-totals"><div><span>Last 24 hours</span><strong id="djTips24hPayments">—</strong></div><div><span>All recorded tips</span><strong id="djTipsTotalPayments">—</strong></div></div><p class="small">Recorded tips · Stripe verified or manually logged · before fees/refunds</p><div id="djTipsRecentPayments" aria-label="Recent tips"></div></section>
-<section id="rlPaymentLinksCard" class="panel" data-desktop-view="tips" aria-labelledby="rlPaymentLinksTitle"><div class="eyebrow">PAYMENT METHODS</div><h2 id="rlPaymentLinksTitle">Your payment links</h2><p class="small">Add or update your public payment links. Guests can use your saved links to tip you directly. External payment links do not confirm receipt automatically. Log received tips in Incoming tips; do not log a Stripe-confirmed payment again.</p><details class="rl-other-payments"><summary>Add or edit payment links</summary><p class="small">Use your own public HTTPS payment links. Leave unused methods blank.</p><label for="tipUrl">Additional payment link (HTTPS)</label><input id="tipUrl" type="url" placeholder="https://cash.app/$YourHandle" autocomplete="off" spellcheck="false"><div id="paymentFields"></div><button type="button" class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details></section>
+<section id="rlPaymentLinksCard" class="panel" data-desktop-view="tips" aria-labelledby="rlPaymentLinksTitle"><div class="eyebrow">PAYMENT METHODS</div><h2 id="rlPaymentLinksTitle">Your payment links</h2><p class="small">Add or update your public payment links. Guests can use your saved links to tip you directly. External payment links do not confirm receipt automatically. Log received tips in Incoming tips; do not log a Stripe-confirmed payment again.</p><details class="rl-other-payments"><summary>Add or edit payment links</summary><p class="small">Use your own public HTTPS payment links. Leave unused methods blank.</p><label for="tipUrl">Additional payment link (HTTPS)</label><input id="tipUrl" type="url" placeholder="https://cash.app/$YourHandle" autocomplete="off" spellcheck="false"><div id="paymentFields"></div><button type="button" class="primary" onclick="saveTips(this)">Save payment methods</button><p class="small" id="tipsSaveStatus" role="status" hidden></p></details><details class="rl-other-payments"><summary>Zelle</summary><p class="small">Enter your own Zelle-enrolled email or U.S. phone number. This will be shown publicly to guests. Leave blank to remove Zelle.</p><label for="zelleRecipient">Zelle email or phone</label><input id="zelleRecipient" autocomplete="off" placeholder="Email or U.S. mobile number"><button type="button" id="zelleSave" class="primary">Save Zelle</button><p id="zelleStatus" class="small" role="status"></p></details></section>
 <div class="dj-overview-extra" id="djOverviewExtra">
   <section class="panel dj-overview-card">
     <div class="dj-overview-heading"><span class="dj-overview-icon" aria-hidden="true">♫</span><div><h2>Recent requests</h2><p>Latest from your guests</p></div><button class="btn" type="button" data-desktop-open="requests">View queue ›</button></div>
@@ -1247,6 +1252,7 @@ async function loadDJ({offerTour = true} = {}) {
   $('editName').value = current.name;
   $('tipUrl').value = current.tipUrl;
   renderPaymentFields(manualTipLinks || dj.tipLinks || {});
+  $('zelleRecipient').value = dj.zelleRecipient || '';
   refreshConnectStatus();
   renderFields();
   renderPhotoEditor(current);
@@ -1667,6 +1673,7 @@ function renderDJRequestQueue() {
     if (Number.isSafeInteger(request.tipCents) && request.tipCents > 0) {
       copy.append(replyElement('span', new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(request.tipCents / 100) + ' tipped', 'dj-queue-tip'));
     }
+    if (request.recordedTipCents > 0) copy.append(replyElement('span', new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(request.recordedTipCents/100)+' tip recorded (manual)', 'dj-queue-tip'));
     top.append(icon, copy);
     if (djQueueFilter === 'history') top.append(requestBadge(request.status, request.kind));
     card.append(top);
@@ -1771,11 +1778,11 @@ let checkingReceipts = false;
 
 function saveReceipts() {
   try {
-    sessionStorage.setItem(receiptStorageKey, JSON.stringify([...requestReceipts.values()].map(({id, scope, started}) => ({id, scope, started}))));
+    sessionStorage.setItem(receiptStorageKey, JSON.stringify([...requestReceipts.values()].map(({id, scope, started, previous}) => ({id, scope, started, previous}))));
   } catch {}
 }
 
-function trackRequest(scope, id, started = Date.now(), restored = false) {
+function trackRequest(scope, id, started = Date.now(), restored = false, savedPrevious = null) {
   const card = replyElement('article', '', 'request-reply-card');
   const title = replyElement('h3', scope === 'birthday' ? '🎂 Birthday shout-out' : '🎵 Song request');
   const badge = requestBadge('pending', scope);
@@ -1790,7 +1797,7 @@ function trackRequest(scope, id, started = Date.now(), restored = false) {
   tipButton.hidden = true;
   const tipConfirmed = replyElement('p', '', 'dj-queue-tip');
   tipConfirmed.hidden = true;
-  const receipt = {id, scope, started, card, title, badge, outcome, reply, label, controls, tipButton, tipConfirmed, busy: false, revision: 0, previous: restored ? null : {status: 'pending', djReply: ''}};
+  const receipt = {id, scope, started, card, title, badge, outcome, reply, label, controls, tipButton, tipConfirmed, busy: false, revision: 0, previous: restored ? savedPrevious : {status: 'pending', djReply: '', replyEventId:0}};
   const endpoint = '/api/request-status/' + id;
   for (const [reaction, description] of [['🔥', 'Fire'], ['🙌', 'Celebrate'], ['💜', 'Purple heart']]) {
     const button = replyButton(reaction, async () => {
@@ -1835,7 +1842,7 @@ function renderRequestReceipt(receipt, result) {
   requestBadge(result.status, scope, badge);
   outcome.textContent = result.message;
   receipt.tipCheckout = result.tipCheckout || '';
-  receipt.tipButton.hidden = !receipt.tipCheckout;
+  receipt.tipButton.hidden = !receipt.tipCheckout && !activeGuestProfile?.zelleRecipient;
   receipt.tipConfirmed.hidden = !(result.tipCents > 0);
   receipt.tipConfirmed.textContent = result.tipCents > 0 ? new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'}).format(result.tipCents / 100) + ' tip confirmed' : '';
   reply.textContent = result.djReply ? 'DJ reply · ' + result.djReply : '';
@@ -1845,11 +1852,16 @@ function renderRequestReceipt(receipt, result) {
     button.setAttribute('aria-pressed', String(button.textContent === result.reaction));
   }
   const previous = receipt.previous;
-  receipt.previous = {status: result.status, djReply: result.djReply};
-  if (previous && (previous.status !== result.status || previous.djReply !== result.djReply)) {
-    window.dispatchEvent(new CustomEvent('requestline:guest-request-update', {
-      detail: {result, receiptId:receipt.id, replyChanged:previous.djReply !== result.djReply && Boolean(result.djReply), statusChanged: previous.status !== result.status}
-    }));
+  const events = Array.isArray(result.djReplyEvents) ? result.djReplyEvents : [];
+  const lastId = events.at(-1)?.id || 0;
+  receipt.previous = {status: result.status, djReply: result.djReply, replyEventId:lastId};
+  saveReceipts();
+  if (previous) {
+    const fresh = events.filter(e=>e.id>(previous.replyEventId ?? lastId));
+    const notify = (data,replyChanged,statusChanged) => window.dispatchEvent(new CustomEvent('requestline:guest-request-update',{detail:{result:data,receiptId:receipt.id,replyChanged,statusChanged}}));
+    for (const event of fresh) notify({...result,djReply:event.text},true,false);
+    if (!fresh.length && previous.djReply!==result.djReply && result.djReply) notify(result,true,previous.status!==result.status);
+    else if (previous.status!==result.status && !fresh.length) notify(result,false,true);
   }
 }
 
@@ -1878,9 +1890,9 @@ async function refreshRequestOutcomes() {
 if (guestSlug) {
   try {
     const saved = JSON.parse(sessionStorage.getItem(receiptStorageKey) || '[]');
-    for (const {scope, id, started} of saved) {
+    for (const {scope, id, started, previous} of saved) {
       if (/^[a-f0-9]{48}$/.test(id) && ['song', 'birthday'].includes(scope) &&
-          Number.isFinite(started) && Date.now() - started < replyLifetime) trackRequest(scope, id, started, true);
+          Number.isFinite(started) && Date.now() - started < replyLifetime) trackRequest(scope, id, started, true, previous);
     }
   } catch {}
   $('requestTip').onclick = () => openTipOptions();
@@ -1985,6 +1997,18 @@ function stripeTipLink(value) {
     return url.origin==='https://buy.stripe.com'&&!url.username&&!url.password&&/^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)&&!/^\/test_/i.test(url.pathname)?url.origin+url.pathname.replace(/\/$/,''):'';
   } catch { return ''; }
 }
+$('zelleSave').onclick = async () => {
+  if (!current) return;
+  const btn = $('zelleSave'), status = $('zelleStatus');
+  btn.disabled = true; status.textContent = '';
+  try {
+    const result = await api('/api/me/zelle','PATCH',{recipient:$('zelleRecipient').value,expectedProfileId:current.id});
+    if (current?.id !== result.dj.id) return;
+    current = result.dj; $('zelleRecipient').value = current.zelleRecipient;
+    status.textContent = current.zelleRecipient ? 'Zelle added to your public tip options.' : 'Zelle removed.';
+  } catch (error) { status.textContent = error.message; }
+  finally {btn.disabled=false;}
+};
 function renderPaymentFields(manualLinks){
   const box=$('paymentFields');box.replaceChildren();
   for(const [k,label] of Object.entries(paymentMethods)){
@@ -2153,12 +2177,12 @@ function renderPaymentButtons(dj) {
   }
   if (!stripeTipLink(dj.tipUrl)) addPaymentLink(dj.tipUrl, 'DJ payment link');
 
-  const hasOptions = Boolean(stripe || options.size);
+  const hasOptions = Boolean(stripe || options.size || dj.zelleRecipient);
   $('guestSupport').hidden = !hasOptions;
   $('requestTip').hidden = !hasOptions;
   if (!hasOptions && $('tipDialog').open) $('tipDialog').close();
 
-  const signature = JSON.stringify([stripe, [...options]]);
+  const signature = JSON.stringify([stripe, [...options],dj.zelleRecipient]);
   if (displayedTipOptions === signature) return;
   displayedTipOptions = signature;
   const buttons = $('paymentButtons');
@@ -2194,6 +2218,14 @@ function renderPaymentButtons(dj) {
   for (const [link, label] of options) {
     const brand = paymentBrand(link);
     appendPaymentTile(link,names[brand]||(brand==='link'?'External payment link · '+new URL(link).hostname:label),brand,true);
+  }
+  if (dj.zelleRecipient) {
+    const details=document.createElement('details');details.className='rl-other-payments';details.style.gridColumn='1 / -1';
+    const summary=document.createElement('summary');summary.className='rl-payment-button';summary.textContent='Zelle';
+    const instructions=replyElement('p','Open Zelle in your banking app. Send your tip to the recipient below. Verify their name before sending. The DJ can record the tip after receiving it.','small');
+    const recipient=replyElement('p',dj.zelleRecipient);recipient.style.overflowWrap='anywhere';
+    const copy=replyButton('Copy Zelle recipient',async()=>{try{await navigator.clipboard.writeText(dj.zelleRecipient);copy.textContent='Copied!';}catch{copy.textContent='Select and copy the recipient above';}});
+    details.append(summary,instructions,recipient,copy);buttons.append(details);
   }
   applyRequestTipLinks();
 }
@@ -3142,7 +3174,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=tip-ledger-reply-v1" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=desktop-overview-grid" defer></script><script src="/dj-workspace.js?v=zelle-reply-events-v2" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>
