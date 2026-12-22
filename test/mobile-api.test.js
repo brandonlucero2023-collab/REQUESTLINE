@@ -16,7 +16,7 @@ test('staged native DJ session preserves web access, scopes owner writes and log
  const djB={id:'2'.repeat(48),slug:'dj-two',name:'DJ Two',token:'b'.repeat(48),salt,passwordHash:makePasswordHash(salt,password),loginEmail:'dj-two@example.test',requestsOpen:true};
  await fs.writeFile(dataFile,JSON.stringify({djs:[djA,djB],businessCards:[{slug:'existing-business',profile:{name:'Existing Business'}}],requests:[],bookings:[],announcements:[],defaultOnlineRolloutV1:true}));
  const port=await localPort();
- const child=spawn(process.execPath,[path.join(__dirname,'../server.js')],{env:{PATH:process.env.PATH,PORT:String(port),DATA_FILE:dataFile,REQUESTDROP_MOBILE_ENABLED:'true'},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,[path.join(__dirname,'../server.js')],{env:{PATH:process.env.PATH,PORT:String(port),DATA_FILE:dataFile,REQUESTDROP_MOBILE_ENABLED:'true',REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED:'true',ADMIN_KEY:'synthetic-admin-test-key'},stdio:['ignore','pipe','pipe']});
  t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit');}await fs.rm(dir,{recursive:true,force:true});});
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);child.stdout.on('data',b=>{if(String(b).includes('REQUESTDROP running')){clearTimeout(timer);resolve();}});child.once('exit',c=>{clearTimeout(timer);reject(Error('Server exited '+c));});});
  async function api(p,method='GET',token,body){const r=await fetch('http://127.0.0.1:'+port+p,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,body:await r.json()};}
@@ -30,6 +30,23 @@ test('staged native DJ session preserves web access, scopes owner writes and log
  assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djB.id,profile:{bio:'bad'}})).status,403);
  assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djA.id,slug:'existing-business'})).status,409);
  assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djA.id,profile:{bio:'native edit'}})).status,200);
+ assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djA.id,tipLinks:{paypal:'https://example.test/unsafe'}})).status,403);
+ assert.equal((await api('/api/me','PATCH',token,{expectedProfileId:djA.id,tipUrl:'https://example.test/unsafe'})).status,403);
+ assert.equal((await api('/api/mobile/account-deletion','POST',null,{expectedAccountId:djA.id,password,confirmation:'DELETE'})).status,401);
+ assert.equal((await api('/api/mobile/account-deletion','POST',token,{expectedAccountId:djB.id,password,confirmation:'DELETE'})).status,403);
+ const deletionPayload={expectedAccountId:djA.id,password,confirmation:'DELETE'};
+ const deletion=await api('/api/mobile/account-deletion','POST',token,deletionPayload);
+ assert.equal(deletion.status,202);assert.equal(deletion.body.request.status,'pending');
+ assert.deepEqual((await api('/api/mobile/account-deletion','POST',token,deletionPayload)).body.request,deletion.body.request);
+ const webDeletion=await api('/api/account/deletion-request','POST',null,{role:'dj',identifier:djA.loginEmail,password,confirmation:'DELETE'});
+ assert.equal(webDeletion.status,202);assert.deepEqual(webDeletion.body.request,deletion.body.request);
+ assert.equal((await api('/api/admin/account-deletion-requests')).status,401);
+ const admin=await fetch('http://127.0.0.1:'+port+'/api/admin/account-deletion-requests',{headers:{'x-admin-key':'synthetic-admin-test-key'}});
+ assert.equal(admin.status,200);assert.equal((await admin.json()).requests.length,1);
+ const deletionPage=await fetch('http://127.0.0.1:'+port+'/account-deletion');
+ assert.equal(deletionPage.status,200);assert.match(await deletionPage.text(),/Request account deletion/);
+ assert.equal((await api('/api/mobile/me','GET',token)).status,200);
+
  const payload={song:'Synthetic song',artist:'Synthetic artist',clientRequestId:'f1d12345-aaaa-4f01-8bbb-123456789001'};const request=await api('/api/request/'+djA.slug,'POST',null,payload);
  assert.equal(request.status,200);const requestId=request.body.id;
  assert.equal((await api('/api/request/'+djA.slug,'POST',null,payload)).body.id,requestId);

@@ -42,3 +42,6 @@
 - https://support.google.com/googleplay/android-developer/answer/11926878
 - https://support.google.com/googleplay/android-developer/answer/13327111
 - https://docs.expo.dev/versions/v56.0.0/
+
+## 2026-12-22 continuation
+See [STORE-READINESS.md](release/STORE-READINESS.md) for development-only iOS and Android release preparation, listing drafts, security gate and remaining completion steps. Owner-confirmed deletion intake is implemented behind REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED (enabled only by the synthetic staging script for now); actual deletion fulfillment and user confirmation are still launch blockers. Native PATCH /api/me cannot change payout/payment links. Keep the draft PR; do not merge or enable live configuration. Run npm run release:security from mobile before release.

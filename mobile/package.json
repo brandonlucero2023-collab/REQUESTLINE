@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "test": "node --test test/*.test.cjs",
-    "check": "expo install --check && expo export --platform android --output-dir dist/android && expo export --platform ios --output-dir dist/ios"
+    "check": "expo install --check && expo export --platform android --output-dir dist/android && expo export --platform ios --output-dir dist/ios",
+    "release:security": "npm audit --audit-level=moderate"
   },
   "dependencies": {
     "@react-navigation/native": "^7.1.0",

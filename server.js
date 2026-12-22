@@ -3,6 +3,8 @@ const {handleBusinessCard} = require('./business-card');
 const {emailInUse,universalLogin}=require('./universal-account');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
+const deletionIntake=require('./account-deletion').createDeletionIntake();
+const deletionEnabled=()=>process.env.REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED==='true';
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -446,6 +448,25 @@ if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&met
  (p==='/api/venue-sets'&&method==='GET')
  )) return send(res,403,{error:'This operation is not available in the native DJ session.'});
 
+// Owner-verified deletion requests, staged behind an independent rollout flag.
+if((p==='/account-deletion'||p==='/account-deletion.js')&&method==='GET'){
+ if(!deletionEnabled())return send(res,404,{error:'Not found'});
+ res.writeHead(200,{'Content-Type':p.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});
+ return fs.createReadStream(path.join(__dirname,'public',p.endsWith('.js')?'account-deletion.js':'account-deletion.html')).pipe(res);
+}
+if(p==='/api/account/deletion-request'&&method==='POST'){
+ if(!deletionEnabled())return send(res,503,{error:'Account deletion intake is not enabled here.'});
+ const result=deletionIntake.submit(db,await body(req,4000),{remote:req.socket.remoteAddress});
+ if(result.error)return send(res,result.status,{error:result.error});
+ if(result.state!==db){await save(result.state);db=result.state;}
+ return send(res,result.status,{request:result.receipt});
+}
+if(p==='/api/admin/account-deletion-requests'&&method==='GET'){
+ if(!deletionEnabled())return send(res,404,{error:'Not found'});
+ const secret=process.env.ADMIN_KEY;
+ if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});
+ return send(res,200,{requests:db.accountDeletionRequests||[]});
+}
 if(method==='GET' && p==='/business-card'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
   return fs.createReadStream(path.join(__dirname,'public','business-card.html')).pipe(res);
@@ -806,7 +827,14 @@ if(p.startsWith('/api/mobile/')){
    const next=mobilePush.setTarget(db,{scope:'dj',ref:session.dj.id,sessionHash:session.session.hash,token:pushToken,enabled});await save(next);db=next;
    return send(res,200,{enabled});
  }
- if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj)});
+ if(method==='POST'&&p==='/api/mobile/account-deletion'){
+   if(!deletionEnabled())return send(res,503,{error:'Account deletion intake is not enabled here.'});
+   const result=deletionIntake.submit(db,await body(req,4000),{authenticatedDJ:session.dj,remote:req.socket.remoteAddress});
+   if(result.error)return send(res,result.status,{error:result.error});
+   if(result.state!==db){await save(result.state);db=result.state;}
+   return send(res,result.status,{request:result.receipt});
+ }
+ if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj),accountDeletionAvailable:deletionEnabled()});
  if(method==='POST'&&p==='/api/mobile/logout'){
    const revoked=revokeMobileSession(db,bearerToken(req.headers.authorization));const next={...revoked,mobilePushTargets:(revoked.mobilePushTargets||[]).filter(x=>x.sessionHash!==session.session.hash)};await save(next);db=next;
    return send(res,200,{ok:true});
@@ -1098,6 +1126,10 @@ if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
 }
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
+  // Native clients may update profile and availability, not payout configuration.
+  if(mobileSession(req)&&(!updates||typeof updates!=='object'||Array.isArray(updates)||Object.keys(updates).some(k=>!['expectedProfileId','name','slug','profile','djStatus','requestsOpen','photo'].includes(k))))
+    return send(res,403,{error:'This operation is not available in the native DJ session.'});
+
   if (updates.expectedProfileId !== undefined && updates.expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own DJ profile.'});
   const nextDJ = {...d};
 
@@ -1339,7 +1371,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');

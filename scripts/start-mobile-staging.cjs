@@ -14,7 +14,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rd-native-staging-'));
 const salt=crypto.randomBytes(24).toString('hex');
 const state={defaultOnlineRolloutV1:true,djs:[{id:crypto.randomBytes(24).toString('hex'),slug:'staging-dj',name:'Staging DJ (test)',salt,passwordHash:makePasswordHash(salt,password),loginEmail:'staging-dj@example.test',accountType:'dj',requestsOpen:true,djStatus:'online',profile:{headline:'Synthetic QA profile'}}],requests:[],bookings:[],announcements:[],businessCards:[]};
 const dataFile=path.join(dir,'state.json');fs.writeFileSync(dataFile,JSON.stringify(state),{mode:0o600});
-const env={PATH:process.env.PATH,HOME:process.env.HOME,PORT:process.env.PORT||'3000',DATA_FILE:dataFile,REQUESTDROP_MOBILE_ENABLED:'true'};
+const env={PATH:process.env.PATH,HOME:process.env.HOME,PORT:process.env.PORT||'3000',DATA_FILE:dataFile,REQUESTDROP_MOBILE_ENABLED:'true',REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED:'true'};
 // Only enable the separate native push test project when explicitly configured.
 if(process.env.REQUESTDROP_STAGING_NATIVE_PUSH==='true'&&process.env.REQUESTDROP_STAGING_EXPO_ACCESS_TOKEN){
  env.REQUESTDROP_NATIVE_PUSH_ENABLED='true';env.REQUESTDROP_EXPO_ACCESS_TOKEN=process.env.REQUESTDROP_STAGING_EXPO_ACCESS_TOKEN;

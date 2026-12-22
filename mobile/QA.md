@@ -24,3 +24,9 @@ Date: 2026-12-21 (Pacific). This is evidence for a development branch, not a sto
 - GitHub Actions run 50961028068 succeeded on the staged mobile change: https://github.com/brandonlucero2023-collab/REQUESTLINE/actions/runs/50961028068
 - Backend npm audit initially flagged fflate 0.8.2. Upgraded to 0.8.4 in the development branch; all 32 tests passed again and backend npm audit --omit=dev reported zero advisories. This does not establish overall application security.
 - Mobile npm audit reported 16 entries (13 high, 3 moderate), concentrated in the Expo CLI/build-tool dependency chains (glob/minimatch, plist, zod). The proposed automatic forced remediation would downgrade Expo and break the chosen platform/toolchain requirements. Do not force it or release before a compatible remediation and a security review. Test only trusted inputs in the build environment; no release signing credentials have been introduced.
+
+## 2026-12-22 continuation
+- Local complete mobile-branch tests: 42 passed, 0 failures or skips, including new deletion intake and native payment field scope assertions. Expo SDK check and both Android/iOS Hermes exports passed. These are unsigned JavaScript bundles only.
+- Reproduced 16 dependency audit findings (13 high, 3 moderate); no compatible fix exists within the current declared glob, minimatch, plist and zod ranges. No forced override or SDK downgrade used. Explicit release audit command added. Do not release with unreviewed findings.
+- Deletion intake is not deletion fulfillment; no production user deletion was performed. The web form, native flow, pending receipt, owner/password and duplicate guards were tested on synthetic data. Real data cleanup, retention, completion notice, and published URL still need verification.
+- Release metadata drafts and per-store signing, privacy, test and submission gates are in [STORE-READINESS.md](release/STORE-READINESS.md).
