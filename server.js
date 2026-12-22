@@ -1085,7 +1085,12 @@ if (method === 'PATCH' && p === '/api/me') {
   const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
   await save(nextState);
   db = nextState;
-  return send(res, 200, {dj: publicDJ(nextDJ)});
+  const result = {dj: publicDJ(nextDJ)};
+  if (updates.tipUrl !== undefined || updates.tipLinks !== undefined) {
+    result.manualTipLinks = {...(nextDJ.tipLinks || {})};
+    if (nextDJ.stripeConnectTipLink) for (const key of Object.keys(result.manualTipLinks)) if (result.manualTipLinks[key] === nextDJ.stripeConnectTipLink) delete result.manualTipLinks[key];
+  }
+  return send(res, 200, result);
 }
 if (method === 'POST' && p === '/api/me/serato-companion') {
   const {zipSync, strToU8} = require('fflate');

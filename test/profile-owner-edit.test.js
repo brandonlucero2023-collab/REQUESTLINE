@@ -41,6 +41,14 @@ test('public DJ and business card edit authorization is bound to the authenticat
     const result=await api(djRoute,token);assert.equal(result.status,200);assert.equal(result.body.canEdit,false);assert.equal(result.cache,'no-store');
   }
   assert.equal((await api(djRoute,djA.token)).body.canEdit,true);
+  const payments=await api('/api/me',djA.token,'PATCH',{expectedProfileId:djA.id,tipLinks:{venmo:'https://venmo.com/u/test',cashapp:'https://cash.app/$test'}});
+  assert.equal(payments.status,200);
+  assert.equal(payments.body.manualTipLinks.venmo,'https://venmo.com/u/test');
+  assert.equal(payments.body.manualTipLinks.cashapp,'https://cash.app/$test');
+  assert.equal((await api('/api/me',djA.token)).body.manualTipLinks.venmo,payments.body.manualTipLinks.venmo);
+  const invalidPayment=await api('/api/me',djA.token,'PATCH',{expectedProfileId:djA.id,tipLinks:{venmo:'invalid'}});
+  assert.equal(invalidPayment.status,400);
+  assert.equal((await api('/api/me',djA.token)).body.manualTipLinks.venmo,payments.body.manualTipLinks.venmo);
   const zelle='/api/me/zelle', recipient='payment@example.com', recipientName='Test Recipient';
   assert.equal((await api(zelle,undefined,'PATCH',{recipient,expectedProfileId:djA.id})).status,401);
   assert.equal((await api(zelle,djB.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,403);
