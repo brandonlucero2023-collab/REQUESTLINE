@@ -777,7 +777,7 @@ if (receiptId && ['GET', 'PATCH'].includes(method)) {
   const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
   await save(nextState);
   db = nextState;
-  void phonePush.send(request.djId, 'reply').catch(() => console.warn('Reply push could not be delivered'));
+  void phonePush.send(request.djId, 'reply', undefined, undefined, request.id).catch(() => console.warn('Reply push could not be delivered'));
   return send(res, 200, guestReceipt(updated));
 }
 if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
@@ -827,7 +827,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   await save(nextState);
   db = nextState;
   notifyDJByText(dj, request.kind);
-  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
+  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song', undefined, undefined, request.id)
     .catch(() => console.warn('Could not send a DJ phone alert'));
   return send(res, 200, {ok: true, id: request.id, tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
