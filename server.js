@@ -191,7 +191,7 @@ function normalizeZelleRecipient(value) {
   const digits = trimmed.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
   return /^\d{10}$/.test(digits) ? '+1'+digits : null;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',zelleRecipientName:d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -944,11 +944,13 @@ if (method === 'GET' && p === '/api/me/qr-scans') {
   return send(res, 200, {qrScans});
 }
 if (method === 'PATCH' && p === '/api/me/zelle') {
-  const {recipient, expectedProfileId} = await body(req,2048);
+  const {recipient, recipientName, expectedProfileId} = await body(req,2048);
   if (expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own payment settings.'});
   const normalized = normalizeZelleRecipient(recipient);
   if (normalized === null) return send(res,400,{error:'Enter a valid Zelle email or U.S. phone number.'});
-  const nextDJ = {...d,zelleRecipient:normalized};
+  const name = typeof recipientName === 'string' ? recipientName.trim().replace(/\s+/g,' ') : '';
+  if (normalized && (!name || name.length > 100 || /[\x00-\x1f\x7f]/.test(name))) return send(res,400,{error:'Enter the name shown on your Zelle account (up to 100 characters).'});
+  const nextDJ = {...d,zelleRecipient:normalized,zelleRecipientName:normalized?name:''};
   const nextState = {...db,djs:db.djs.map(item=>item.id===d.id?nextDJ:item)};
   await save(nextState); db=nextState;
   return send(res,200,{dj:publicDJ(nextDJ)});
