@@ -22,7 +22,7 @@ test('public DJ and business card edit authorization is bound to the authenticat
   const djB={id:'2'.repeat(48),name:'DJ B',slug:'dj-two',token:'b'.repeat(48),profile:{bio:'Original two'}};
   const cardA={slug:'business-one',token:'c'.repeat(48),profile:{name:'Business A',bio:'Original card'}};
   const cardB={slug:'business-two',token:'d'.repeat(48),profile:{name:'Business B'}};
-  await fs.writeFile(dataFile,JSON.stringify({djs:[djA,djB],businessCards:[cardA,cardB],requests:[],bookings:[],announcements:[],defaultOnlineRolloutV1:true}));
+  await fs.writeFile(dataFile,JSON.stringify({djs:[djA,djB],businessCards:[cardA,cardB],requests:[{id:"e".repeat(48),djId:djA.id,kind:"song",song:"Test",artist:"Artist",status:"pending",created:Date.now()}],bookings:[],announcements:[],defaultOnlineRolloutV1:true}));
   const port=await localPort();
   const child=spawn(process.execPath,[path.join(__dirname,'../server.js')],{env:{PATH:process.env.PATH, NODE_PATH:process.env.NODE_PATH||'',PORT:String(port),DATA_FILE:dataFile},stdio:['ignore','pipe','pipe']});
   t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit');}await fs.rm(folder,{recursive:true,force:true});});
@@ -41,6 +41,30 @@ test('public DJ and business card edit authorization is bound to the authenticat
     const result=await api(djRoute,token);assert.equal(result.status,200);assert.equal(result.body.canEdit,false);assert.equal(result.cache,'no-store');
   }
   assert.equal((await api(djRoute,djA.token)).body.canEdit,true);
+  const zelle='/api/me/zelle', recipient='payment@example.com';
+  assert.equal((await api(zelle,undefined,'PATCH',{recipient,expectedProfileId:djA.id})).status,401);
+  assert.equal((await api(zelle,djB.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,403);
+  assert.equal((await api(zelle,djA.token,'PATCH',{recipient:'not valid',expectedProfileId:djA.id})).status,400);
+  assert.equal((await api(zelle,djA.token,'PATCH',{recipient,expectedProfileId:djA.id})).status,200);
+  assert.equal((await api(djRoute)).body.dj.zelleRecipient,recipient);
+  const id='e'.repeat(48), reply='/api/requests/'+id+'/quick-reply', receipt='/api/request-status/'+id;
+  for(let i=0;i<2;i++){
+    assert.equal((await api(reply,djA.token,'PATCH',{reply:'great-pick'})).status,200);
+    assert.equal((await api(receipt,undefined,'PATCH',{reaction:'🔥'})).status,200);
+  }
+  assert.deepEqual((await api(receipt)).body.djReplyEvents.map(e=>e.id),[1,2]);
+  const tip={id:'12345678-1234-1234-1234-123456789012',cents:500,paymentMethod:'zelle',created:Date.now()-1000,requestId:id};
+  assert.equal((await api('/api/me/manual-tips',djB.token,'POST',tip)).status,404);
+  assert.equal((await api('/api/me/manual-tips',djA.token,'POST',tip)).status,201);
+  assert.equal((await api('/api/me/manual-tips',djA.token,'POST',tip)).status,200);
+  const activity=(await api('/api/me?dashboard=1',djA.token)).body.activity;
+  assert.deepEqual(activity.requests[0].guestReactionEvents.map(e=>e.id),[1,2]);
+  assert.equal(activity.requests[0].recordedTipCents,500);
+  assert.equal(activity.requests[0].tipCents,0);
+  assert.equal(activity.tipSummary.totalCents,500);
+  assert.equal((await api(zelle,djA.token,'PATCH',{recipient:'',expectedProfileId:djA.id})).status,200);
+  assert.equal((await api(djRoute)).body.dj.zelleRecipient,'');
+
   assert.equal((await api('/api/me',undefined,'PATCH',{expectedProfileId:djA.id,profile:{bio:'Guest'}})).status,401);
   assert.equal((await api('/api/me',djB.token,'PATCH',{expectedProfileId:djA.id,profile:{bio:'Hijack'}})).status,403);
   assert.equal((await api('/api/me',djA.token,'PATCH',{expectedProfileId:djA.id,profile:{bio:'Updated'}})).status,200);
