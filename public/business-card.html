@@ -22,6 +22,7 @@
 <div class="section-title"><h2>Your business card</h2><button type="button" class="text-button" id="signOut">Sign out</button></div>
 <p>Only add contact information and links you want people to see publicly.</p><a id="returnToPublicCard" class="text-button">View my public card</a>
 <div id="recoveryNotice" hidden><h2>Save your private recovery code</h2><p>Keep this somewhere safe. It is shown only now and can reset your password if you forget it.</p><div class="code" id="newRecoveryCode"></div><button class="secondary" type="button" id="copyRecovery">Copy recovery code</button><button class="text-button" type="button" id="dismissRecovery">I saved it</button></div>
+<p><a id="deleteBusinessAccount" href="/account-deletion" hidden>Permanently delete account</a></p>
 <details id="privateEmailSettings" style="margin:14px 0"><summary style="cursor:pointer;font-weight:700">Private sign-in email</summary><p class="help">This email is for signing in, not your public card. Enter your password to add or change it.</p><form id="privateEmailForm"><label for="privateEmail">Email address</label><input id="privateEmail" type="email" autocomplete="email" required maxlength="254"><label for="privatePassword">Current password</label><input id="privatePassword" type="password" autocomplete="current-password" required maxlength="128"><button class="secondary" type="submit">Save sign-in email</button><p id="privateEmailStatus" class="feedback" role="status"></p></form></details>
 <section class="photo-editor" aria-labelledby="cardPhotoTitle">
 <h3 id="cardPhotoTitle">Profile photo or business logo</h3>
@@ -87,7 +88,7 @@ function authMode(next){
 function cardPath(slug){return '/business-card?card='+encodeURIComponent(slug)}
 function qrPath(slug){return prefix+'qr/'+encodeURIComponent(slug)}
 function renderEditor(card,code){
-  current=card;show('editor');$('sharePanel').hidden=false;renderCardPhoto(card,true);
+  current=card;show('editor');fetch('/api/account/deletion-availability').then(r=>r.json()).then(data=>{$('deleteBusinessAccount').hidden=data.available!==true;}).catch(()=>{});$('sharePanel').hidden=false;renderCardPhoto(card,true);
   for(const field of profileKeys)$(field).value=card[field]||'';$('listed').checked=card.listed===true;
   $('ownerQr').src=qrPath(card.slug);$('downloadQR').href=qrPath(card.slug);
   $('ownerLink').href=cardPath(card.slug);$('ownerLink').textContent=new URL(cardPath(card.slug),location.origin).href;

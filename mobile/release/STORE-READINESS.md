@@ -1,6 +1,6 @@
 # REQUESTDROP — iOS and Android release candidate preparation
 Date: 2026-12-22 (Pacific)
-Status: **NOT approved for submission.** Development PR #15 only. Production Render tracks main automatically. Do not merge, publish, provision paid infrastructure, trigger EAS cloud builds, register paid accounts, or process live money without founder approval.
+Status: **NOT approved for submission.** Integrated draft PR #19 only. Production Render tracks main automatically. Do not merge, publish, provision paid infrastructure, trigger EAS cloud builds, register paid accounts, or process live money without founder approval.
 
 ## Candidate identity and listings (draft; verify before publishing)
 - Public name: REQUESTDROP
@@ -35,32 +35,29 @@ Status: **NOT approved for submission.** Development PR #15 only. Production Ren
 - Capture real screenshots and feature graphic based on reviewed product; do not use marketing mockups as device screenshots.
 - Keep managed publishing/manual release and do not submit without recorded founder approval.
 
-## Privacy and deletion (NOT finished)
-Development intake: native authenticated request and a web entry point for DJs/business accounts. Reauthentication and explicit confirmation are required; duplicate submissions return the same reference. Request intake stays disabled unless REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED=true. The synthetic staging script enables it; it is NOT a production rollout.
-
-The intake is intentionally not a destructive deletion endpoint. A real fulfillment process is required before enabling it outside synthetic staging:
-1. Assign an accountable privacy operator and documented lawful turnaround and retention policy, including confirmation of completion. Never ask users to call or email to initiate deletion.
-2. Review private queue using normal admin authorization; no PII or password is included in the receipt. Do not share ADMIN_KEY or the queue.
-3. Inventory all account-linked records: profile and image, aliases, web/device credentials, recovery channels, bridge keys, requests and replies, bookings, venue roster/sets and schedules, QR counts, web push subscriptions, native push targets/outbox, business cards, provider data and retained financial ledger. Integrate Table Connect and web-hardening schemas before finalizing.
-4. Build and test an owner-scoped, auditable, idempotent fulfillment mechanism with backup/restore, payment reconciliation, provider-side cleanup, session revocation, user confirmation, and legally required retention explicitly disclosed; prevent stale queued work and account recreation from targeting a new owner.
-5. Verify requested deletion actually removes all non-retained data and public content and that completion is communicated. Do not claim compliance or enable production intake merely because the request is accepted.
+## Privacy and deletion (implemented in draft, verification gates remain)
+- In-app DJ dashboard > Account deletion: current password, explicit DELETE confirmation, cryptographically random private receipt, immediate removal of ordinary accounts and locally stored session, lookup after sign-out. Web DJ settings and business-card editor link to the external deletion page only when enabled. Public page works without an authenticated web session and supports either account type.
+- Server deletes the DJ or business record (including photo, password, recovery, aliases, tokens and bridge key); deletes DJ requests, replies, booking / schedule / venue associations, web/native notification targets/outbox and QR counts. PostgreSQL primary state, QR and web push erasure are one transaction; local storage is an isolated fixture with retryable auxiliary cleanup. A private receipt is retained without username, email or account ID.
+- Settlement integrity: retain only confirmed checkout identifiers, amounts, dates and an opaque recipient identifier; discard unverified tips. Managed Stripe links require separate identity-checked provider deactivation. The app account is immediately removed and inaccessible even while payment cleanup is pending; the page distinguishes pending from completed. External merchant accounts and records held by payment providers are not closed by deleting a REQUESTDROP profile. Never refund, transfer or close merchant accounts automatically.
+- Pending provider completion is not live-tested. See [DELETION-RUNBOOK.md](DELETION-RUNBOOK.md). Production flags remain disabled. A named privacy operator, approved retention/backup handling, completion target, published privacy notice and isolated staging tests are required before enablement. Actual store review and on-device deletion remain unverified.
 
 Sources reviewed:
 - Apple account deletion: https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/
 - Google account deletion: https://support.google.com/googleplay/android-developer/answer/13327111
 - Apple review: https://developer.apple.com/app-store/review/guidelines/
 - Google user data: https://support.google.com/googleplay/android-developer/answer/10144311
-- Expo SDK: https://docs.expo.dev/versions/v56.0.0/
+- Expo SDK: https://docs.expo.dev/versions/latest/
+- Stripe Payment Links update: https://docs.stripe.com/api/payment_links/payment_links/update
 
 ## Dependency gate
-The current mobile lockfile resolves Expo 56.0.24, glob 13.0.7, minimatch 10.2.6, plist 3.1.1 and zod 3.25.76. Local npm audit reports 16 findings (13 high, 3 moderate) through Expo build/CLI dependencies. Fixed versions are outside the current declared dependency ranges; do not force-downgrade Expo or assume untested major overrides are safe. npm audit --audit-level=moderate must pass against the chosen, compatible release toolchain (or a documented, reviewed exception before release), in addition to bundle export and native build verification. The advisory count is not a count of independent exploited defects.
+Expo SDK 58.1.5 / React Native 0.88.2 / React 19.3.0 with official Expo dependency matrix. Scoped overrides only: Expo fingerprint minimatch 11.0.22 and simple-plist plist 5.0.1. Clean dependency installation and local audit returned zero known advisories (previous 16: 13 high, 3 moderate). The scope and major overrides are covered by targeted pattern and plist serialization smoke tests; Expo matrix, Hermes exports and Android generation checks are required in CI. Full native compilation, signature validation and physical-device checks still required. Fail all known advisories with npm run release:security, at low threshold. No forced downgrade or blanket audit suppression.
 
 ## Launch acceptance (all still required)
 - [x] Integrate PR #18 and #2 into an isolated candidate branch; resolve conflicts and pass local combined regression (76 tests).
 - [ ] Verify new integrated remote CI including real TLS PostgreSQL, browser and native bundle tests.
 - [ ] Isolated HTTPS staging, no shared production secrets, backup and restore drill.
 - [ ] Remaining native feature parity, moderation, signup/recovery, deletion completion, crash handling and accessibility.
-- [ ] Safe mobile dependency remediation and review.
+- [x] Local mobile dependency remediation, audit, toolchain smoke tests and Android/iOS bundle exports. Remote CI and native build/device validation still required.
 - [ ] Physical-device tests for both platforms: login, requests, repeated replies, deeplinks, camera, notification delivery, Serato heartbeat, QR and accessibility.
 - [ ] Sandbox payment certification, policy review, verified tips recipient and retries; keep contactless payment hidden until separately certified.
 - [ ] Production data migration and rollback strategy; founder approves any production changes.

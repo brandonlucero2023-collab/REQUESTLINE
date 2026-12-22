@@ -162,7 +162,12 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
     return local.subscriptions.some(row => row.djId === djId);
   }
 
-  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription};
+  async function purgeDJ(djId,client=pool){
+    await ready();testTimes.delete(djId);
+    if(pool){await client.query('DELETE FROM requestline_private.push_subscriptions WHERE dj_id=$1',[djId]);return;}
+    writeLocal({...local,subscriptions:local.subscriptions.filter(row=>row.djId!==djId)});
+  }
+  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription,purgeDJ};
 }
 
 module.exports = {createPhonePush, pushEndpoint, validatedSubscription};

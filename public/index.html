@@ -256,7 +256,7 @@ window.addEventListener('beforeinstallprompt', function(event) {
 #rlSettingsList .rl-settings-content #djPhoneAlerts .dj-phone-alert-layout{display:block}
 #rlSettingsList .rl-settings-content #djPhoneAlerts .dj-phone-alert-controls{max-width:none;width:100%}
 #rlSettingsList .rl-settings-content .rl-connect-wallets{margin:10px 0}
-#rlSettingsList #rlSettingsPaymentShortcut[hidden]{display:none!important}
+#rlSettingsList #rlDeleteAccount[hidden],#rlSettingsList #rlSettingsPaymentShortcut[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#rlSettingsList .rl-settings-chevron{transition:none}}
 
 #djWorkspace:not([data-desktop-current="profile"]) .dj-workspace-qr,#djWorkspace .dj-workspace-qr[data-desktop-hidden]{display:none!important}
@@ -3312,6 +3312,10 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   divider('Security & tools');
   group('security','Sign-in & recovery','Manage account security',[],recovery);
+  const deleteAccount=document.createElement('a');deleteAccount.id='rlDeleteAccount';deleteAccount.className='btn';deleteAccount.href='/account-deletion';deleteAccount.textContent='Permanently delete account';deleteAccount.hidden=true;
+  rows.security.content.append(deleteAccount);
+  fetch('/api/account/deletion-availability').then(r=>r.json()).then(data=>{deleteAccount.hidden=data.available!==true;}).catch(()=>{});
+
   group('tools','Account & QR tools','Copy link, print QR & sign out',[account]);
   function status(id,value,ready=false){
     const el=rows[id].subtitle;

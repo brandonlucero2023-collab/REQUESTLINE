@@ -27,3 +27,9 @@ jobs:
         working-directory: mobile
       - run: npm run check
         working-directory: mobile
+      - run: npm run release:security
+        working-directory: mobile
+      - run: npx expo config --type introspect --json > /tmp/requestdrop-expo-config.json
+        working-directory: mobile
+      - run: npx expo prebuild --no-install --clean --platform android
+        working-directory: mobile

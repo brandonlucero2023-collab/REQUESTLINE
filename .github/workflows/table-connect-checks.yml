@@ -33,6 +33,10 @@ jobs:
           docker exec rd-table-pg psql -v ON_ERROR_STOP=1 -U postgres -d table_connect_test -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;"
       - name: Verify real PostgreSQL concurrency, payment isolation and restart
         run: TABLE_CONNECT_PG_TEST=1 node --test test/table-connect-http.test.js
+      - name: Verify account deletion on isolated TLS PostgreSQL
+        run: |
+          docker exec rd-table-pg createdb -U postgres account_deletion_test
+          ACCOUNT_DELETION_PG_TEST=1 node --test test/account-deletion-http.test.js
       - name: Remove database fixture
         if: always()
         run: docker rm -f rd-table-pg || true
@@ -42,3 +46,5 @@ jobs:
           /tmp/rd-browser/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Verify mobile browser and print behavior
         run: TABLE_CONNECT_BROWSER_TEST=1 node --test test/table-connect-http.test.js
+      - name: Verify external account deletion flow on mobile browsers
+        run: ACCOUNT_DELETION_BROWSER_TEST=1 node --test test/account-deletion-http.test.js

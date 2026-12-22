@@ -4,8 +4,10 @@ const {emailInUse,universalLogin}=require('./universal-account');
 const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
-const deletionIntake=require('./account-deletion').createDeletionIntake();
+const deletion=require('./account-deletion');
+const deletionIntake=deletion.createDeletionIntake();
 const deletionEnabled=()=>process.env.REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED==='true';
+const providerDeletionEnabled=()=>process.env.REQUESTDROP_ACCOUNT_DELETION_PROVIDER_CLEANUP_ENABLED==='true';
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -141,7 +143,7 @@ async function connectStatus(d) {
     const checkout=stripeCheckoutKey(link.url);
     if(!checkout||!link.active||!/^plink_[A-Za-z0-9]+$/.test(link.id||''))throw Error('Invalid payment link');
     const owner=managedCheckoutOwner(checkout,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
-    if(owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
+    if(deletion.blockedCheckout(db,checkout)||owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
     d=await updateConnectRecord(d,{stripeConnectTipLink:checkout,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
   } else if (!d.stripeConnectReady) {
     d=await updateConnectRecord(d,{stripeConnectReady:true});
@@ -150,16 +152,17 @@ async function connectStatus(d) {
 }
 
 function legacyTipDJ(){
+  if((db.retiredPaymentRecipients||[]).some(r=>r.links?.some(l=>l.kind==='legacy'&&(l.paymentLink===process.env.REQUESTLINE_STRIPE_TIP_LINK_ID||l.urlHash&&l.urlHash===deletion.urlHash(process.env.REQUESTLINE_STRIPE_TIP_URL)))))return null;
   const d=findByHandle(db.djs,process.env.REQUESTLINE_STRIPE_TIP_DJ);
   return d&&/^dj\s+enovate$/i.test(String(d.name||'').trim())?d:null;
 }
-function publicManualTipUrl(d){return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
+function publicManualTipUrl(d){if(deletion.blockedCheckout(db,d.tipUrl))return '';return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
 function publicTipLinks(d){
   const legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL,links={};
-  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
+  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&!deletion.blockedCheckout(db,v)&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
   const legacyKey=stripeCheckoutKey(legacyUrl),connectedKey=stripeCheckoutKey(d.stripeConnectTipLink);
   if(legacy?.id===d.id&&legacyKey&&managedCheckoutOwner(legacyKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=legacyKey;
-  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
+  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&!deletion.blockedCheckout(db,connectedKey)&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
   return links;
 }
 function trackedRequestTipLink(d) {
@@ -189,6 +192,7 @@ function guestReceipt(request) {
     tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
 }
 function checkedManualPayment(value,d,key){
+  if(deletion.blockedCheckout(db,value))return {error:'This former managed payment link cannot be assigned to another profile.'};
   if(!value)return {link:''};
   const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
   if(stripe){
@@ -436,6 +440,23 @@ function djRequestActivity(djId) {
   };
 }
 
+async function persistDeletion(result){
+ const djId=result.removedDJId;
+ if(!djId){await save(result.state);db=result.state;return;}
+ if(pool){
+   const client=await pool.connect();
+   try{
+     await client.query('BEGIN');
+     await djQrScans.purgeDJ(djId,client);await phonePush.purgeDJ(djId,client);
+     await client.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(result.state)]);
+     await client.query('COMMIT');
+   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{client.release();}
+ }else{
+   await djQrScans.purgeDJ(djId);await phonePush.purgeDJ(djId);await save(result.state);
+ }
+ db=result.state;lastDJText.delete(djId);
+}
+const deletionContext=req=>({remote:req.socket.remoteAddress,legacyDJId:legacyTipDJ()?.id,legacyLinkId:process.env.REQUESTLINE_STRIPE_TIP_LINK_ID,legacyLinkUrl:process.env.REQUESTLINE_STRIPE_TIP_URL});
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
@@ -449,24 +470,46 @@ if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&met
  (p==='/api/venue-sets'&&method==='GET')
  )) return send(res,403,{error:'This operation is not available in the native DJ session.'});
 
-// Owner-verified deletion requests, staged behind an independent rollout flag.
+// Owner-verified permanent deletion, staged behind an independent rollout flag.
 if((p==='/account-deletion'||p==='/account-deletion.js')&&method==='GET'){
  if(!deletionEnabled())return send(res,404,{error:'Not found'});
  res.writeHead(200,{'Content-Type':p.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});
  return fs.createReadStream(path.join(__dirname,'public',p.endsWith('.js')?'account-deletion.js':'account-deletion.html')).pipe(res);
 }
+if(p==='/api/account/deletion-availability'&&method==='GET')return send(res,200,{available:deletionEnabled()});
 if(p==='/api/account/deletion-request'&&method==='POST'){
- if(!deletionEnabled())return send(res,503,{error:'Account deletion intake is not enabled here.'});
- const result=deletionIntake.submit(db,await body(req,4000),{remote:req.socket.remoteAddress});
+ if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+ const result=deletionIntake.submit(db,await body(req,4000),deletionContext(req));
  if(result.error)return send(res,result.status,{error:result.error});
- if(result.state!==db){await save(result.state);db=result.state;}
+ await persistDeletion(result);
  return send(res,result.status,{request:result.receipt});
+}
+if(p==='/api/account/deletion-status'&&method==='POST'){
+ if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+ const input=await body(req,1000),receipt=deletion.deletionStatus(db,input?.reference);
+ res.setHeader('Cache-Control','no-store');
+ return receipt?send(res,200,{request:receipt}):send(res,404,{error:'Deletion receipt not found.'});
+}
+const providerDeletionRoute=/^\/api\/admin\/account-deletion-requests\/([a-f0-9]{48})\/provider-cleanup$/.exec(p);
+if(providerDeletionRoute&&method==='POST'){
+ if(!deletionEnabled()||!providerDeletionEnabled())return send(res,503,{error:'Provider cleanup is not enabled.'});
+ const secret=process.env.ADMIN_KEY;
+ if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});
+ if(!connectAvailable())return send(res,503,{error:'Provider credentials are not verified.'});
+ const input=await body(req,2000);
+ if(!input||typeof input!=='object')return send(res,400,{error:'Select the verified provider link.'});
+ const result=await deletion.completeProviderCleanup(db,providerDeletionRoute[1],input,{
+   readLink:(id,account)=>connectStripe('/v1/payment_links/'+encodeURIComponent(id),{account}),
+   disableLink:(id,account,reference)=>connectStripe('/v1/payment_links/'+encodeURIComponent(id),{method:'POST',account,data:{active:'false'},idempotency:'rd-delete-'+reference+'-'+id})
+ });
+ if(result.error)return send(res,result.status,{error:result.error});
+ await save(result.state);db=result.state;return send(res,result.status,{request:result.receipt});
 }
 if(p==='/api/admin/account-deletion-requests'&&method==='GET'){
  if(!deletionEnabled())return send(res,404,{error:'Not found'});
  const secret=process.env.ADMIN_KEY;
  if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});
- return send(res,200,{requests:db.accountDeletionRequests||[]});
+ return send(res,200,{requests:db.accountDeletionRequests||[],pendingProvider:(db.accountDeletionRequests||[]).filter(r=>r.status==='pending_provider').map(r=>({reference:r.id,links:(db.retiredPaymentRecipients||[]).find(x=>x.id===r.recipientId)?.links||[]}))});
 }
 if(method==='GET' && p==='/business-card'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -527,7 +570,21 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     return send(res, 400, {error: 'Invalid Stripe event or signature'});
   }
   const tip = stripeTips.confirmedTip(event, connected);
-  if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
+  if (!tip || db.confirmedTips?.some(item => item.id === tip.id)||db.retiredPaymentReceipts?.some(item=>item.id===tip.id)) return send(res, 200, {received: true});
+  const retiredTip=connected?tip:{...tip,paymentLink:process.env.REQUESTLINE_STRIPE_TIP_LINK_ID};
+  let retired=deletion.retiredLinkMatch(db,retiredTip,connected);
+  // Older connected records can lack the ID. Verify the provider URL hash
+  // on the signed account before attributing a late payment to a retired ledger.
+  if(!retired&&connected){
+    const candidates=(db.retiredPaymentRecipients||[]).filter(r=>r.links?.some(l=>l.kind==='connect'&&l.account===tip.account&&!l.paymentLink&&l.urlHash));
+    if(candidates.length){
+      const link=await connectStripe('/v1/payment_links/'+encodeURIComponent(tip.paymentLink),{account:tip.account});
+      const hash=deletion.urlHash(link.url);
+      const matches=candidates.filter(r=>r.links.some(l=>l.kind==='connect'&&l.account===tip.account&&!l.paymentLink&&l.urlHash===hash));
+      if(matches.length===1)retired=matches[0];
+    }
+  }
+  if(retired){const next=deletion.retainLateTip(db,tip,retired);if(next!==db){await save(next);db=next;}return send(res,200,{received:true});}
   let dj;
   if (connected) {
     dj = db.djs.find(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
@@ -616,7 +673,7 @@ if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
   if (!dj) return send(res, 404, {error: 'DJ not found'});
   const purpose = String(req.headers['sec-purpose'] || req.headers.purpose || '');
   if (method === 'GET' && !/prefetch|preview|prerender/i.test(purpose)) {
-    void djQrScans.record(dj.id).catch(() => console.warn('Could not record DJ QR open'));
+    queue=queue.then(()=>db.djs.some(d=>d.id===dj.id)?djQrScans.record(dj.id):undefined).catch(()=>console.warn('Could not record DJ QR open'));
   }
   res.writeHead(302, {Location: '/?dj=' + encodeURIComponent(dj.slug), 'Cache-Control': 'no-store'});
   return res.end();
@@ -833,10 +890,10 @@ if(p.startsWith('/api/mobile/')){
    return send(res,200,{enabled});
  }
  if(method==='POST'&&p==='/api/mobile/account-deletion'){
-   if(!deletionEnabled())return send(res,503,{error:'Account deletion intake is not enabled here.'});
-   const result=deletionIntake.submit(db,await body(req,4000),{authenticatedDJ:session.dj,remote:req.socket.remoteAddress});
+   if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+   const result=deletionIntake.submit(db,await body(req,4000),{...deletionContext(req),authenticatedDJ:session.dj});
    if(result.error)return send(res,result.status,{error:result.error});
-   if(result.state!==db){await save(result.state);db=result.state;}
+   await persistDeletion(result);
    return send(res,result.status,{request:result.receipt});
  }
  if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj),accountDeletionAvailable:deletionEnabled()});

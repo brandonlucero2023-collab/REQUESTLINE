@@ -1,5 +1,5 @@
 # REQUESTDROP native application
-**Development branch; NOT release-approved.** Native React Native/Expo SDK 56, not a WebView. The existing website remains authoritative. The app consumes REQUESTDROP's existing API and the additive feature-gated native DJ sessions. The logo and icon are copied/derived from the website's current brand assets. Build configuration deliberately defaults to read-only; do not publish it.
+**Development branch; NOT release-approved.** Native React Native/Expo SDK 58, not a WebView. The existing website remains authoritative. The app consumes REQUESTDROP's existing API and the additive feature-gated native DJ sessions. The logo and icon are copied/derived from the website's current brand assets. Build configuration deliberately defaults to read-only; do not publish it.
 
 ## Local development
 - Node 24; install root and mobile packages using npm ci.
@@ -20,7 +20,7 @@
 - Public DJ profiles, status, recently reported Serato tracks, song/birthday submission and receipt status/emoji replies. Open screens refresh via the existing REST API; this is polling. Native push infrastructure is additionally gated by staging config, Expo project ID, APNs and FCM credentials; remote delivery is not yet device-verified.
 - Existing DJ email/password sign-in over HTTPS with independent hashed, expiring mobile device sessions, secure device keychain/keystore; no web token rotation. Password changes invalidate mobile sessions; mobile logout only revokes that session.
 - DJ queue moderation, preset replies, status control, owner-scoped card updates and verified versus manually entered tip history. The app never marks an unverified transfer as paid.
-- Request submissions carry a random idempotency key, and identical retries on the same form return the original receipt. HTTP calls time out after 15 seconds. Already-requested notices match normalized title and artist in the recent active DJ queue. Guest receipts remain distinct, and matching native DJ queue entries can be grouped. Username claims check both DJ and business card names; existing conflicts are preserved for owner-led resolution. Intentional repeated replies get distinct event IDs, while identical network retries do not duplicate replies. No payment initiation, account creation/deletion, or subscription fulfillment is advertised as working.
+- Request submissions carry a random idempotency key, and identical retries on the same form return the original receipt. HTTP calls time out after 15 seconds. Already-requested notices match normalized title and artist in the recent active DJ queue. Guest receipts remain distinct, and matching native DJ queue entries can be grouped. Username claims check both DJ and business card names; existing conflicts are preserved for owner-led resolution. Intentional repeated replies get distinct event IDs, while identical network retries do not duplicate replies. No payment initiation, account creation, or subscription fulfillment is advertised as working. Account erasure is implemented in the integrated draft and still gated for production.
 
 ## Launch checklist (blocking)
 - Secure, separate staging database and synthetic data; production backup + restore drill; no staging connections to production payment, SMS or user data. Current Render service is free, production auto-deploys main; do not point it to this branch.
@@ -41,7 +41,7 @@
 - https://support.google.com/googleplay/android-developer/answer/10281818
 - https://support.google.com/googleplay/android-developer/answer/11926878
 - https://support.google.com/googleplay/android-developer/answer/13327111
-- https://docs.expo.dev/versions/v56.0.0/
+- https://docs.expo.dev/versions/latest/
 
 ## 2026-12-22 continuation
-See [STORE-READINESS.md](release/STORE-READINESS.md) for development-only iOS and Android release preparation, listing drafts, security gate and remaining completion steps. Owner-confirmed deletion intake is implemented behind REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED (enabled only by the synthetic staging script for now); actual deletion fulfillment and user confirmation are still launch blockers. Native PATCH /api/me cannot change payout/payment links. Keep the draft PR; do not merge or enable live configuration. Run npm run release:security from mobile before release.
+See [STORE-READINESS.md](release/STORE-READINESS.md) for development-only iOS and Android release preparation, listing drafts, security gate and remaining completion steps. Owner-confirmed deletion fulfillment and private status receipts are implemented behind REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED. Payment-provider cleanup is independently gated; operator, retention, staging and device verification remain required. Native PATCH /api/me cannot change payout/payment links. Keep the draft PR; do not merge or enable live configuration. Run npm run release:security from mobile before release.
