@@ -200,7 +200,7 @@
   const seenRequestIds = new Set();
   let alertOwner;
   let pendingAlerts = [];
-  function setupAlertSound(alertSound, status) {
+  function setupAlertSound(alertSound, status, autoEnable = false) {
     let soundContext;
     let soundEnabled = false;
     let nextSoundTime = 0;
@@ -224,7 +224,9 @@
       });
     }
 
-    alertSound.addEventListener('click', async () => {
+    let choseSound = false;
+    async function toggleSound() {
+      choseSound = true;
       alertSound.disabled = true;
       try {
         if (soundEnabled) {
@@ -248,7 +250,13 @@
         alertSound.setAttribute('aria-pressed', String(soundEnabled));
         alertSound.disabled = false;
       }
-    });
+    }
+    alertSound.addEventListener('click', toggleSound);
+    if (autoEnable) for (const form of [$('requestForm'), $('birthdayForm')]) {
+      form.addEventListener('submit', () => {
+        if (!choseSound && !soundEnabled) void toggleSound();
+      },{capture:true});
+    }
     return playAlertSound;
   }
   const playAlertSound = setupAlertSound($('djAlertSound'), $('djAlertSoundStatus'));
@@ -257,7 +265,7 @@
     const guestAlertPanel = $('guestRequestAlert');
     let alertReceiptId = null;
     const guestAlerts = [];
-    const playGuestSound = setupAlertSound($('guestAlertSound'), $('guestAlertSoundStatus'));
+    const playGuestSound = setupAlertSound($('guestAlertSound'), $('guestAlertSoundStatus'), true);
     $('guestRequestAlertClose').addEventListener('click', nextGuestAlert);
     $('guestRequestAlertOpen').addEventListener('click', () => {
       guestAlertPanel.hidden = true;
@@ -269,8 +277,8 @@
       nextGuestAlert();
     });
     function nextGuestAlert() {
-      guestAlerts.shift();
-      if (guestAlerts.length) showGuestAlert(guestAlerts[0]);
+      guestAlerts.pop();
+      if (guestAlerts.length) showGuestAlert(guestAlerts.at(-1));
       else guestAlertPanel.hidden=true;
     }
     function showGuestAlert({result,statusChanged,receiptId,replyChanged}) {
@@ -283,13 +291,13 @@
         played: birthday ? '🎤 Birthday shout-out given' : '🎵 Your song was played'
       };
       $('guestRequestAlertTitle').textContent = replyChanged ? '💬 DJ replied' : (statusChanged ? titles[result.status] || 'Request updated' : 'Request updated');
-      $('guestRequestAlertDetail').textContent = replyChanged ? result.djReply : result.title;
+      $('guestRequestAlertDetail').textContent = (replyChanged ? result.djReply : result.title) + (guestAlerts.length>1?' · '+guestAlerts.length+' updates':'');
       $('guestRequestAlertOpen').textContent = replyChanged ? 'View reply' : 'View request';
       guestAlertPanel.hidden = false;
     }
     window.addEventListener('requestline:guest-request-update', ({detail}) => {
       guestAlerts.push(detail);
-      if (guestAlerts.length===1 || guestAlertPanel.hidden) showGuestAlert(guestAlerts[0]);
+      showGuestAlert(guestAlerts.at(-1));
       playGuestSound(detail.result.kind==='birthday');
     });
   }
