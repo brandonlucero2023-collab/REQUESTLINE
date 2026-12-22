@@ -23,13 +23,29 @@ function pathSegment(value, kind) {
  if(!(kind==='handle'?handle:id).test(value))throw Error('Invalid profile or request identifier.');
  return value;
 }
-function createApi(origin, fetcher=fetch) {
+function createApi(origin, fetcher=fetch, {timeoutMs=15000}={}) {
  const base=apiOrigin(origin);
  return async function request(path,{method='GET',body,token,signal}={}){
   if(!/^\/api\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(path))throw Error('Invalid API path');
+  const canceled=()=>Object.assign(Error('Request canceled.'),{name:'AbortError'});
+  if(signal?.aborted)throw canceled();
   const headers={Accept:'application/json',...(body!==undefined?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})};
-  const controller=new AbortController();const cancel=()=>controller.abort();if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,15000);let r;try{r=await fetcher(base+path,{method,headers,signal:controller.signal,redirect:'error',...(body===undefined?{}:{body:JSON.stringify(body)})})}catch(e){if(signal?.aborted)throw e;throw Error('Network unavailable or timed out. Check your connection; the server may have received your submission.');}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
-  let data;try{data=await r.json()}catch{throw Error('Server returned an unexpected response.');}
+  const controller=new AbortController();
+  const networkError=()=>Error('Network unavailable or timed out. Check your connection; the server may have received your submission.');
+  let rejectAbort;
+  const aborted=new Promise((_,reject)=>{rejectAbort=reject;});
+  const cancel=()=>{rejectAbort(canceled());controller.abort();};
+  signal?.addEventListener('abort',cancel,{once:true});
+  const timer=setTimeout(()=>{rejectAbort(networkError());controller.abort();},timeoutMs);
+  let r,data;
+  try{
+   // Keep cancellation and the deadline active through response body decoding.
+   // Race both phases in case a native transport does not reject immediately on abort.
+   try{r=await Promise.race([fetcher(base+path,{method,headers,signal:controller.signal,redirect:'error',...(body===undefined?{}:{body:JSON.stringify(body)})}),aborted]);}
+   catch(e){if(signal?.aborted)throw canceled();throw networkError();}
+   try{data=await Promise.race([r.json(),aborted]);}
+   catch(e){if(signal?.aborted)throw canceled();if(controller.signal.aborted)throw networkError();throw Error('Server returned an unexpected response.');}
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel);}
   if(!r.ok){const e=Error(typeof data?.error==='string'?data.error:'Request failed.');e.status=r.status;throw e;}
   return data;
  };
