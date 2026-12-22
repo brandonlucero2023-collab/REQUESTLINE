@@ -19,3 +19,8 @@ Date: 2026-12-21 (Pacific). This is evidence for a development branch, not a sto
 - Production database backup/restore and dedup audit; hosted HTTPS staging; role/feature parity, full native signup and business owner flows, account deletion, user-generated-content safety.
 - True signed IPA / AAB, actual-device camera, native notifications, wallet checkout sandbox, deep links/universal link association, multi-device/end-to-end interruption tests, privacy review, store screenshots and submissions.
 - No external or Stripe payment attempt, app store submission, production deploy, charge or production user edit was performed. Real data/payment scopes remain protected.
+
+## Dependency and remote CI checks
+- GitHub Actions run 50961028068 succeeded on the staged mobile change: https://github.com/brandonlucero2023-collab/REQUESTLINE/actions/runs/50961028068
+- Backend npm audit initially flagged fflate 0.8.2. Upgraded to 0.8.4 in the development branch; all 32 tests passed again and backend npm audit --omit=dev reported zero advisories. This does not establish overall application security.
+- Mobile npm audit reported 16 entries (13 high, 3 moderate), concentrated in the Expo CLI/build-tool dependency chains (glob/minimatch, plist, zod). The proposed automatic forced remediation would downgrade Expo and break the chosen platform/toolchain requirements. Do not force it or release before a compatible remediation and a security review. Test only trusted inputs in the build environment; no release signing credentials have been introduced.
