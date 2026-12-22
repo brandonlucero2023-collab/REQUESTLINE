@@ -8,6 +8,7 @@ const supportedHosts = new Set(['web.push.apple.com', 'fcm.googleapis.com', 'upd
 const messages = {
   song: {title: 'REQUESTDROP · New song request', body: 'Open your Guest Queue to see what they requested.'},
   birthday: {title: 'REQUESTDROP · New birthday shout-out', body: 'Open your Guest Queue to read the message.'},
+  reply: {title: 'REQUESTDROP · Guest replied', body: 'Open your Guest Queue to see their reply.'},
   test: {title: 'REQUESTDROP test alert', body: 'Phone notifications are ready.'}
 };
 

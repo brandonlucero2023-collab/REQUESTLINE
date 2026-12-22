@@ -27,6 +27,12 @@ const quickReplies = {
 const guestReactions = ['🔥', '🙌', '💜'];
 const requestReplyLifetime = 24 * 60 * 60 * 1000;
 
+function appendReplyEvent(request, field, value) {
+  const events = Array.isArray(request[field]) ? request[field] : [];
+  const id = (events.at(-1)?.id || 0) + 1;
+  return {...request, [field]: [...events, {id, value, created: Date.now()}].slice(-50)};
+}
+
 function guestOutcome(request) {
   const {status, kind, passReason} = request;
   const message = status === 'accepted' ? acceptedMessage(kind)
@@ -38,8 +44,9 @@ function guestOutcome(request) {
     title: kind === 'birthday' ? 'Birthday shout-out for ' + request.birthdayName : request.song + ' — ' + request.artist,
     djReply: quickReplies[request.quickReply] || '',
     reaction: request.reaction || '',
+    djReplyEvents: (request.djReplyEvents || []).map(({id,value}) => ({id,text:quickReplies[value] || ''})),
     replyOpen: Date.now() - request.created < requestReplyLifetime
   };
 }
 
-module.exports = {passReasons, acceptedMessage, guestOutcome, quickReplies, guestReactions, requestReplyLifetime};
+module.exports = {appendReplyEvent, passReasons, acceptedMessage, guestOutcome, quickReplies, guestReactions, requestReplyLifetime};
