@@ -54,6 +54,9 @@ const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
 const {findMobileSession,issueMobileSession,revokeMobileSession}=require('./mobile-session');
 const mobileEnabled=()=>process.env.REQUESTDROP_MOBILE_ENABLED==='true';
+const {registrationEmailAvailable,sendRegistrationCode}=require('./account-recovery');
+const registration=require('./native-registration').createRegistration({deliver:sendRegistrationCode});
+const registrationEnabled=()=>mobileEnabled()&&process.env.REQUESTDROP_NATIVE_SIGNUP_ENABLED==='true'&&registrationEmailAvailable();
 const mobilePush=require('./mobile-push');
 const {matchesActiveSong}=require('./request-dedup');
 const mobilePushEnabled=()=>mobileEnabled()&&process.env.REQUESTDROP_NATIVE_PUSH_ENABLED==='true'&&Boolean(process.env.REQUESTDROP_EXPO_ACCESS_TOKEN);
@@ -463,6 +466,8 @@ async function handle(req,res){try{const url=new URL(req.url,'http://localhost')
 // Never allow a mobile session to revoke the existing web session or obtain the companion key.
 if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&method==='PATCH') ||
  (p==='/api/requests'&&method==='GET') ||
+ (p==='/api/recovery/setup'&&['GET','POST'].includes(method)) ||
+ (p==='/api/recovery/verify-contact'&&method==='POST') ||
  (/^\/api\/requests\/[a-f0-9]{48}(?:\/quick-reply)?$/.test(p)&&method==='PATCH') ||
  (p==='/api/djs'&&method==='GET') || (p.startsWith('/api/dj/')&&method==='GET') ||
  (p.startsWith('/api/venues')&&method==='GET') ||
@@ -859,7 +864,7 @@ if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
 if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(file).pipe(res)}
 if (p.startsWith('/api/recovery/')) {
   return await handleRecovery(req, res, p, db, {
-    auth, send, body, token,
+    auth, send, body, token, emailOnly:Boolean(mobileSession(req)),
     async saveState(state) {
       await save(state);
       db = state;
@@ -869,6 +874,18 @@ if (p.startsWith('/api/recovery/')) {
 // Additive mobile DJ session routes. Disabled unless explicitly configured in staging.
 if(p.startsWith('/api/mobile/')){
  if(!mobileEnabled())return send(res,503,{error:'Native DJ access is not enabled on this environment.'});
+ if(method==='GET'&&p==='/api/mobile/registration')return send(res,200,{available:registrationEnabled()});
+ if(method==='POST'&&['/api/mobile/signup/start','/api/mobile/signup/finish'].includes(p)){
+   if(!registrationEnabled())return send(res,503,{error:'New native accounts are not enabled on this environment.'});
+   const input=await body(req,4000);
+   if(!input||typeof input!=='object'||Array.isArray(input))return send(res,400,{error:'Invalid registration request.'});
+   const source=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim().slice(0,64);
+   if(p.endsWith('/start')){const result=await registration.start(db,input,source);return send(res,result.status,result.error?{error:result.error}:{message:result.message});}
+   const result=registration.finish(db,input,source);
+   if(result.error)return send(res,result.status,{error:result.error});
+   const issued=issueMobileSession(result.state,result.dj);await save(issued.state);db=issued.state;result.commit();
+   return send(res,201,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(result.dj)});
+ }
  if(method==='POST'&&p==='/api/mobile/login'){
    const input=await body(req,3000);
    const identifier=typeof input?.identifier==='string'?input.identifier.trim().toLowerCase():'';

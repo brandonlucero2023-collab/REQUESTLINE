@@ -50,13 +50,13 @@ Sources reviewed:
 - Stripe Payment Links update: https://docs.stripe.com/api/payment_links/payment_links/update
 
 ## Dependency gate
-Expo SDK 58.1.5 / React Native 0.88.2 / React 19.3.0 with official Expo dependency matrix. Scoped overrides only: Expo fingerprint minimatch 11.0.22 and simple-plist plist 5.0.1. Clean dependency installation and local audit returned zero known advisories (previous 16: 13 high, 3 moderate). The scope and major overrides are covered by targeted pattern and plist serialization smoke tests; Expo matrix, Hermes exports and Android generation checks are required in CI. Full native compilation, signature validation and physical-device checks still required. Fail all known advisories with npm run release:security, at low threshold. No forced downgrade or blanket audit suppression.
+Expo SDK 58.1.5 / React Native 0.88.2 / React 19.3.0 with official Expo dependency matrix. Scoped overrides only: Expo fingerprint minimatch 11.0.22 and simple-plist plist 5.0.1. Clean dependency installation and local audit returned zero known advisories (previous 16: 13 high, 3 moderate). The scope and major overrides are covered by targeted pattern and plist serialization smoke tests; Expo matrix, Hermes exports and Android generation checks are required in CI. Android QA native compilation and disposable APK signature validation passed on `c2864d6`; iOS simulator was canceled before a verified build, and physical-device checks and distribution signing are still required. Fail all known advisories with npm run release:security, at low threshold. No forced downgrade or blanket audit suppression.
 
 ## Launch acceptance (all still required)
 - [x] Integrate PR #18 and #2 into an isolated candidate branch; resolve conflicts and pass local combined regression (76 tests).
-- [ ] Verify new integrated remote CI including real TLS PostgreSQL, browser and native bundle tests.
+- [x] Prior integrated candidate `c2864d6` passed remote web, mobile, TLS PostgreSQL and browser checks. Revalidate on each new head.
 - [ ] Isolated HTTPS staging, no shared production secrets, backup and restore drill.
-- [ ] Remaining native feature parity, moderation, signup/recovery, deletion completion, crash handling and accessibility.
+- [ ] Remaining native feature parity, moderation, terms acceptance, real email verification/recovery delivery, deletion completion, crash handling and accessibility. Native signup/recovery screens and API are implemented and tested with a simulated email provider.
 - [x] Local mobile dependency remediation, audit, toolchain smoke tests and Android/iOS bundle exports. Remote CI and native build/device validation still required.
 - [ ] Physical-device tests for both platforms: login, requests, repeated replies, deeplinks, camera, notification delivery, Serato heartbeat, QR and accessibility.
 - [ ] Sandbox payment certification, policy review, verified tips recipient and retries; keep contactless payment hidden until separately certified.
@@ -68,3 +68,8 @@ No EAS cloud job, signing credential, Apple/Google registration, real payment or
 
 ## December 22 follow-up
 See [STORE-DISCLOSURES.md](STORE-DISCLOSURES.md) for the draft privacy/data safety worksheets and [FREE-RELEASE-VERIFICATION.md](FREE-RELEASE-VERIFICATION.md) for zero-cost simulated payment/push verification and native QA compilation/signing boundaries. The proposed privacy page is independently feature-gated and requires a valid configured publisher, contact, effective date and deletion path. Legal/policy review and actual publication remain gated.
+
+## Native registration and recovery follow-up
+- Added email-verified DJ registration (one-time 8-digit code, 10-minute expiry, bounded attempts/resends, no persisted code or plaintext password), persisted unique shared web/mobile account, hashed expiring native session, password reset and verified recovery email settings. DJ and business email/handle conflicts are checked at account creation and email change. A successful password reset invalidates previous sessions.
+- Registration requires both `REQUESTDROP_MOBILE_ENABLED=true` and `REQUESTDROP_NATIVE_SIGNUP_ENABLED=true` and a configured recovery email provider; otherwise it is hidden and the API fails closed. The provider is simulated in automated tests; no real messages were sent. Codes and rate limits are per-process (restart invalidates codes). Verify proxy attribution, distributed rate limiting if scaling horizontally, email quotas, monitoring and verified live email in isolated staging before rollout.
+- Guest/DJ UGC consent, filtering, report/block and moderation operations remain unimplemented launch gates. Do not enable registration or write-enabled builds publicly until these are approved and tested. Existing DJ accounts can verify their recovery email in app when the email provider is configured. No SMS recovery UI added.

@@ -45,3 +45,7 @@
 
 ## 2026-12-22 continuation
 See [STORE-READINESS.md](release/STORE-READINESS.md) for development-only iOS and Android release preparation, listing drafts, security gate and remaining completion steps. Owner-confirmed deletion fulfillment and private status receipts are implemented behind REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED. Payment-provider cleanup is independently gated; operator, retention, staging and device verification remain required. Native PATCH /api/me cannot change payout/payment links. Keep the draft PR; do not merge or enable live configuration. Run npm run release:security from mobile before release.
+
+### Native DJ registration and recovery
+- The registration screen is exposed only if the server enables `REQUESTDROP_NATIVE_SIGNUP_ENABLED=true` alongside native access and an email recovery provider. Verified email is mandatory; use the existing Brevo/Resend sender configuration only in approved isolated staging. No new provider or paid service is required by the code. The automated HTTP fixture intercepts email locally. The zero-provider staging launcher deliberately leaves registration disabled.
+- Native login offers email password recovery when the server advertises a configured email channel. DJs can verify/update email through Dashboard → Recovery email. Existing web and native accounts use the same identity/password; no separate app-only user database. Code challenges and rate limits are per-process. Registration remains off for production until consent/moderation, provider quota and operational readiness are approved.

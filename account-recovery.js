@@ -75,7 +75,7 @@ function validCode(dj, purpose, record, value) {
 }
 
 async function deliver(channel, contact, code, purpose) {
-  const text = 'REQUESTDROP: Your ' + (purpose === 'reset' ? 'password reset' : 'recovery verification') +
+  const text = 'REQUESTDROP: Your ' + (purpose === 'reset' ? 'password reset' : purpose === 'signup' ? 'account registration' : 'recovery verification') +
     ' code is ' + code + '. It expires in 10 minutes. Do not share it.';
   if (channel === 'sms') return (await sendText(contact, text + ' Reply STOP to opt out.')) === 'submitted';
   try {
@@ -100,7 +100,7 @@ async function deliver(channel, contact, code, purpose) {
   }
 }
 
-async function handleRecovery(req, res, pathname, state, {auth, send, body, saveState, token}) {
+async function handleRecovery(req, res, pathname, state, {auth, send, body, saveState, token, emailOnly=false}) {
   const route = pathname.slice('/api/recovery/'.length);
   const method = req.method;
   if (method === 'GET' && route === 'options') return send(res, 200, {channels});
@@ -125,6 +125,7 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   const replace = async (dj, next) => saveState({...state, djs: state.djs.map(item => item === dj ? next : item)});
 
   if (route === 'setup') {
+    if (emailOnly && channel !== 'email') return send(res, 400, {error: 'Choose email recovery in the native app.'});
     if (limited('setup:' + viewer.id, 6, tenMinutes)) return send(res, 429, {error: 'Wait before requesting another code.'});
     if (!channels[channel]) return send(res, 503, {error: 'This recovery method is unavailable.'});
     if (!verifyPassword(viewer, input.password)) return send(res, 400, {error: 'Enter your current password.'});
@@ -142,15 +143,15 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
 
   if (route === 'verify-contact') {
     const record = viewer.recoverySetup;
+    if (emailOnly && record?.channel !== 'email') return send(res, 400, {error: 'Request an email verification code first.'});
     if (!validCode(viewer, 'setup', record, input?.code)) {
       if (record && record.expires > Date.now() && record.tries < 5) {
         await replace(viewer, {...viewer, recoverySetup: {...record, tries: record.tries + 1}});
       }
       return send(res, 400, {error: codeError});
     }
-    if (record.channel === 'email' && state.djs.some(dj => dj !== viewer &&
-      normalizeAccountEmail(dj.recoveryContacts?.email) === normalizeAccountEmail(record.contact))) {
-      return send(res, 409, {error: 'That email is already linked to a DJ account. Use another email.'});
+    if (record.channel === 'email' && require('./universal-account').emailInUse(state, record.contact, viewer)) {
+      return send(res, 409, {error: 'That email is already linked to an account. Use another email.'});
     }
     const next = {...viewer, ...(record.channel==='email'?{loginEmail:normalizeAccountEmail(record.contact)}:{}), recoveryContacts: {...viewer.recoveryContacts, [record.channel]: record.contact}};
     delete next.recoverySetup;
@@ -207,4 +208,6 @@ async function handleRecovery(req, res, pathname, state, {auth, send, body, save
   return send(res, 404, {error: 'Not found'});
 }
 
-module.exports = {handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount};
+const registrationEmailAvailable=()=>channels.email;
+const sendRegistrationCode=(email,code)=>channels.email?deliver('email',email,code,'signup'):Promise.resolve(false);
+module.exports = {registrationEmailAvailable,sendRegistrationCode,handleRecovery, makePasswordHash, verifyPassword, normalizeAccountEmail, findEmailAccount};
