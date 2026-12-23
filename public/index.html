@@ -364,6 +364,12 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 @media(max-width:480px){.home-business-card{display:block;padding:16px}.home-business-card a{margin-top:12px;width:100%}}
 @media(min-width:960px){body.home .home-landing .home-business-card{grid-area:auto;grid-column:1/-1}}
 
+/* Keep the most-used guest actions visible on the home banner. */
+#landingStage .home-hero-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;width:100%}
+#landingStage .home-hero-actions a{flex:1 1 auto;min-width:0;max-width:100%}
+#landingStage .home-hero-actions .home-find-dj-action{width:auto;justify-content:center}
+@media(max-width:420px){#landingStage .home-hero-actions a{flex-basis:100%;width:100%}}
+
 /* Guest-first navigation drawer */
 #homeMenu.rd-nav-drawer{width:min(375px,92vw);padding:24px 16px 28px;background:radial-gradient(ellipse at 0 0,#352044 0,transparent 45%),#120d19;border-right:1px solid #77558d;color:#f4eaff;overflow-y:auto;overscroll-behavior:contain}
 #homeMenu::backdrop{background:#050308a8;backdrop-filter:blur(5px)}
@@ -505,7 +511,10 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
       <p>Scan a venue or DJ’s REQUESTDROP QR code, or find your location below.</p>
     </div>
   </div>
-  <a class="home-request-action" href="/venues?action=request">Request a song / shout-out <span aria-hidden="true">→</span></a>
+  <div class="home-hero-actions">
+    <a class="home-request-action" href="/venues?action=request">Request a song / shout-out <span aria-hidden="true">→</span></a>
+    <a class="home-scan-action home-find-dj-action" href="/djs">Find a DJ <span aria-hidden="true">→</span></a>
+  </div>
   <div class="home-slide-controls" id="homeSlideControls" hidden>
     <div class="home-slide-dots" role="group" aria-label="Choose a slide">
       <button type="button" aria-label="Show slide 1" aria-current="true"></button>
