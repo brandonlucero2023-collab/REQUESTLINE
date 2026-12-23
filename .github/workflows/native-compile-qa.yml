@@ -42,12 +42,19 @@ jobs:
       - name: Build and inspect internal QA APK
         working-directory: mobile/android
         run: |
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+          ./gradlew :app:assembleRelease :app:bundleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
           APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep "package: name='us.requestdrop.app.qa'"
-          sha256sum "$APK"
+          TARGET=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'$/\1/p")
+          test -n "$TARGET"
+          test "$TARGET" -ge 36
+          BUNDLE=app/build/outputs/bundle/release/app-release.aab
+          test -s "$BUNDLE"
+          unzip -tq "$BUNDLE"
+          sha256sum "$APK" "$BUNDLE"
+          echo 'QA app bundle assembled and archive integrity checked; upload signing and Play validation still required.'
           echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
       - name: Install and launch offline QA app in Android emulator
         timeout-minutes: 20
@@ -55,7 +62,14 @@ jobs:
           set -euo pipefail
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
+          # Headless QEMU still dynamically links PulseAudio even with -no-audio.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libnss3 libx11-xcb1 libxcb-cursor0 libxkbcommon-x11-0
           sdkmanager 'emulator' 'system-images;android-35;google_apis;x86_64'
+          QEMU="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          test -x "$QEMU"
+          ldd "$QEMU" | tee /tmp/rd-qemu-libraries.txt
+          if grep -q 'not found' /tmp/rd-qemu-libraries.txt; then echo 'Missing emulator runtime libraries'; exit 1; fi
           echo no | avdmanager create avd --force -n rdqa -k 'system-images;android-35;google_apis;x86_64'
           # setup-android does not consistently add the emulator binary directory to PATH.
           EMULATOR="$ANDROID_HOME/emulator/emulator"
