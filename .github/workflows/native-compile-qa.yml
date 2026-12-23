@@ -34,8 +34,8 @@ jobs:
         working-directory: mobile
       - name: Prepare matching Android toolchain
         run: |
-          sdkmanager --list --channel=3 | grep -E 'platforms;android-37|platforms;android-CinnamonBun|build-tools;37\.' || true
-          sdkmanager --channel=3 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006'
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || sdkmanager --channel=3 'platforms;android-37.0'
+          sdkmanager 'build-tools;37.0.0' 'ndk;27.1.12297006'
           rm -f mobile/android/app/debug.keystore
           keytool -genkeypair -keystore mobile/android/app/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=REQUESTDROP disposable QA only' -keyalg RSA -keysize 2048 -validity 30 -noprompt
       - name: Build and inspect internal QA APK
