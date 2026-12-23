@@ -8,7 +8,7 @@ function apiOrigin(value) {
 }
 const webOrigins=new Set(['https://requestdrop.us','https://www.requestdrop.us','https://requestline-ylof.onrender.com']);
 const routeKeys=['dj','venue','card','set'];
-function parsePublicLink(value,allowNative=false) {
+function parsePublicLink(value,allowNative=false,configuredOrigin) {
  try{
   if(typeof value!=='string')return null;
   const u=new URL(value);
@@ -26,7 +26,8 @@ function parsePublicLink(value,allowNative=false) {
    if(u.hostname==='business'&&only()&&handle.test(value))return {type:'Business',slug:value};
    return null;
   }
-  if(!webOrigins.has(u.origin))return null;
+  const allowed=configuredOrigin&&configuredOrigin!=='https://requestdrop.us'?new Set([apiOrigin(configuredOrigin)]):webOrigins;
+  if(!allowed.has(u.origin))return null;
   const slug=u.pathname.match(/^\/q\/([a-z0-9-]{3,35})\/?$/)?.[1];
   if(slug&&only('set'))return dj(slug);
   if(['/', '/index.html'].includes(u.pathname)&&only('dj','set'))return dj(params.get('dj'));
@@ -37,8 +38,8 @@ function parsePublicLink(value,allowNative=false) {
   return null;
  }catch{return null}
 }
-const parseLink=value=>parsePublicLink(value);
-const parseDeepLink=value=>parsePublicLink(value,true);
+const parseLink=(value,configuredOrigin)=>parsePublicLink(value,false,configuredOrigin);
+const parseDeepLink=(value,configuredOrigin)=>parsePublicLink(value,true,configuredOrigin);
 const routeParams=target=>target.type==='Venue'?{id:target.id}:{slug:target.slug,...(target.venueSet?{venueSet:target.venueSet}:{})};
 function pathSegment(value, kind) {
  if(typeof value!=='string'||!(kind==='handle'?handle:id).test(value))throw Error('Invalid profile or request identifier.');

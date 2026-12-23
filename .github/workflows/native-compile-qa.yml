@@ -10,6 +10,7 @@ concurrency:
 env:
   REQUESTDROP_QA_BUILD: 'true'
   EXPO_PUBLIC_MOBILE_WRITE_ENABLED: 'false'
+  EXPO_PUBLIC_API_ORIGIN: 'https://requestdrop-qa.invalid'
   CI: 'true'
 jobs:
   android:
@@ -41,13 +42,34 @@ jobs:
       - name: Build and inspect internal QA APK
         working-directory: mobile/android
         run: |
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
           APK=app/build/outputs/apk/release/app-release.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep "package: name='us.requestdrop.app.qa'"
           sha256sum "$APK"
           echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
+      - name: Install and launch offline QA app in Android emulator
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdkmanager 'emulator' 'system-images;android-35;google_apis;x86_64'
+          echo no | avdmanager create avd --force -n rdqa -k 'system-images;android-35;google_apis;x86_64'
+          emulator -avd rdqa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/rd-emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 360 adb wait-for-device
+          timeout 360 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 5; done'
+          adb shell input keyevent 82
+          adb install mobile/android/app/build/outputs/apk/release/app-release.apk
+          adb shell monkey -p us.requestdrop.app.qa -c android.intent.category.LAUNCHER 1
+          sleep 20
+          adb shell pidof us.requestdrop.app.qa
+          adb shell uiautomator dump /sdcard/rdqa.xml
+          adb pull /sdcard/rdqa.xml /tmp/rdqa.xml
+          grep -E 'What do you want to hear|SCAN • REQUEST • TIP • PLAY' /tmp/rdqa.xml
+          echo 'Offline native Android launch and home screen verified; no physical-device/provider proof.'
   ios-simulator:
     if: github.event.repository.private == false
     runs-on: macos-26-intel # standard public runner; previous ARM jobs canceled before execution
@@ -75,3 +97,22 @@ jobs:
           test -n "$APP"
           test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist" )" = 'us.requestdrop.app.qa'
           echo 'Unsigned simulator build only; not an IPA or TestFlight artifact.'
+      - name: Install and launch offline QA app in iPhone simulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next((x["udid"] for runtime, devices in d["devices"].items() if "iOS" in runtime for x in devices if x.get("isAvailable") and x["name"].startswith("iPhone")), ""))')
+          test -n "$DEVICE"
+          xcrun simctl boot "$DEVICE" || xcrun simctl list devices | grep "$DEVICE.*Booted"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find /tmp/rd-ios-qa/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP"
+          xcrun simctl install "$DEVICE" "$APP"
+          RESULT=$(xcrun simctl launch "$DEVICE" us.requestdrop.app.qa)
+          echo "$RESULT"
+          PID=$(echo "$RESULT" | awk '{print $NF}')
+          sleep 20
+          ps -p "$PID" -o pid=,comm=
+          xcrun simctl io "$DEVICE" screenshot /tmp/requestdrop-qa.png
+          test -s /tmp/requestdrop-qa.png
+          echo 'Offline iPhone simulator launch remained running; no physical-device/provider proof.'

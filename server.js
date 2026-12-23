@@ -67,7 +67,8 @@ const auth=req=>{const t=bearerToken(req.headers.authorization);return t?(db.djs
 
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
-const connectOrigin = 'https://requestdrop.us';
+const stagingOnly=process.env.REQUESTDROP_STAGING_ONLY==='true';
+const connectOrigin=stagingOnly?(process.env.REQUESTDROP_STAGING_ORIGIN?require('./mobile/src/release.cjs').validateChannel('closed-test',process.env.REQUESTDROP_STAGING_ORIGIN):'https://staging.invalid'):'https://requestdrop.us';
 const connectApiKey = (process.env.STRIPE_SECRET_KEY || process.env.REQUESTLINECONNECT || '').trim();
 let connectCredentialVerified = false;
 function connectAvailable() {
@@ -160,8 +161,9 @@ function legacyTipDJ(){
   const d=findByHandle(db.djs,process.env.REQUESTLINE_STRIPE_TIP_DJ);
   return d&&/^dj\s+enovate$/i.test(String(d.name||'').trim())?d:null;
 }
-function publicManualTipUrl(d){if(deletion.blockedCheckout(db,d.tipUrl))return '';return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
+function publicManualTipUrl(d){if(stagingOnly)return '';if(deletion.blockedCheckout(db,d.tipUrl))return '';return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
 function publicTipLinks(d){
+  if(stagingOnly)return {};
   const legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL,links={};
   for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&!deletion.blockedCheckout(db,v)&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
   const legacyKey=stripeCheckoutKey(legacyUrl),connectedKey=stripeCheckoutKey(d.stripeConnectTipLink);
@@ -219,7 +221,7 @@ function normalizeZelleRecipient(value) {
   const digits = trimmed.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
   return /^\d{10}$/.test(digits) ? '+1'+digits : null;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',zelleRecipientName:d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:stagingOnly?'':d.zelleRecipient || '',zelleRecipientName:!stagingOnly&&d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -912,6 +914,16 @@ if (p.startsWith('/api/recovery/')) {
 // Additive mobile DJ session routes. Disabled unless explicitly configured in staging.
 if(p.startsWith('/api/mobile/')){
  if(!mobileEnabled())return send(res,503,{error:'Native DJ access is not enabled on this environment.'});
+ if(method==='GET'&&p==='/api/mobile/release-readiness'){
+   const {CONTRACT,SHA}=require('./mobile/src/release.cjs');
+   const channel=process.env.REQUESTDROP_BACKEND_RELEASE_CHANNEL||'unconfigured',revision=process.env.REQUESTDROP_BACKEND_RELEASE_REVISION||'';
+   const privacy=Boolean(require('./privacy-policy').policyConfig(process.env)),communitySafety=moderation.config().available;
+   const signup=registrationEnabled(),push=mobilePushEnabled(),accountDeletion=deletionEnabled();
+   const releaseApproved=channel==='production'&&!stagingOnly&&process.env.REQUESTDROP_PRODUCTION_RELEASE_APPROVED==='true';
+   const syntheticOnly=channel==='closed-test'&&stagingOnly&&Boolean(process.env.REQUESTDROP_STAGING_ORIGIN);
+   const writable=SHA.test(revision)&&accountDeletion&&communitySafety&&privacy&&(syntheticOnly||(releaseApproved&&signup&&push));
+   return send(res,writable?200:503,{contract:CONTRACT,channel,revision:SHA.test(revision)?revision:null,syntheticOnly,writable,accountDeletion,communitySafety,privacy,signup,push,releaseApproved});
+ }
  if(method==='GET'&&p==='/api/mobile/registration')return send(res,200,{available:registrationEnabled()});
  if(method==='POST'&&['/api/mobile/signup/start','/api/mobile/signup/finish'].includes(p)){
    if(!registrationEnabled())return send(res,503,{error:'New native accounts are not enabled on this environment.'});
