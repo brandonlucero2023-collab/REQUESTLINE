@@ -1,0 +1,12 @@
+{
+  "channel": "production",
+  "approval": "REPLACE ONLY AFTER OWNER APPROVES LOCAL APPLE PRODUCTION ARTIFACT EXPORT",
+  "origin": "https://requestdrop.us",
+  "revision": "REPLACE-WITH-APPROVED-DEPLOYED-REVIEWED-GIT-COMMIT",
+  "version": "0.1.0",
+  "buildNumber": 1,
+  "projectId": "REPLACE-WITH-OWNER-PRODUCTION-NOTIFICATION-PROJECT-UUID",
+  "appleTeamId": "REPLACE-WITH-OWNER-TEAM-ID",
+  "appleDistributionCertSha1": "REPLACE-WITH-OWNER-DISTRIBUTION-CERT-FINGERPRINT",
+  "appleProfile": "REPLACE-WITH-APP-STORE-PROFILE-NAME-OR-UUID"
+}

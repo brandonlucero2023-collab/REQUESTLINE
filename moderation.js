@@ -15,13 +15,24 @@ const error=(status,error)=>({status,error});
 // Deliberately narrow: block direct threats and targeted dehumanizing abuse,
 // not ordinary profanity or an entire genre. Human review remains necessary.
 function objectionable(...fields){return fields.some(v=>typeof v==='string'&&/\b(?:i\s+(?:will|am going to|gonna)\s+(?:kill|rape|murder)\s+you|kill\s+yourself|go\s+kill\s+yourself|you\s+deserve\s+to\s+die|heil\s+hitler|kill\s+all\s+(?:jews|muslims|gays|blacks|immigrants))\b/i.test(v.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g,'').replace(/\s+/g,' ')));}
-function consent(input,...fields){if(!enabled())return null;if(!config().available)return error(503,'Community safety configuration is incomplete.');if(input?.termsVersion!==VERSION)return error(400,'Accept the current community rules before posting.');if(objectionable(...fields))return error(400,'This text appears to violate the community rules. Please edit it.');return null;}
+function consent(input,...fields){if(!enabled())return null;if(!config().available)return error(503,'Community safety configuration is incomplete.');if(input?.termsVersion!==VERSION)return error(400,'Accept the current community rules before posting.');if(fields.some(v=>v!==undefined&&v!==null&&typeof v!=='string'))return error(400,'Text fields must contain text.');if(objectionable(...fields))return error(400,'This text appears to violate the community rules. Please edit it.');return null;}
 const acceptance=input=>enabled()&&input?.termsVersion===VERSION?{communityTermsVersion:VERSION,communityTermsAcceptedAt:Date.now()}:{};
 const blocks=(state)=>state.moderationBlocks||[];
 const blocked=(state,djId,key)=>Boolean(key&&blocks(state).some(b=>b.djId===djId&&b.guestKey===key));
 const closed=(state,r)=>Boolean(r.moderationClosed||r.moderationHidden||blocked(state,r.djId,r.moderationGuestKey)||state.djs.find(d=>d.id===r.djId)?.moderationHidden);
 const hidden=(state,r)=>Boolean(r.moderationHidden||blocked(state,r.djId,r.moderationGuestKey)||r.moderationClosed||state.djs.find(d=>d.id===r.djId)?.moderationHidden);
 function requestGate(state,dj,input){const denied=consent(input,input?.message,input?.guest,input?.birthdayName,input?.song,input?.artist);if(denied)return denied;if(!enabled())return {};const key=guestKey(input?.guestKey);if(!key)return error(400,'A private guest session is required. Refresh the app and try again.');if(blocked(state,dj.id,key))return error(403,'Requests between these users are blocked.');return {key};}
+// Rate-limit fresh requests (not legitimate retransmissions of an existing
+// idempotent request). Keep the device key and source counters hashed and
+// bounded; a shared venue network has a deliberately generous source limit.
+const guestRequestLimiter=createLoginLimiter({max:12,windowMs:60000,capacity:10000});
+const sourceRequestLimiter=createLoginLimiter({max:300,windowMs:60000,capacity:5000});
+function requestQuota(key,source,now=Date.now()){
+ if(!enabled()||!key)return null;
+ const sourceKey=String(source||'unknown').slice(0,100);
+ if(guestRequestLimiter.blocked(key,now)||sourceRequestLimiter.blocked(sourceKey,now))return error(429,'Too many requests. Please wait a minute before sending another.');
+ guestRequestLimiter.failed(key,now);sourceRequestLimiter.failed(sourceKey,now);return null;
+}
 const limiter=createLoginLimiter({max:20,windowMs:600000,capacity:3000});
 const blockLimiter=createLoginLimiter({max:30,windowMs:600000,capacity:3000});
 const allLimiter=createLoginLimiter({max:1000,windowMs:600000,capacity:1});
@@ -81,4 +92,4 @@ function decide(state,id,input,now=Date.now()){
  }
  return {status:200,state:next};
 }
-module.exports={VERSION,rules,categories,enabled,config,consent,acceptance,objectionable,guestKey,requestGate,blocked,closed,hidden,act,adminReports,decide};
+module.exports={VERSION,rules,categories,enabled,config,consent,acceptance,objectionable,guestKey,requestGate,requestQuota,blocked,closed,hidden,act,adminReports,decide};

@@ -16,7 +16,7 @@ jobs:
   android:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,17 +50,30 @@ jobs:
           sha256sum "$APK"
           echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
       - name: Install and launch offline QA app in Android emulator
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           sdkmanager 'emulator' 'system-images;android-35;google_apis;x86_64'
           echo no | avdmanager create avd --force -n rdqa -k 'system-images;android-35;google_apis;x86_64'
-          emulator -avd rdqa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/rd-emulator.log 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 360 adb wait-for-device
-          timeout 360 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 5; done'
+          # setup-android does not consistently add the emulator binary directory to PATH.
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMULATOR"
+          "$EMULATOR" -version
+          "$EMULATOR" -list-avds | grep -Fx rdqa
+          "$EMULATOR" -accel-check
+          adb start-server
+          "$EMULATOR" -avd rdqa -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/rd-emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'status=$?; tail -100 /tmp/rd-emulator.log || true; adb devices -l || true; adb -s emulator-5554 emu kill || kill "$EMU_PID" || true; exit "$status"' EXIT
+          for attempt in $(seq 1 120); do
+            kill -0 "$EMU_PID" || { echo "Emulator terminated before boot"; exit 1; }
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then break; fi
+            sleep 5
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          export ANDROID_SERIAL=emulator-5554
           adb shell input keyevent 82
           adb install mobile/android/app/build/outputs/apk/release/app-release.apk
           adb shell monkey -p us.requestdrop.app.qa -c android.intent.category.LAUNCHER 1

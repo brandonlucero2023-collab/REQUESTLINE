@@ -917,7 +917,16 @@ if(p.startsWith('/api/mobile/')){
  if(method==='GET'&&p==='/api/mobile/release-readiness'){
    const {CONTRACT,SHA}=require('./mobile/src/release.cjs');
    const channel=process.env.REQUESTDROP_BACKEND_RELEASE_CHANNEL||'unconfigured',revision=process.env.REQUESTDROP_BACKEND_RELEASE_REVISION||'';
-   const privacy=Boolean(require('./privacy-policy').policyConfig(process.env)),communitySafety=moderation.config().available;
+   const policy=require('./privacy-policy').policyConfig(process.env);
+   // Public store readiness must not succeed with a synthetic support address
+   // or without the operator credential needed to action abuse reports.
+   // The isolated closed-test fixture may deliberately use example.test.
+   const production=channel==='production';
+   const supportDomain=policy?.email.split('@').at(-1);
+   const realSupport=Boolean(supportDomain&&!/(^|\.)(?:test|invalid|example|localhost)$/.test(supportDomain)&&!/(^|\.)example\.(?:com|net|org)$/.test(supportDomain));
+   const privacy=Boolean(policy)&&(!production||realSupport);
+   const operatorConfigured=String(process.env.ADMIN_KEY||'').length>=32;
+   const communitySafety=moderation.config().available&&(!production||operatorConfigured);
    const signup=registrationEnabled(),push=mobilePushEnabled(),accountDeletion=deletionEnabled();
    const releaseApproved=channel==='production'&&!stagingOnly&&process.env.REQUESTDROP_PRODUCTION_RELEASE_APPROVED==='true';
    const syntheticOnly=channel==='closed-test'&&stagingOnly&&Boolean(process.env.REQUESTDROP_STAGING_ORIGIN);
@@ -1112,6 +1121,10 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     Object.assign(request, {smsPhone: phone, smsKey: key, smsConsentAt: request.created});
   }
 
+  // Only charge the rate limit for a valid, new request. Existing retry keys
+  // were resolved above and never consume this quota twice.
+  const quota=moderation.requestQuota(safety.key,String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim());
+  if(quota)return send(res,quota.status,{error:quota.error});
   if(mobileRequestKey)Object.assign(request,{mobileRequestKey,mobileRequestFingerprint});
   const nextState = withMobilePush({...db, requests: [...db.requests, request]},{scope:'dj',ref:dj.id,eventId:'request:'+request.id,kind:request.kind==='birthday'?'birthday':'song',requestId:request.id});
   await save(nextState);
@@ -1492,7 +1505,16 @@ if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   });
 }
 if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});if(method==='GET'&&p==='/api/admin/overview')return send(res,200,{djs:db.djs.map(publicDJ),bookings:db.bookings,announcements:db.announcements});if(method==='POST'&&p==='/api/admin/announcements'){let b=await body(req),title=String(b.title||'').trim().slice(0,120),message=String(b.message||'').trim().slice(0,1000);if(!title||!message)return send(res,400,{error:'Title and message required'});let a={id:token(),title,message,published:true,created:Date.now()};db.announcements.push(a);await save();return send(res,200,{announcement:a})}if(method==='DELETE'&&p.startsWith('/api/admin/announcements/')){db.announcements=db.announcements.filter(a=>a.id!==p.split('/')[4]);await save();return send(res,200,{ok:true})}}
-if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:b.heartbeat===true?'serato-live':'companion'};await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p==='/api/bridge/now-playing'){
+ const b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));
+ if(!d)return send(res,401,{error:'Invalid bridge key'});
+ if(!b||typeof b!=='object'||Array.isArray(b)||[b.song,b.artist].some(v=>v!==undefined&&v!==null&&typeof v!=='string'))return send(res,400,{error:'Invalid now-playing metadata.'});
+ const song=String(b.song||'').slice(0,240),artist=String(b.artist||'').slice(0,120);
+ // The companion publishes metadata directly, without interactive terms consent.
+ // Apply the same narrow UGC screening rather than allowing an unmoderated path.
+ if(moderation.enabled()&&moderation.objectionable(song,artist))return send(res,400,{error:'This metadata appears to violate the community rules.'});
+ d.nowPlaying={song,artist,updated:Date.now(),source:b.heartbeat===true?'serato-live':'companion'};await save();return send(res,200,{ok:true});
+}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
 // Expire stored phone numbers from requests the DJ has not accepted in time.
