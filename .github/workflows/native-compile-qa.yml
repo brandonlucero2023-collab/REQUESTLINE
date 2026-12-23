@@ -1,0 +1,145 @@
+name: REQUESTDROP native compilation QA (no store signing)
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/native-compile-qa.yml']
+permissions:
+  contents: read
+concurrency:
+  group: native-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  REQUESTDROP_QA_BUILD: 'true'
+  EXPO_PUBLIC_MOBILE_WRITE_ENABLED: 'false'
+  EXPO_PUBLIC_API_ORIGIN: 'https://requestdrop-qa.invalid'
+  CI: 'true'
+jobs:
+  android:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - run: npm ci
+        working-directory: mobile
+      - name: Generate distinct read-only QA project
+        run: npx expo prebuild --no-install --clean --platform android
+        working-directory: mobile
+      - name: Prepare matching Android toolchain
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || sdkmanager --channel=3 'platforms;android-37.0'
+          sdkmanager 'build-tools;37.0.0' 'ndk;27.1.12297006'
+          rm -f mobile/android/app/debug.keystore
+          keytool -genkeypair -keystore mobile/android/app/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=REQUESTDROP disposable QA only' -keyalg RSA -keysize 2048 -validity 30 -noprompt
+      - name: Build and inspect internal QA APK
+        working-directory: mobile/android
+        run: |
+          ./gradlew :app:assembleRelease :app:bundleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep "package: name='us.requestdrop.app.qa'"
+          TARGET=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | sed -n "s/^targetSdkVersion:'\([0-9]*\)'$/\1/p")
+          test -n "$TARGET"
+          test "$TARGET" -ge 36
+          BUNDLE=app/build/outputs/bundle/release/app-release.aab
+          test -s "$BUNDLE"
+          unzip -tq "$BUNDLE"
+          sha256sum "$APK" "$BUNDLE"
+          echo 'QA app bundle assembled and archive integrity checked; upload signing and Play validation still required.'
+          echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
+      - name: Install and launch offline QA app in Android emulator
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          # Headless QEMU still dynamically links PulseAudio even with -no-audio.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libnss3 libx11-xcb1 libxcb-cursor0 libxkbcommon-x11-0
+          sdkmanager 'emulator' 'system-images;android-35;google_apis;x86_64'
+          QEMU="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          test -x "$QEMU"
+          ldd "$QEMU" | tee /tmp/rd-qemu-libraries.txt
+          if grep -q 'not found' /tmp/rd-qemu-libraries.txt; then echo 'Missing emulator runtime libraries'; exit 1; fi
+          echo no | avdmanager create avd --force -n rdqa -k 'system-images;android-35;google_apis;x86_64'
+          # setup-android does not consistently add the emulator binary directory to PATH.
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          test -x "$EMULATOR"
+          "$EMULATOR" -version
+          "$EMULATOR" -list-avds | grep -Fx rdqa
+          "$EMULATOR" -accel-check
+          adb start-server
+          "$EMULATOR" -avd rdqa -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 > /tmp/rd-emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'status=$?; tail -100 /tmp/rd-emulator.log || true; adb devices -l || true; adb -s emulator-5554 emu kill || kill "$EMU_PID" || true; exit "$status"' EXIT
+          for attempt in $(seq 1 120); do
+            kill -0 "$EMU_PID" || { echo "Emulator terminated before boot"; exit 1; }
+            if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then break; fi
+            sleep 5
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          export ANDROID_SERIAL=emulator-5554
+          adb shell input keyevent 82
+          adb install mobile/android/app/build/outputs/apk/release/app-release.apk
+          adb shell monkey -p us.requestdrop.app.qa -c android.intent.category.LAUNCHER 1
+          sleep 20
+          adb shell pidof us.requestdrop.app.qa
+          adb shell uiautomator dump /sdcard/rdqa.xml
+          adb pull /sdcard/rdqa.xml /tmp/rdqa.xml
+          grep -E 'What do you want to hear|SCAN • REQUEST • TIP • PLAY' /tmp/rdqa.xml
+          echo 'Offline native Android launch and home screen verified; no physical-device/provider proof.'
+  ios-simulator:
+    if: github.event.repository.private == false
+    runs-on: macos-26-intel # standard public runner; previous ARM jobs canceled before execution
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: xcodebuild -version && pod --version
+      - run: npm ci
+        working-directory: mobile
+      - run: npx expo prebuild --no-install --clean --platform ios
+        working-directory: mobile
+      - run: pod install --project-directory=ios
+        working-directory: mobile
+      - name: Compile release-mode iOS simulator app without signing
+        working-directory: mobile
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$WORKSPACE"
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/rd-ios-qa CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=$(find /tmp/rd-ios-qa/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist" )" = 'us.requestdrop.app.qa'
+          echo 'Unsigned simulator build only; not an IPA or TestFlight artifact.'
+      - name: Install and launch offline QA app in iPhone simulator
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next((x["udid"] for runtime, devices in d["devices"].items() if "iOS" in runtime for x in devices if x.get("isAvailable") and x["name"].startswith("iPhone")), ""))')
+          test -n "$DEVICE"
+          xcrun simctl boot "$DEVICE" || xcrun simctl list devices | grep "$DEVICE.*Booted"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find /tmp/rd-ios-qa/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP"
+          xcrun simctl install "$DEVICE" "$APP"
+          RESULT=$(xcrun simctl launch "$DEVICE" us.requestdrop.app.qa)
+          echo "$RESULT"
+          PID=$(echo "$RESULT" | awk '{print $NF}')
+          sleep 20
+          ps -p "$PID" -o pid=,comm=
+          xcrun simctl io "$DEVICE" screenshot /tmp/requestdrop-qa.png
+          test -s /tmp/requestdrop-qa.png
+          echo 'Offline iPhone simulator launch remained running; no physical-device/provider proof.'

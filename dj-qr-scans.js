@@ -74,7 +74,14 @@ function createScanStore({pool, file, now = () => new Date()}) {
     return {total, today, earlier: total - today};
   }
 
-  return {record, counts};
+  async function purgeDJ(djId, client=pool) {
+    if (pool) { await ready(); await client.query('DELETE FROM requestline_private.dj_qr_counts WHERE dj_id = $1',[djId]); return; }
+    const previous=localState(); if(!Object.hasOwn(previous,djId))return;
+    const next={...previous};delete next[djId];
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600});fs.renameSync(file+'.tmp',file);state=next;
+  }
+  return {record, counts, purgeDJ};
 }
 
 // Analytics should never block the guest's landing page or the DJ's queue.

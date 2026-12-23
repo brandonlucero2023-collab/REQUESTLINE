@@ -1,0 +1,13 @@
+{
+  "channel": "closed-test",
+  "approval": "REPLACE WITH BUILD CLOSED TEST ONLY AFTER REVIEW",
+  "origin": "https://REPLACE-WITH-ISOLATED-STAGING-ORIGIN.invalid",
+  "revision": "REPLACE-WITH-REVIEWED-GIT-COMMIT",
+  "version": "0.1.0",
+  "buildNumber": 1,
+  "projectId": "",
+  "androidUploadCertSha256": "REPLACE-WITH-OWNER-UPLOAD-CERT-FINGERPRINT",
+  "appleTeamId": "REPLACE-WITH-OWNER-TEAM-ID",
+  "appleDistributionCertSha1": "REPLACE-WITH-DISTRIBUTION-CERT-FINGERPRINT",
+  "appleProfile": "REPLACE-WITH-APP-STORE-PROFILE-NAME-OR-UUID"
+}

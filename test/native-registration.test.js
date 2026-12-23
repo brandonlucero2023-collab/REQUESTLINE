@@ -1,0 +1,30 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createRegistration}=require('../native-registration');
+const {verifyPassword}=require('../account-recovery');
+const {issueMobileSession,findMobileSession}=require('../mobile-session');
+const email='new@example.test',password='Synthetic-only-password!',source='fixture';
+const base={djs:[{id:'old',slug:'taken',loginEmail:'taken@example.test',previousSlugs:['old-alias']}],businessCards:[{slug:'business',loginEmail:'business@example.test'}]};
+const input={email,name:'Native DJ',slug:'native-dj',password};
+test('registration verifies possession, preserves shared unique identity and creates only an expiring mobile session',async()=>{
+ let sent=[];const reg=createRegistration({deliver:async(email,code)=>{sent.push({email,code});return true;}});
+ assert.equal((await reg.start(base,{email:'bad'},source)).status,400);
+ const start=await reg.start(base,{email:' NEW@example.test '},source);assert.equal(start.status,200);assert.equal(sent.length,1);assert.ok(!JSON.stringify(start).includes(sent[0].code));
+ assert.equal((await reg.start(base,{email},source)).status,200);assert.equal(sent.length,1);
+ assert.equal(reg.finish(base,{...input,code:'00000000'},source).status,400);
+ for(const slug of ['taken','old-alias','business'])assert.equal(reg.finish(base,{...input,slug,code:sent[0].code},source).status,409);
+ const result=reg.finish(base,{...input,code:sent[0].code},source);assert.equal(result.status,201);assert.equal(result.dj.recoveryContacts.email,email);assert.ok(verifyPassword(result.dj,password));assert.equal(result.dj.token,undefined);
+ const issued=issueMobileSession(result.state,result.dj);assert.equal(findMobileSession(issued.state,issued.token).dj.id,result.dj.id);assert.ok(!JSON.stringify(issued.state).includes(issued.token));result.commit();
+ assert.equal(reg.finish(issued.state,{...input,code:sent[0].code},source).status,400);
+ assert.equal((await reg.start(issued.state,{email:'business@example.test'},source)).message,start.message);assert.equal(sent.length,1);
+ assert.equal((await reg.start(issued.state,{email},'other-source')).status,200);assert.equal(sent.length,1);
+});
+test('registration rejects expired, exhausted, undelivered and duplicate-at-commit challenges',async()=>{
+ let n=1000,code;const reg=createRegistration({now:()=>n,deliver:async(_,v)=>{code=v;return true;}});
+ await reg.start(base,{email},source);for(let i=0;i<5;i++)assert.equal(reg.finish(base,{...input,code:'00000000'},source).status,400);
+ assert.equal(reg.finish(base,{...input,code},source).status,400);
+ n+=601000;await reg.start(base,{email},source);n+=601000;assert.equal(reg.finish(base,{...input,code},source).status,400);
+ await reg.start(base,{email},source);assert.equal(reg.finish({...base,businessCards:[{slug:'another',loginEmail:email}]},{...input,code},source).status,409);
+ const failed=createRegistration({deliver:async(_,v)=>{code=v;return false;}});assert.equal((await failed.start(base,{email},source)).status,200);assert.equal(failed.finish(base,{...input,code},source).status,400);
+});

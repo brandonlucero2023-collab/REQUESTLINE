@@ -119,13 +119,14 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
       .map(row => row.subscription);
   }
 
-  async function send(djId, kind, endpoint, cents) {
+  async function send(djId, kind, endpoint, cents, requestId) {
     const keys = await ready();
     const subscriptions = await subscriptionsFor(djId, endpoint);
     const message = kind === 'tip'
       ? {title:'REQUESTDROP · 💜 Tip received!', body:new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)+' confirmed on REQUESTDROP.'}
       : messages[kind];
-    const payload = JSON.stringify({...message, kind});
+    const safeRequestId = ['song', 'birthday', 'reply'].includes(kind) && typeof requestId === 'string' && /^[a-f0-9]{48}$/.test(requestId) ? requestId : undefined;
+    const payload = JSON.stringify({...message, kind, ...(safeRequestId ? {requestId: safeRequestId} : {})});
     const results = await Promise.all(subscriptions.map(async subscription => {
       if (!validatedSubscription(subscription)) return false;
       try {
@@ -161,7 +162,13 @@ function createPhonePush({pool, file, sendNotification = webPush.sendNotificatio
     return local.subscriptions.some(row => row.djId === djId);
   }
 
-  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription};
+  async function purgeDJ(djId,client=pool){
+    await ready();testTimes.delete(djId);
+    if(pool){await client.query('DELETE FROM requestline_private.push_subscriptions WHERE dj_id=$1',[djId]);return;}
+    writeLocal({...local,subscriptions:local.subscriptions.filter(row=>row.djId!==djId)});
+  }
+  return {publicKey: async () => (await ready()).publicKey, subscribe, unsubscribe, send, test, hasSubscription,purgeDJ};
 }
 
 module.exports = {createPhonePush, pushEndpoint, validatedSubscription};
+

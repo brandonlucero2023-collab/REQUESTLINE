@@ -20,7 +20,7 @@ async function handleSchedule(req,res,p,db,{auth,body,send,token,saveState,findB
   const guest=/^\/api\/public-schedule\/([a-z0-9-]{3,35})$/.exec(p);
   if(guest&&method==='GET'){
     const dj=findByHandle(db.djs,guest[1]);
-    return dj?send(res,200,{events:publicEvents(db,dj.id)}):send(res,404,{error:'DJ not found'});
+    return dj&&!dj.moderationHidden?send(res,200,{events:publicEvents(db,dj.id)}):send(res,404,{error:'DJ not found'});
   }
   const dj=/^Bearer \S+$/.test(req.headers.authorization||'')?auth(req):null;
   if(!dj||(dj.accountType??'dj')!=='dj')return send(res,401,{error:'Sign in required'});

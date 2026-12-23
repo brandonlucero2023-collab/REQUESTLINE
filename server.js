@@ -1,8 +1,14 @@
+const moderation=require('./moderation');
 const stripeTips = require('./stripe-tip-alerts');
 const {handleBusinessCard} = require('./business-card');
 const {emailInUse,universalLogin}=require('./universal-account');
+const {handleVenueConnect,resolveTableRequest}=require('./venue-connect');
 const {bearerToken,stripeCheckoutKey,stripeCheckoutHost,paymentKeys,managedCheckoutOwner,manualCheckoutConflict,publicManualLink,createLoginLimiter}=require('./security');
 const loginLimiter=createLoginLimiter();
+const deletion=require('./account-deletion');
+const deletionIntake=deletion.createDeletionIntake();
+const deletionEnabled=()=>process.env.REQUESTDROP_ACCOUNT_DELETION_INTAKE_ENABLED==='true';
+const providerDeletionEnabled=()=>process.env.REQUESTDROP_ACCOUNT_DELETION_PROVIDER_CLEANUP_ENABLED==='true';
 const {createPhonePush, pushEndpoint, validatedSubscription} = require('./phone-push');
 const {handleSchedule}=require('./dj-schedule');
 const {normalizeHandle, findByHandle, changeHandle} = require('./dj-handles');
@@ -47,11 +53,22 @@ async function save(state=db){if(pool){await pool.query('UPDATE requestline_priv
 const token=()=>crypto.randomBytes(24).toString('hex');
 const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const body=async (req, limit=20000)=>{let s='';for await(const b of req){s+=b;if(s.length>limit)throw Error('Payload too large')}return JSON.parse(s||'{}')};
-const auth=req=>{const t=bearerToken(req.headers.authorization);return t?db.djs.find(d=>d.token===t):undefined;};
+const {findMobileSession,issueMobileSession,revokeMobileSession}=require('./mobile-session');
+const mobileEnabled=()=>process.env.REQUESTDROP_MOBILE_ENABLED==='true';
+const {registrationEmailAvailable,sendRegistrationCode}=require('./account-recovery');
+const registration=require('./native-registration').createRegistration({deliver:sendRegistrationCode});
+const registrationEnabled=()=>mobileEnabled()&&process.env.REQUESTDROP_NATIVE_SIGNUP_ENABLED==='true'&&registrationEmailAvailable();
+const mobilePush=require('./mobile-push');
+const {matchesActiveSong}=require('./request-dedup');
+const mobilePushEnabled=()=>mobileEnabled()&&process.env.REQUESTDROP_NATIVE_PUSH_ENABLED==='true'&&Boolean(process.env.REQUESTDROP_EXPO_ACCESS_TOKEN);
+const withMobilePush=(state,event)=>mobilePushEnabled()?mobilePush.enqueue(state,event):state;
+const mobileSession=req=>mobileEnabled()?findMobileSession(db,bearerToken(req.headers.authorization)):null;
+const auth=req=>{const t=bearerToken(req.headers.authorization);return t?(db.djs.find(d=>d.token===t)||mobileSession(req)?.dj):undefined;};
 
 // Stripe Connect is deliberately disabled until the platform credentials and rollout flag are configured.
 // Account IDs and generated tip links are stored only on the authenticated DJ's private record.
-const connectOrigin = 'https://requestdrop.us';
+const stagingOnly=process.env.REQUESTDROP_STAGING_ONLY==='true';
+const connectOrigin=stagingOnly?(process.env.REQUESTDROP_STAGING_ORIGIN?require('./mobile/src/release.cjs').validateChannel('closed-test',process.env.REQUESTDROP_STAGING_ORIGIN):'https://staging.invalid'):'https://requestdrop.us';
 const connectApiKey = (process.env.STRIPE_SECRET_KEY || process.env.REQUESTLINECONNECT || '').trim();
 let connectCredentialVerified = false;
 function connectAvailable() {
@@ -131,7 +148,7 @@ async function connectStatus(d) {
     const checkout=stripeCheckoutKey(link.url);
     if(!checkout||!link.active||!/^plink_[A-Za-z0-9]+$/.test(link.id||''))throw Error('Invalid payment link');
     const owner=managedCheckoutOwner(checkout,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
-    if(owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
+    if(deletion.blockedCheckout(db,checkout)||owner&&(owner.conflict||owner.id!==d.id))throw Error('Payment link ownership conflict');
     d=await updateConnectRecord(d,{stripeConnectTipLink:checkout,stripeConnectTipLinkId:link.id,stripeConnectReady:true});
   } else if (!d.stripeConnectReady) {
     d=await updateConnectRecord(d,{stripeConnectReady:true});
@@ -140,16 +157,18 @@ async function connectStatus(d) {
 }
 
 function legacyTipDJ(){
+  if((db.retiredPaymentRecipients||[]).some(r=>r.links?.some(l=>l.kind==='legacy'&&(l.paymentLink===process.env.REQUESTLINE_STRIPE_TIP_LINK_ID||l.urlHash&&l.urlHash===deletion.urlHash(process.env.REQUESTLINE_STRIPE_TIP_URL)))))return null;
   const d=findByHandle(db.djs,process.env.REQUESTLINE_STRIPE_TIP_DJ);
   return d&&/^dj\s+enovate$/i.test(String(d.name||'').trim())?d:null;
 }
-function publicManualTipUrl(d){return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
+function publicManualTipUrl(d){if(stagingOnly)return '';if(deletion.blockedCheckout(db,d.tipUrl))return '';return publicManualLink(d.tipUrl,d,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);}
 function publicTipLinks(d){
+  if(stagingOnly)return {};
   const legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL,links={};
-  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
+  for(const k of paymentKeys){const v=publicManualLink(d.tipLinks?.[k],d,db.djs,legacy,legacyUrl);if(v&&!deletion.blockedCheckout(db,v)&&(k!=='wallet'||stripeCheckoutKey(v)))links[k]=v;}
   const legacyKey=stripeCheckoutKey(legacyUrl),connectedKey=stripeCheckoutKey(d.stripeConnectTipLink);
   if(legacy?.id===d.id&&legacyKey&&managedCheckoutOwner(legacyKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=legacyKey;
-  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
+  if(connectAvailable()&&d.stripeConnectReady&&connectedKey&&!deletion.blockedCheckout(db,connectedKey)&&managedCheckoutOwner(connectedKey,db.djs,legacy,legacyUrl)?.id===d.id)links.wallet=connectedKey;
   return links;
 }
 function trackedRequestTipLink(d) {
@@ -166,11 +185,22 @@ function requestCheckout(request, dj) {
   url.searchParams.set('client_reference_id', request.tipReference);
   return url.href;
 }
+function mobileMessageKey(value){
+ if(value===undefined)return null;
+ return typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)?crypto.createHash('sha256').update(value.toLowerCase()).digest('hex'):false;
+}
+function attachMessageKey(request,field,key){
+ if(key)request[field]=request[field].map((event,index)=>index===request[field].length-1?{...event,mobileMessageKey:key}:event);
+ return request;
+}
 function guestReceipt(request) {
-  return {...guestOutcome(request), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
+  const closed=moderation.closed(db,request), outcome=guestOutcome(request);
+  if(closed)Object.assign(outcome,{replyOpen:false,djReply:'',djReplyEvents:[],reaction:'',message:'This conversation is closed.',...(request.moderationHidden?{title:'Request unavailable'}:{})});
+  return {...outcome,moderationAvailable:moderation.config().available,conversationClosed:closed, alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: closed?'':requestCheckout(request, db.djs.find(d => d.id === request.djId)),
     tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
 }
 function checkedManualPayment(value,d,key){
+  if(deletion.blockedCheckout(db,value))return {error:'This former managed payment link cannot be assigned to another profile.'};
   if(!value)return {link:''};
   const stripe=stripeCheckoutKey(value),legacy=legacyTipDJ(),legacyUrl=process.env.REQUESTLINE_STRIPE_TIP_URL;
   if(stripe){
@@ -191,7 +221,7 @@ function normalizeZelleRecipient(value) {
   const digits = trimmed.replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
   return /^\d{10}$/.test(digits) ? '+1'+digits : null;
 }
-const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:d.zelleRecipient || '',zelleRecipientName:d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
+const publicDJ=d=>({id:d.id,name:d.name,slug:d.slug,nowPlaying:formatNowPlaying(d.nowPlaying),tipUrl:publicManualTipUrl(d),tipLinks:publicTipLinks(d),zelleRecipient:stagingOnly?'':d.zelleRecipient || '',zelleRecipientName:!stagingOnly&&d.zelleRecipient ? (d.zelleRecipientName || '') : '',requestsOpen:d.requestsOpen!==false,djStatus:d.requestsOpen!==false?'online':d.djStatus==='live'?'live':'offline',photoUrl:d.photoVersion ? '/profile-photo/'+encodeURIComponent(d.slug)+'/'+d.photoVersion+'.jpg' : '',profile:{realName:d.profile?.realName||'',city:d.profile?.city||'',headline:d.profile?.headline||'',instagram:d.profile?.instagram||'',tiktok:d.profile?.tiktok||'',facebook:d.profile?.facebook||'',youtube:d.profile?.youtube||'',website:d.profile?.website||'',email:d.profile?.email||'',phone:d.profile?.phone||'',bio:d.profile?.bio||''}});
 function isHttpsLink(value, maxLength) {
   if (value.length > maxLength) return false;
   try {
@@ -383,18 +413,35 @@ async function showMapVenue(placeId, res) {
 }
 
 let queue=Promise.resolve();
+let nativePushBusy=false;
+const nativePushTimer=setInterval(async()=>{
+ if(!mobilePushEnabled()||nativePushBusy)return;
+ const item=mobilePush.nextJob(db);
+ if(!item)return;
+ nativePushBusy=true;
+ try{
+   // Network calls occur outside the request serialization queue. The
+   // resulting provider ticket/receipt is settled against the latest state.
+   const result=await mobilePush.perform(item.job,item.target,{accessToken:process.env.REQUESTDROP_EXPO_ACCESS_TOKEN});
+   const task=queue.then(async()=>{const next=mobilePush.settle(db,item.job,result);if(next!==db){await save(next);db=next;}});
+   queue=task.catch(()=>console.warn('Native notification state could not be saved'));
+   await queue;
+ }finally{nativePushBusy=false;}
+},1500);
+nativePushTimer.unref();
 function djRequestActivity(djId) {
   const totals = stripeTips.requestTipTotals(db, djId);
   const manualTotals = new Map();
   for (const tip of db.manualTips || []) if (tip.djId === djId && tip.requestId) manualTotals.set(tip.requestId,(manualTotals.get(tip.requestId)||0)+tip.cents);
-  const requests = db.requests.filter(request => request.djId === djId)
+  const requests = db.requests.filter(request => request.djId === djId&&!moderation.hidden(db,request))
     .sort((a, b) => b.created - a.created).map(request => {
-      const {tipReference, ...safe} = excludeSmsDetails(request);
+      const {tipReference,mobileRequestKey,mobileRequestFingerprint,moderationGuestKey,termsVersion, ...safe} = excludeSmsDetails(request);
       return {...safe, tipCents: totals.get(request.id) || 0, recordedTipCents: manualTotals.get(request.id) || 0};
     });
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   return {
     requests,
+    moderationAvailable:moderation.config().available,
     tipAlerts: stripeTips.recentTipAlerts(db, djId),
     tipSummary: stripeTips.tipSummary(db, djId),
     quickReplies,
@@ -402,15 +449,131 @@ function djRequestActivity(djId) {
   };
 }
 
+async function persistDeletion(result){
+ const djId=result.removedDJId;
+ if(!djId){await save(result.state);db=result.state;return;}
+ if(pool){
+   const client=await pool.connect();
+   try{
+     await client.query('BEGIN');
+     await djQrScans.purgeDJ(djId,client);await phonePush.purgeDJ(djId,client);
+     await client.query('UPDATE requestline_private.app_state SET payload=$1::jsonb WHERE id=1',[JSON.stringify(result.state)]);
+     await client.query('COMMIT');
+   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{client.release();}
+ }else{
+   await djQrScans.purgeDJ(djId);await phonePush.purgeDJ(djId);await save(result.state);
+ }
+ db=result.state;lastDJText.delete(djId);
+}
+const deletionContext=req=>({remote:req.socket.remoteAddress,legacyDJId:legacyTipDJ()?.id,legacyLinkId:process.env.REQUESTLINE_STRIPE_TIP_LINK_ID,legacyLinkUrl:process.env.REQUESTLINE_STRIPE_TIP_URL});
 const tableSeen=new Map();
 const tableStation=(req,state)=>{const id=req.headers['x-table-device'];return typeof id==='string'&&/^[a-f0-9]{48}$/.test(id)?(state.tableStations||[]).find(x=>x.id===id&&x.enabled):undefined;};
 async function handle(req,res){try{const url=new URL(req.url,'http://localhost'),p=url.pathname,method=req.method;
+// Never allow a mobile session to revoke the existing web session or obtain the companion key.
+if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&method==='PATCH') ||
+ (p==='/api/requests'&&method==='GET') ||
+ (p==='/api/moderation/action'&&method==='POST') ||
+ (p==='/api/recovery/setup'&&['GET','POST'].includes(method)) ||
+ (p==='/api/recovery/verify-contact'&&method==='POST') ||
+ (/^\/api\/requests\/[a-f0-9]{48}(?:\/quick-reply)?$/.test(p)&&method==='PATCH') ||
+ (p==='/api/djs'&&method==='GET') || (p.startsWith('/api/dj/')&&method==='GET') ||
+ (p.startsWith('/api/venues')&&method==='GET') ||
+ (/^\/api\/venues\/[a-f0-9]{48}\/roster$/.test(p)&&['POST','DELETE'].includes(method)) ||
+ (p==='/api/venue-sets'&&method==='GET')
+ )) return send(res,403,{error:'This operation is not available in the native DJ session.'});
+
+// Privacy publication is independently gated; never serve an incomplete policy.
+if(method==='GET'&&(p==='/privacy-policy'||p==='/privacy')){
+ const policy=require('./privacy-policy').renderPolicy(process.env);
+ if(!policy)return send(res,404,{error:'Privacy policy is not published here.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer"});
+ return res.end(policy);
+}
+if(method==='GET'&&p==='/api/privacy-policy/availability')return send(res,200,{available:Boolean(require('./privacy-policy').policyConfig(process.env))});
+if(p==='/api/moderation/config'&&method==='GET')return send(res,200,moderation.config());
+if(p==='/terms'&&method==='GET'){
+ const terms=require('./privacy-policy').renderTerms(process.env,moderation.VERSION,moderation.rules);if(!terms)return send(res,404,{error:'Terms are not published.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});return res.end(terms);
+}
+if(p==='/support'&&method==='GET'){
+ const c=moderation.config();if(!c.available)return send(res,404,{error:'Support is not configured.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});
+ return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REQUESTDROP Support</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;padding:20px;background:#100d18;color:#fff}a{color:#ebb2ff}</style><h1>REQUESTDROP Support</h1><p>For help with accounts, requests, payments, privacy or reports, email <a href="mailto:${c.contact}">${c.contact}</a>. Do not share passwords or payment card details.</p><p><a href="/terms">Terms</a> · <a href="/privacy-policy">Privacy policy</a> · <a href="/account-deletion">Delete an account</a> · <a href="/community-rules">Community rules</a></p></html>`);
+}
+if(p==='/community-rules'&&method==='GET'){
+ const c=moderation.config();if(!c.available)return send(res,404,{error:'Community rules are not published.'});
+ const esc=x=>String(x).replace(/[&<>\"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch]));
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});
+ return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REQUESTDROP Community Rules</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;padding:20px;background:#100d18;color:#fff}a{color:#ebb2ff}</style><h1>Community Rules</h1><p>Version ${esc(c.version)}</p><p>${esc(c.rules)}</p><h2>Report and block</h2><p>Use Report or Block on a request or DJ profile. Reports are reviewed by REQUESTDROP. Blocking stops contact for that device; anonymous users may return on a different device. For emergencies contact local emergency services. For safety concerns contact <a href="mailto:${esc(c.contact)}">${esc(c.contact)}</a>.</p><p><a href="/terms">Terms of use</a> · <a href="/privacy-policy">Privacy policy</a> · <a href="/account-deletion">Account deletion</a></p></html>`);
+}
+if(p==='/moderation-admin'&&method==='GET'){
+ if(!moderation.config().available)return send(res,404,{error:'Moderation is not enabled.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(path.join(__dirname,'public','moderation-admin.html')).pipe(res);
+}
+if(p==='/api/moderation/action'&&method==='POST'){
+ const bearer=bearerToken(req.headers.authorization);const actor=auth(req);if(bearer&&!actor)return send(res,401,{error:'Sign in required.'});
+ const result=moderation.act(db,await body(req,3000),{actor,source:String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim().slice(0,64)});
+ if(result.error)return send(res,result.status,{error:result.error});await save(result.state);db=result.state;return send(res,result.status,{reported:result.reported===true,blocked:result.blocked===true});
+}
+if(p==='/api/admin/moderation-reports'&&method==='GET'||/^\/api\/admin\/moderation-reports\/[a-f0-9]{48}$/.test(p)&&method==='POST'){
+ if(!process.env.ADMIN_KEY||req.headers['x-admin-key']!==process.env.ADMIN_KEY)return send(res,401,{error:'Admin key required'});
+ if(!moderation.config().available)return send(res,503,{error:'Moderation is not enabled.'});
+ if(method==='GET')return send(res,200,{reports:moderation.adminReports(db)});
+ const result=moderation.decide(db,p.split('/').at(-1),await body(req,1200));if(result.error)return send(res,result.status,{error:result.error});await save(result.state);db=result.state;return send(res,200,{ok:true});
+}
+
+
+// Owner-verified permanent deletion, staged behind an independent rollout flag.
+if((p==='/account-deletion'||p==='/account-deletion.js')&&method==='GET'){
+ if(!deletionEnabled())return send(res,404,{error:'Not found'});
+ res.writeHead(200,{'Content-Type':p.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});
+ return fs.createReadStream(path.join(__dirname,'public',p.endsWith('.js')?'account-deletion.js':'account-deletion.html')).pipe(res);
+}
+if(p==='/api/account/deletion-availability'&&method==='GET')return send(res,200,{available:deletionEnabled()});
+if(p==='/api/account/deletion-request'&&method==='POST'){
+ if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+ const result=deletionIntake.submit(db,await body(req,4000),deletionContext(req));
+ if(result.error)return send(res,result.status,{error:result.error});
+ await persistDeletion(result);
+ return send(res,result.status,{request:result.receipt});
+}
+if(p==='/api/account/deletion-status'&&method==='POST'){
+ if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+ const input=await body(req,1000),receipt=deletion.deletionStatus(db,input?.reference);
+ res.setHeader('Cache-Control','no-store');
+ return receipt?send(res,200,{request:receipt}):send(res,404,{error:'Deletion receipt not found.'});
+}
+const providerDeletionRoute=/^\/api\/admin\/account-deletion-requests\/([a-f0-9]{48})\/provider-cleanup$/.exec(p);
+if(providerDeletionRoute&&method==='POST'){
+ if(!deletionEnabled()||!providerDeletionEnabled())return send(res,503,{error:'Provider cleanup is not enabled.'});
+ const secret=process.env.ADMIN_KEY;
+ if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});
+ if(!connectAvailable())return send(res,503,{error:'Provider credentials are not verified.'});
+ const input=await body(req,2000);
+ if(!input||typeof input!=='object')return send(res,400,{error:'Select the verified provider link.'});
+ const result=await deletion.completeProviderCleanup(db,providerDeletionRoute[1],input,{
+   readLink:(id,account)=>connectStripe('/v1/payment_links/'+encodeURIComponent(id),{account}),
+   disableLink:(id,account,reference)=>connectStripe('/v1/payment_links/'+encodeURIComponent(id),{method:'POST',account,data:{active:'false'},idempotency:'rd-delete-'+reference+'-'+id})
+ });
+ if(result.error)return send(res,result.status,{error:result.error});
+ await save(result.state);db=result.state;return send(res,result.status,{request:result.receipt});
+}
+if(p==='/api/admin/account-deletion-requests'&&method==='GET'){
+ if(!deletionEnabled())return send(res,404,{error:'Not found'});
+ const secret=process.env.ADMIN_KEY;
+ if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});
+ return send(res,200,{requests:db.accountDeletionRequests||[],pendingProvider:(db.accountDeletionRequests||[]).filter(r=>r.status==='pending_provider').map(r=>({reference:r.id,links:(db.retiredPaymentRecipients||[]).find(x=>x.id===r.recipientId)?.links||[]}))});
+}
 if(method==='GET' && p==='/business-card'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
   return fs.createReadStream(path.join(__dirname,'public','business-card.html')).pipe(res);
 }
 if(p.startsWith('/api/business-card/')){
   return await handleBusinessCard(req,res,url,db,{send,body,origin:connectOrigin,async saveState(state){await save(state);db=state;}});
+}
+if(p==='/venue-connect'||p==='/table-connect'||p.startsWith('/table-connect-qr/')||p==='/api/venue-connect'||p==='/api/public-table-connect'||p==='/api/admin/venue-connect'){
+  // All /api/ mutations run through the existing server queue, including SMS expiry.
+  return await handleVenueConnect(req,res,url,db,{body,send,findVenue,async saveState(state){await save(state);db=state;}});
 }
 if(method==='GET' && p==='/table'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});
@@ -441,7 +604,7 @@ if(method==='GET'&&p==='/api/table-station'){
   if(!station)return send(res,403,{error:'Station inactive. Contact venue staff.'});
   const venue=findVenue(db,station.venueId);if(!venue)return send(res,404,{error:'Venue not found'});
   tableSeen.set(station.id,Date.now());
-  const now=Date.now(),sets=(db.venueSets||[]).filter(x=>x.venueId===venue.id&&x.end>now&&db.djs.some(d=>d.id===x.djId)).sort((a,b)=>a.start-b.start);
+  const now=Date.now(),sets=(db.venueSets||[]).filter(x=>x.venueId===venue.id&&x.end>now&&db.djs.some(d=>d.id===x.djId&&!d.moderationHidden)).sort((a,b)=>a.start-b.start);
   const active=sets.find(x=>x.start<=now)||null,profile=active?publicDJ(db.djs.find(d=>d.id===active.djId)):null;
   const dj=profile?{name:profile.name,slug:profile.slug,photoUrl:profile.photoUrl,nowPlaying:profile.nowPlaying,requestsOpen:profile.requestsOpen}:null;
   return send(res,200,{label:station.label,venue:{id:venue.id,name:venue.name},active:active?{id:active.id,dj:{slug:dj.slug}}:null,dj,upcoming:sets.filter(x=>x.start>now).slice(0,4).map(x=>({start:x.start,dj:{name:db.djs.find(d=>d.id===x.djId).name}}))});
@@ -460,11 +623,32 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     return send(res, 400, {error: 'Invalid Stripe event or signature'});
   }
   const tip = stripeTips.confirmedTip(event, connected);
-  if (!tip || db.confirmedTips?.some(item => item.id === tip.id)) return send(res, 200, {received: true});
+  if (!tip || db.confirmedTips?.some(item => item.id === tip.id)||db.retiredPaymentReceipts?.some(item=>item.id===tip.id)) return send(res, 200, {received: true});
+  const retiredTip=connected?tip:{...tip,paymentLink:process.env.REQUESTLINE_STRIPE_TIP_LINK_ID};
+  let retired=deletion.retiredLinkMatch(db,retiredTip,connected);
+  // Older connected records can lack the ID. Verify the provider URL hash
+  // on the signed account before attributing a late payment to a retired ledger.
+  if(!retired&&connected){
+    const candidates=(db.retiredPaymentRecipients||[]).filter(r=>r.links?.some(l=>l.kind==='connect'&&l.account===tip.account&&!l.paymentLink&&l.urlHash));
+    if(candidates.length){
+      const link=await connectStripe('/v1/payment_links/'+encodeURIComponent(tip.paymentLink),{account:tip.account});
+      const hash=deletion.urlHash(link.url);
+      const matches=candidates.filter(r=>r.links.some(l=>l.kind==='connect'&&l.account===tip.account&&!l.paymentLink&&l.urlHash===hash));
+      if(matches.length===1)retired=matches[0];
+    }
+  }
+  if(retired){const next=deletion.retainLateTip(db,tip,retired);if(next!==db){await save(next);db=next;}return send(res,200,{received:true});}
   let dj;
   if (connected) {
-    dj = db.djs.find(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    const recipients = db.djs.filter(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    // Never guess if historical data maps one Stripe account to multiple DJs.
+    if (recipients.length > 1) return send(res, 503, {error:'Tip recipient ownership conflict'});
+    dj = recipients[0];
     if (!dj) return send(res, 200, {received:true});
+    const checkoutKey=stripeCheckoutKey(dj.stripeConnectTipLink);
+    const owner=managedCheckoutOwner(checkoutKey,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
+    if(!checkoutKey||deletion.blockedCheckout(db,checkoutKey)||owner?.conflict||owner?.id!==dj.id)
+      return send(res,503,{error:'Tip recipient ownership conflict'});
     if (dj.stripeConnectTipLinkId) {
       if (dj.stripeConnectTipLinkId !== tip.paymentLink) return send(res, 200, {received:true});
     } else {
@@ -477,7 +661,7 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
     if (!dj) return send(res, 503, {error: 'Tip recipient not configured'});
   }
   const requestId = stripeTips.linkedRequestId(db, dj.id, tip.reference);
-  const nextState = {...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]};
+  const nextState = withMobilePush({...db, confirmedTips: [...(db.confirmedTips || []), {id:tip.id, cents:tip.cents, djId:dj.id, created:Date.now(), ...(requestId ? {requestId} : {})}]},{scope:'dj',ref:dj.id,eventId:'tip:'+tip.id,kind:'tip',requestId});
   await save(nextState);
   db = nextState;
   void phonePush.send(dj.id, 'tip', undefined, tip.cents).catch(()=>console.warn('Tip push could not be delivered'));
@@ -487,7 +671,7 @@ const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p
 if (method === 'GET' && photoRoute) {
   const [, slug, version] = photoRoute;
   const dj = findByHandle(db.djs, slug);
-  if (!dj?.photo || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
+  if (!dj?.photo || dj.moderationHidden || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
   const image = Buffer.from(dj.photo, 'base64');
   res.writeHead(200, {
     'Content-Type': 'image/jpeg',
@@ -501,7 +685,7 @@ const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
 if (method === 'GET' && contactRoute) {
   const slug = contactRoute[1];
   const dj = findByHandle(db.djs, slug);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
 
   const profile = dj.profile || {};
   const name = escapeContactField(profile.realName || dj.name);
@@ -537,7 +721,7 @@ if ((method === 'GET' || method === 'HEAD') && p === '/widget.html') {
 const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
 if (method === 'GET' && widgetQr) {
   const dj = findByHandle(db.djs, widgetQr[1]);
-  if (!dj) return send(res,404,{error:'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res,404,{error:'DJ not found'});
   const target = new URL('/q/' + encodeURIComponent(dj.slug), connectOrigin);
   const png = await require('qrcode').toBuffer(target.href,{width:360,margin:4,errorCorrectionLevel:'M'});
   res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
@@ -546,10 +730,10 @@ if (method === 'GET' && widgetQr) {
 const djQrRoute = /^\/q\/([a-z0-9-]{3,35})$/.exec(p);
 if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
   const dj = findByHandle(db.djs, djQrRoute[1]);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
   const purpose = String(req.headers['sec-purpose'] || req.headers.purpose || '');
   if (method === 'GET' && !/prefetch|preview|prerender/i.test(purpose)) {
-    void djQrScans.record(dj.id).catch(() => console.warn('Could not record DJ QR open'));
+    queue=queue.then(()=>db.djs.some(d=>d.id===dj.id)?djQrScans.record(dj.id):undefined).catch(()=>console.warn('Could not record DJ QR open'));
   }
   res.writeHead(302, {Location: '/?dj=' + encodeURIComponent(dj.slug), 'Cache-Control': 'no-store'});
   return res.end();
@@ -560,7 +744,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const subject = venueId
     ? findVenue(db, venueId)
     : findByHandle(db.djs, slug);
-  if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
+  if (!subject||!venueId&&subject.moderationHidden) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', connectOrigin);
@@ -697,6 +881,7 @@ const brandAssets = {
   '/violet-texture.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
+  '/moderation-client.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',
   '/dj-welcome-tour.js': 'text/javascript; charset=utf-8',
   '/dj-phone-alerts.js': 'text/javascript; charset=utf-8',
@@ -719,17 +904,104 @@ if (method === 'GET' && Object.hasOwn(brandAssets, p)) {
 if(method==='GET'&&(p==='/'||p==='/index.html'||p==='/companion.html'||p==='/admin.html')){let file=path.join(__dirname,'public',p==='/companion.html'?'companion.html':p==='/admin.html'?'admin.html':'index.html');res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(file).pipe(res)}
 if (p.startsWith('/api/recovery/')) {
   return await handleRecovery(req, res, p, db, {
-    auth, send, body, token,
+    auth, send, body, token, emailOnly:Boolean(mobileSession(req)),
     async saveState(state) {
       await save(state);
       db = state;
     }
   });
 }
+// Additive mobile DJ session routes. Disabled unless explicitly configured in staging.
+if(p.startsWith('/api/mobile/')){
+ if(!mobileEnabled())return send(res,503,{error:'Native DJ access is not enabled on this environment.'});
+ if(method==='GET'&&p==='/api/mobile/release-readiness'){
+   const {CONTRACT,SHA}=require('./mobile/src/release.cjs');
+   const channel=process.env.REQUESTDROP_BACKEND_RELEASE_CHANNEL||'unconfigured',revision=process.env.REQUESTDROP_BACKEND_RELEASE_REVISION||'';
+   const policy=require('./privacy-policy').policyConfig(process.env);
+   // Public store readiness must not succeed with a synthetic support address
+   // or without the operator credential needed to action abuse reports.
+   // The isolated closed-test fixture may deliberately use example.test.
+   const production=channel==='production';
+   const supportDomain=policy?.email.split('@').at(-1);
+   const realSupport=Boolean(supportDomain&&!/(^|\.)(?:test|invalid|example|localhost)$/.test(supportDomain)&&!/(^|\.)example\.(?:com|net|org)$/.test(supportDomain));
+   const privacy=Boolean(policy)&&(!production||realSupport);
+   const operatorConfigured=String(process.env.ADMIN_KEY||'').length>=32;
+   const communitySafety=moderation.config().available&&(!production||operatorConfigured);
+   const signup=registrationEnabled(),push=mobilePushEnabled(),accountDeletion=deletionEnabled();
+   const releaseApproved=channel==='production'&&!stagingOnly&&process.env.REQUESTDROP_PRODUCTION_RELEASE_APPROVED==='true';
+   const syntheticOnly=channel==='closed-test'&&stagingOnly&&Boolean(process.env.REQUESTDROP_STAGING_ORIGIN);
+   const writable=SHA.test(revision)&&accountDeletion&&communitySafety&&privacy&&(syntheticOnly||(releaseApproved&&signup&&push));
+   return send(res,writable?200:503,{contract:CONTRACT,channel,revision:SHA.test(revision)?revision:null,syntheticOnly,writable,accountDeletion,communitySafety,privacy,signup,push,releaseApproved});
+ }
+ if(method==='GET'&&p==='/api/mobile/registration')return send(res,200,{available:registrationEnabled()});
+ if(method==='POST'&&['/api/mobile/signup/start','/api/mobile/signup/finish'].includes(p)){
+   if(!registrationEnabled())return send(res,503,{error:'New native accounts are not enabled on this environment.'});
+   const input=await body(req,4000);
+   if(!input||typeof input!=='object'||Array.isArray(input))return send(res,400,{error:'Invalid registration request.'});
+   const source=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim().slice(0,64);
+   if(p.endsWith('/start')){const result=await registration.start(db,input,source);return send(res,result.status,result.error?{error:result.error}:{message:result.message});}
+   const consent=moderation.consent(input,input.name,input.slug);if(consent)return send(res,consent.status,{error:consent.error});
+   const result=registration.finish(db,input,source);
+   if(result.error)return send(res,result.status,{error:result.error});
+   Object.assign(result.dj,moderation.acceptance(input));const issued=issueMobileSession(result.state,result.dj);await save(issued.state);db=issued.state;result.commit();
+   return send(res,201,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(result.dj)});
+ }
+ if(method==='POST'&&p==='/api/mobile/login'){
+   const input=await body(req,3000);
+   const identifier=typeof input?.identifier==='string'?input.identifier.trim().toLowerCase():'';
+   if(!identifier||identifier.length>254||typeof input.password!=='string'||input.password.length<1||input.password.length>128)return send(res,400,{error:'Enter your email and password.'});
+   const email=normalizeAccountEmail(identifier);
+   const dj=email?(findEmailAccount(db.djs,email)||db.djs.find(x=>!x.recoveryContacts?.email&&normalizeAccountEmail(x.loginEmail)===email)):findByHandle(db.djs,identifier);
+   // Share the existing DJ login limiter across the two endpoints.
+   const loginKey=dj?.id||'unknown:'+identifier.slice(0,160);
+   if(loginLimiter.blocked(loginKey))return send(res,429,{error:'Too many sign-in attempts. Try again in 15 minutes.'});
+   if(!verifyPassword(dj,input.password)){loginLimiter.failed(loginKey);return send(res,401,{error:'Invalid email or password'});}
+   const issued=issueMobileSession(db,dj);await save(issued.state);db=issued.state;loginLimiter.clear(loginKey);
+   return send(res,200,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(dj)});
+ }
+ if(method==='POST'&&p==='/api/mobile/request-check'){
+   const input=await body(req,2048);
+   const dj=typeof input.slug==='string'&&findByHandle(db.djs,input.slug);
+   if(!dj||dj.moderationHidden)return send(res,404,{error:'DJ not found'});
+   if(typeof input.song!=='string'||typeof input.artist!=='string'||input.song.length>120||input.artist.length>120)return send(res,400,{error:'Enter song and artist.'});
+   return send(res,200,{alreadyRequested:matchesActiveSong(db.requests.filter(r=>!moderation.hidden(db,r)),dj.id,input).length>0});
+ }
+ if(method==='POST'&&p==='/api/mobile/push/guest'){
+   if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
+   const {requestId,token:pushToken,enabled}=await body(req,2048)||{};
+   if(!mobilePush.pushToken(pushToken)||typeof enabled!=='boolean')return send(res,400,{error:'Invalid notification registration'});
+   const request=typeof requestId==='string'&&/^[a-f0-9]{48}$/.test(requestId)&&db.requests.find(r=>r.id===requestId&&Date.now()-r.created<requestReplyLifetime);
+   if(!request||moderation.closed(db,request))return send(res,404,{error:'Request unavailable'});
+   const next=mobilePush.setTarget(db,{scope:'guest',ref:request.id,token:pushToken,enabled});await save(next);db=next;
+   return send(res,200,{enabled});
+ }
+ const session=mobileSession(req);
+ if(!session)return send(res,401,{error:'Sign in required'});
+ if(method==='POST'&&p==='/api/mobile/push/dj'){
+   if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
+   const {token:pushToken,enabled}=await body(req,2048)||{};
+   if(!mobilePush.pushToken(pushToken)||typeof enabled!=='boolean')return send(res,400,{error:'Invalid notification registration'});
+   const next=mobilePush.setTarget(db,{scope:'dj',ref:session.dj.id,sessionHash:session.session.hash,token:pushToken,enabled});await save(next);db=next;
+   return send(res,200,{enabled});
+ }
+ if(method==='POST'&&p==='/api/mobile/account-deletion'){
+   if(!deletionEnabled())return send(res,503,{error:'Account deletion is not enabled here.'});
+   const result=deletionIntake.submit(db,await body(req,4000),{...deletionContext(req),authenticatedDJ:session.dj});
+   if(result.error)return send(res,result.status,{error:result.error});
+   await persistDeletion(result);
+   return send(res,result.status,{request:result.receipt});
+ }
+ if(method==='GET'&&p==='/api/mobile/me')return send(res,200,{dj:publicDJ(session.dj),accountDeletionAvailable:deletionEnabled()});
+ if(method==='POST'&&p==='/api/mobile/logout'){
+   const revoked=revokeMobileSession(db,bearerToken(req.headers.authorization));const next={...revoked,mobilePushTargets:(revoked.mobilePushTargets||[]).filter(x=>x.sessionHash!==session.session.hash)};await save(next);db=next;
+   return send(res,200,{ok:true});
+ }
+ return send(res,404,{error:'Mobile route not found'});
+}
 if(method==='POST'&&p==='/api/account/login'){
   return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req);const consent=moderation.consent(b,b.name,b.slug);if(consent)return send(res,consent.status,{error:consent.error});let name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug)||(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...moderation.acceptance(b),...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -746,7 +1018,7 @@ if (method === 'POST' && p === '/api/login') {
   return send(res, 200, {token: nextDJ.token, dj: publicDJ(nextDJ)});
 }
 if (method === 'GET' && p === '/api/djs') {
-  const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj').map(dj => ({
+  const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj'&&!dj.moderationHidden).map(dj => ({
     name: dj.name,
     slug: dj.slug,
     requestsOpen: dj.requestsOpen !== false,
@@ -756,28 +1028,33 @@ if (method === 'GET' && p === '/api/djs') {
 }
 if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const dj = findByHandle(db.djs, p.split('/')[3]);
-  const track = formatNowPlaying(dj?.nowPlaying);
+  const track = formatNowPlaying(dj?.moderationHidden?null:dj?.nowPlaying);
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d||d.moderationHidden)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
-if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d||d.moderationHidden)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
 if (receiptId && ['GET', 'PATCH'].includes(method)) {
   // The random receipt ID grants access to just this request.
   const request = db.requests.find(item => item.id === receiptId);
   if (!request) return send(res, 404, {error: 'Request not found'});
   if (method === 'GET') return send(res, 200, guestReceipt(request));
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
 
-  const {reaction} = await body(req);
+  const {reaction,clientMessageId} = await body(req);
+  const messageKey=mobileMessageKey(clientMessageId);
+  if(messageKey===false)return send(res,400,{error:'Invalid reply retry key.'});
+  const prior=messageKey&&request.guestReactionEvents?.find(x=>x.mobileMessageKey===messageKey);
+  if(prior)return prior.value===reaction?send(res,200,guestReceipt(request)):send(res,409,{error:'Reply retry key has already been used.'});
   if (!guestReactions.includes(reaction)) return send(res, 400, {error: 'Choose an emoji reply.'});
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = appendReplyEvent({...request, reaction}, 'guestReactionEvents', reaction);
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updated = attachMessageKey(appendReplyEvent({...request, reaction}, 'guestReactionEvents', reaction),'guestReactionEvents',messageKey);
+  const nextState = withMobilePush({...db, requests: db.requests.map(item => item === request ? updated : item)},{scope:'dj',ref:request.djId,eventId:'guest-reply:'+request.id+':'+updated.guestReactionEvents.at(-1).id,kind:'guest-reply',requestId:request.id});
   await save(nextState);
   db = nextState;
-  void phonePush.send(request.djId, 'reply').catch(() => console.warn('Reply push could not be delivered'));
+  void phonePush.send(request.djId, 'reply', undefined, undefined, request.id).catch(() => console.warn('Reply push could not be delivered'));
   return send(res, 200, guestReceipt(updated));
 }
 if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-request')) {
@@ -792,14 +1069,33 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     if(db.requests.some(x=>x.tableStationId===crypto.createHash('sha256').update(station.id).digest('hex')&&now-x.created<10000))return send(res,429,{error:'Please wait a few seconds before sending another request.'});
     input.guest=station.label;input.smsOptIn=false;
   }else dj=findByHandle(db.djs,p.split('/')[3]);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
+  const safety=moderation.requestGate(db,dj,input);if(safety.error)return send(res,safety.status,{error:safety.error});
+  // A high-entropy idempotency key lets a guest retry an ambiguous network
+  // response without enqueueing the same request or re-sending alerts.
+  let mobileRequestKey, mobileRequestFingerprint;
+  if(!station && input.clientRequestId!==undefined){
+    if(typeof input.clientRequestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.clientRequestId))return send(res,400,{error:'Invalid request retry key.'});
+    mobileRequestKey=crypto.createHash('sha256').update(input.clientRequestId.toLowerCase()).digest('hex');
+    mobileRequestFingerprint=crypto.createHash('sha256').update(JSON.stringify([input.kind,input.song,input.artist,input.birthdayName,input.guest,input.message,input.venueSet,input.smsOptIn,input.smsPhone,...(safety.key?[safety.key]:[])])).digest('hex');
+    const existing=db.requests.find(r=>r.djId===dj.id&&r.mobileRequestKey===mobileRequestKey);
+    if(existing){
+      if(existing.mobileRequestFingerprint!==mobileRequestFingerprint)return send(res,409,{error:'A retry key cannot be reused for a different request.'});
+      return send(res,200,{ok:true,id:existing.id,alreadyRequested:Boolean(existing.songAlreadyRequested),tipCheckout:requestCheckout(existing,dj),smsRequested:Boolean(existing.smsPhone)});
+    }
+  }
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
+  const request = {id: token(), ...(safety.key?{moderationGuestKey:safety.key,termsVersion:moderation.VERSION}:{}), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
     Object.assign(request, {venueId: venue.id, venueName: venue.name, venueSet: input.venueSet});
+  }
+  if(input.tableConnect!==undefined){
+    const table=resolveTableRequest(db,input.tableConnect,dj,input.venueSet,request.created);
+    if(!table||station)return send(res,409,{error:'This table or DJ set has changed. Scan the table QR again.'});
+    Object.assign(request,{venueConnectTableId:table.id,tableLabel:'Table '+String(table.number).padStart(2,'0')});
   }
   if (input.kind === 'birthday') {
     const birthdayName = String(input.birthdayName || '').trim().slice(0, 80);
@@ -812,6 +1108,8 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const artist = String(input.artist || '').trim().slice(0, 120);
     if (!song || !artist) return send(res, 400, {error: 'Song and artist required'});
     Object.assign(request, {song, artist, guest: String(input.guest || '').slice(0, 60)});
+    const matches=matchesActiveSong(db.requests.filter(r=>!moderation.hidden(db,r)),dj.id,{song,artist,venueSet:request.venueSet},request.created);
+    if(matches.length)Object.assign(request,{songAlreadyRequested:true,songGroupId:matches[0].songGroupId||matches[0].id});
   }
   if (input.smsOptIn === true) {
     if (!smsAvailable) return send(res, 503, {error: 'Text alerts are unavailable. Uncheck the text option to send your request.'});
@@ -823,13 +1121,18 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     Object.assign(request, {smsPhone: phone, smsKey: key, smsConsentAt: request.created});
   }
 
-  const nextState = {...db, requests: [...db.requests, request]};
+  // Only charge the rate limit for a valid, new request. Existing retry keys
+  // were resolved above and never consume this quota twice.
+  const quota=moderation.requestQuota(safety.key,String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim());
+  if(quota)return send(res,quota.status,{error:quota.error});
+  if(mobileRequestKey)Object.assign(request,{mobileRequestKey,mobileRequestFingerprint});
+  const nextState = withMobilePush({...db, requests: [...db.requests, request]},{scope:'dj',ref:dj.id,eventId:'request:'+request.id,kind:request.kind==='birthday'?'birthday':'song',requestId:request.id});
   await save(nextState);
   db = nextState;
   notifyDJByText(dj, request.kind);
-  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song')
+  void phonePush.send(dj.id, request.kind === 'birthday' ? 'birthday' : 'song', undefined, undefined, request.id)
     .catch(() => console.warn('Could not send a DJ phone alert'));
-  return send(res, 200, {ok: true, id: request.id, tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
+  return send(res, 200, {ok: true, id: request.id, alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: requestCheckout(request, dj), smsRequested: Boolean(request.smsPhone)});
 }
 
 let d=auth(req);if(p.startsWith('/api/me')||p.startsWith('/api/requests')||p==='/api/now-playing'||p.startsWith('/api/bookings')){if(!d)return send(res,401,{error:'Sign in required'});
@@ -991,12 +1294,17 @@ if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
 }
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
+  // Native clients may update profile and availability, not payout configuration.
+  if(mobileSession(req)&&(!updates||typeof updates!=='object'||Array.isArray(updates)||Object.keys(updates).some(k=>!['expectedProfileId','name','slug','profile','djStatus','requestsOpen','photo','termsVersion','guestKey'].includes(k))))
+    return send(res,403,{error:'This operation is not available in the native DJ session.'});
+
   if (updates.expectedProfileId !== undefined && updates.expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own DJ profile.'});
   const nextDJ = {...d};
 
   if (updates.slug !== undefined) {
     const result = changeHandle(db.djs, d, updates.slug);
     if (result.error) return send(res, result.status, {error: result.error});
+    if(result.slug!==d.slug&&(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===result.slug))return send(res,409,{error:'Username already taken. Please choose another.'});
     Object.assign(nextDJ, result);
   }
 
@@ -1082,6 +1390,7 @@ if (method === 'PATCH' && p === '/api/me') {
     }
   }
 
+  if(['name','slug','profile','photo'].some(k=>Object.hasOwn(updates,k))){const safety=moderation.consent(updates,updates.name,updates.slug,...Object.values(updates.profile||{}));if(safety)return send(res,safety.status,{error:safety.error});Object.assign(nextDJ,moderation.acceptance(updates));}
   const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
   await save(nextState);
   db = nextState;
@@ -1131,14 +1440,19 @@ const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?
 if (method === 'PATCH' && replyRequestId) {
   const request = db.requests.find(item => item.id === replyRequestId && item.djId === d.id);
   if (!request) return send(res, 404, {error: 'Request not found'});
-  const {reply} = await body(req);
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
+  const {reply,clientMessageId} = await body(req);
+  const messageKey=mobileMessageKey(clientMessageId);
+  if(messageKey===false)return send(res,400,{error:'Invalid reply retry key.'});
+  const prior=messageKey&&request.djReplyEvents?.find(x=>x.mobileMessageKey===messageKey);
+  if(prior)return prior.value===reply?send(res,200,{ok:true}):send(res,409,{error:'Reply retry key has already been used.'});
   if (typeof reply !== 'string' || !Object.hasOwn(quickReplies, reply) ||
       (reply === 'mic-soon' && request.kind !== 'birthday')) {
     return send(res, 400, {error: 'Choose a quick reply for this request.'});
   }
   if (Date.now() - request.created >= requestReplyLifetime) return send(res, 409, {error: 'Quick replies have closed for this request.'});
-  const updated = appendReplyEvent({...request, quickReply: reply}, 'djReplyEvents', reply);
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updated = attachMessageKey(appendReplyEvent({...request, quickReply: reply}, 'djReplyEvents', reply),'djReplyEvents',messageKey);
+  const nextState = withMobilePush({...db, requests: db.requests.map(item => item === request ? updated : item)},{scope:'guest',ref:request.id,eventId:'dj-reply:'+request.id+':'+updated.djReplyEvents.at(-1).id,kind:'dj-reply',requestId:request.id});
   await save(nextState);
   db = nextState;
   return send(res, 200, {ok: true});
@@ -1146,6 +1460,7 @@ if (method === 'PATCH' && replyRequestId) {
 if (method === 'PATCH' && p.startsWith('/api/requests/')) {
   const request = db.requests.find(item => item.id === p.split('/')[3] && item.djId === d.id);
   if (!request) return send(res, 404, {error: 'Request not found'});
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
   const {status, passReason} = await body(req);
   if (!['pending', 'accepted', 'played', 'skipped'].includes(status)) return send(res, 400, {error: 'Invalid status'});
   if (status === 'skipped' && (typeof passReason !== 'string' || !Object.hasOwn(passReasons(request.kind), passReason))) {
@@ -1159,7 +1474,8 @@ if (method === 'PATCH' && p.startsWith('/api/requests/')) {
     delete updated.smsPhone;
     updated.smsStatus = 'unconfirmed';
   }
-  const nextState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const updatedState = {...db, requests: db.requests.map(item => item === request ? updated : item)};
+  const nextState = status!==request.status&&status!=='pending'?withMobilePush(updatedState,{scope:'guest',ref:request.id,eventId:'status:'+request.id+':'+token(),kind:status==='skipped'?'declined':status,requestId:request.id}):updatedState;
   // Save the acceptance and consume the phone number before starting the one-time send.
   await save(nextState);
   db = nextState;
@@ -1189,7 +1505,16 @@ if (p === '/api/admin/venue-logos' || p.startsWith('/api/admin/venue-logos/')) {
   });
 }
 if(p.startsWith('/api/admin/')){const secret=process.env.ADMIN_KEY;if(!secret||req.headers['x-admin-key']!==secret)return send(res,401,{error:'Admin key required'});if(method==='GET'&&p==='/api/admin/overview')return send(res,200,{djs:db.djs.map(publicDJ),bookings:db.bookings,announcements:db.announcements});if(method==='POST'&&p==='/api/admin/announcements'){let b=await body(req),title=String(b.title||'').trim().slice(0,120),message=String(b.message||'').trim().slice(0,1000);if(!title||!message)return send(res,400,{error:'Title and message required'});let a={id:token(),title,message,published:true,created:Date.now()};db.announcements.push(a);await save();return send(res,200,{announcement:a})}if(method==='DELETE'&&p.startsWith('/api/admin/announcements/')){db.announcements=db.announcements.filter(a=>a.id!==p.split('/')[4]);await save();return send(res,200,{ok:true})}}
-if(method==='POST'&&p==='/api/bridge/now-playing'){let b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));if(!d)return send(res,401,{error:'Invalid bridge key'});d.nowPlaying={song:String(b.song||'').slice(0,240),artist:String(b.artist||'').slice(0,120),updated:Date.now(),source:'companion'};await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p==='/api/bridge/now-playing'){
+ const b=await body(req),d=db.djs.find(x=>x.bridgeKey&&x.bridgeKey===String(req.headers['x-bridge-key']||''));
+ if(!d)return send(res,401,{error:'Invalid bridge key'});
+ if(!b||typeof b!=='object'||Array.isArray(b)||[b.song,b.artist].some(v=>v!==undefined&&v!==null&&typeof v!=='string'))return send(res,400,{error:'Invalid now-playing metadata.'});
+ const song=String(b.song||'').slice(0,240),artist=String(b.artist||'').slice(0,120);
+ // The companion publishes metadata directly, without interactive terms consent.
+ // Apply the same narrow UGC screening rather than allowing an unmoderated path.
+ if(moderation.enabled()&&moderation.objectionable(song,artist))return send(res,400,{error:'This metadata appears to violate the community rules.'});
+ d.nowPlaying={song,artist,updated:Date.now(),source:b.heartbeat===true?'serato-live':'companion'};await save();return send(res,200,{ok:true});
+}
 return send(res,404,{error:'Not found'});
 }catch(e){if(pool){console.error('Request failed');try{db=(await pool.query('SELECT payload FROM requestline_private.app_state WHERE id=1')).rows[0].payload}catch{process.exit(1)}return send(res,503,{error:'Temporary server error; please retry'})}return send(res,400,{error:e.message||'Request failed'})}}
 // Expire stored phone numbers from requests the DJ has not accepted in time.
@@ -1226,7 +1551,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/privacy-policy','/privacy','/community-rules','/terms','/support','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');
@@ -1246,9 +1571,10 @@ async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS re
   // manually chosen Offline or DJing Live statuses on subsequent restarts.
   if (!db.defaultOnlineRolloutV1) {
     const nextState = {...db, defaultOnlineRolloutV1:true, djs:db.djs.map(dj =>
-      (dj.accountType ?? 'dj') === 'dj' ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
+      (dj.accountType ?? 'dj') === 'dj'&&!dj.moderationHidden ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
     await save(nextState);
     db = nextState;
     console.log('Default-online DJ rollout applied');
   }
   server.listen(PORT,()=>{console.log('REQUESTDROP running');void verifyConnectCredential();});}start().catch(e=>{const code=String(e.code||'UNKNOWN');const safe=/^[A-Z0-9_]{1,60}$/.test(code)?code:'UNKNOWN';console.error('Database startup failed. Diagnostic code: '+safe);process.exit(1)});
+

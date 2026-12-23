@@ -1,0 +1,23 @@
+/* REQUESTDROP community safety UI, shared across web surfaces. No provider calls. */
+(function(){'use strict';
+ const categories={harassment:'Harassment or bullying',hate:'Hateful abuse',threat:'Threats or violence',sexual:'Sexual or exploitative content',spam:'Spam or scam',impersonation:'Impersonation',other:'Other safety concern'};
+ let cached;
+ async function config(){if(!cached)cached=fetch('/api/moderation/config',{cache:'no-store',credentials:'omit'}).then(r=>{if(!r.ok)throw Error('Community safety is unavailable. Please retry.');return r.json()}).catch(e=>{cached=null;throw e});return cached;}
+ function guestKey(){let key=localStorage.getItem('rd-community-device-v1');if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(key||'')){key=crypto.randomUUID();localStorage.setItem('rd-community-device-v1',key);}return key;}
+ function needs(path,method,data){return method==='POST'&&(/^\/api\/request\/[^/]+$/.test(path)||['/api/table-request','/api/signup','/api/business-card/signup'].includes(path))||method==='PATCH'&&(path==='/api/business-card/me'||path==='/api/business-card/me/photo'||path==='/api/me'&&['name','slug','profile','photo'].some(k=>Object.hasOwn(data||{},k)));}
+ async function decorate(path,method,data){if(!needs(path,method,data))return data;const c=await config();if(!c.required)return data;if(!c.available)throw Error('Community safety is temporarily unavailable.');if(!window.confirm('REQUESTDROP Community Rules\n\n'+c.rules+'\n\nTerms: requestdrop.us/terms\nCommunity rules: requestdrop.us/community-rules\n\nSelect OK to agree and continue.'))throw Error('Community rules must be accepted to post.');return {...data,termsVersion:c.version,...(/^\/api\/(request\/|table-request)/.test(path)?{guestKey:guestKey()}:{})};}
+ function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e;}
+ async function actions(parent,{type,target,token,canBlock=true,blockLabel='Block',onBlock}={}){
+  if(!parent||!target)return;let c;try{c=await config()}catch{return}if(!c.available||!parent.isConnected)return;
+  const box=el('details');box.className='rd-safety-actions';const title=el('summary','Safety · report'+(canBlock?' or block':''));box.append(title);
+  const link=el('a','Community rules');link.href='/community-rules';link.target='_blank';link.rel='noopener noreferrer';box.append(link);const terms=el('a','Terms of use');terms.href='/terms';terms.target='_blank';terms.rel='noopener noreferrer';box.append(terms);
+  const select=el('select');select.setAttribute('aria-label','Reason for report');select.append(new Option('Choose a report reason',''));for(const [value,label] of Object.entries(categories))select.append(new Option(label,value));box.append(select);
+  const report=el('button','Report');report.type='button';report.className='secondary';box.append(report);const feedback=el('p');feedback.setAttribute('role','status');
+  let inFlight=false;async function act(action){if(inFlight)return;if(action==='report'&&!select.value){feedback.textContent='Choose a reason first.';return;}if(action==='block'&&!window.confirm('Block further contact? This stops messages from this guest device, or closes a legacy request. It does not change payment records.'))return;
+   inFlight=true;report.disabled=true;try{const r=await fetch('/api/moderation/action',{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},credentials:'omit',body:JSON.stringify({action,targetType:type,target,...(!token?{guestKey:guestKey()}:{}),...(action==='report'?{category:select.value}:{})})});const result=await r.json();if(!r.ok)throw Error(result.error||'Could not complete safety action.');feedback.textContent=action==='report'?'Report submitted for review.':'Contact blocked.';if(action==='block'){onBlock?.();}}
+   catch(e){feedback.textContent=e.message;}finally{inFlight=false;report.disabled=false;}}
+  report.onclick=()=>act('report');if(canBlock){const block=el('button',blockLabel);block.type='button';block.className='secondary';block.onclick=()=>act('block');box.append(block);}box.append(feedback);parent.append(box);
+ }
+ window.RDModeration={config,decorate,actions};
+ document.addEventListener('DOMContentLoaded',async()=>{try{const c=await config();if(!c.available)return;for(const id of ['requestForm','birthdayForm','authForm','profileForm']){const form=document.getElementById(id);if(!form)continue;const p=el('p','Before posting, review the ');const a=el('a','terms and community rules');a.href='/terms';a.target='_blank';a.rel='noopener noreferrer';p.append(a);form.append(p);}}catch{}});
+})();

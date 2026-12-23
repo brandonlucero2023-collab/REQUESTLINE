@@ -1,6 +1,5 @@
 (() => {
   const storageKey = 'requestline.guest-favorite-djs';
-  const tabs = document.getElementById('guestToolTabs');
   const list = document.getElementById('guestFavoriteList');
   const favoriteButton = document.getElementById('favoriteGuestDJ');
   let profile = typeof activeGuestProfile === 'undefined' ? undefined : activeGuestProfile;
@@ -87,23 +86,21 @@
     }
   }
 
-  if (tabs) {
-    const buttons = [...tabs.querySelectorAll('button')];
-    const select = button => {
-      for (const item of buttons) {
-        const active = item === button;
-        item.setAttribute('aria-pressed', String(active));
-        document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
-      }
-    };
+  const favoritesToggle = document.getElementById('guestFavoritesToggle');
+  const favoritesPanel = document.getElementById('guestFavorites');
+  if (favoritesToggle && favoritesPanel) {
+    function setFavoritesExpanded(expanded) {
+      favoritesToggle.setAttribute('aria-expanded', String(expanded));
+      favoritesPanel.hidden = !expanded;
+    }
     function openFavoritesFromLink() {
       if (location.hash !== '#guestFavorites') return;
-      select(buttons[2]);
-      document.getElementById('guestFavorites').scrollIntoView({block: 'nearest'});
+      setFavoritesExpanded(true);
+      favoritesPanel.scrollIntoView({block: 'nearest'});
     }
-    tabs.addEventListener('click', event => {
-      const button = event.target.closest('button');
-      if (buttons.includes(button)) select(button);
+    favoritesToggle.addEventListener('click', () => {
+      const expanded = favoritesToggle.getAttribute('aria-expanded') === 'true';
+      setFavoritesExpanded(!expanded);
     });
     window.addEventListener('hashchange', openFavoritesFromLink);
     openFavoritesFromLink();
