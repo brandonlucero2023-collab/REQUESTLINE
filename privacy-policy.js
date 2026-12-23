@@ -15,4 +15,5 @@ function renderPolicy(env){
  const config=policyConfig(env);if(!config)return null;
  return fs.readFileSync(path.join(__dirname,'templates','privacy-policy.html'),'utf8').replace(/\{\{(email|publisher|date)\}\}/g,(_,k)=>htmlEscape(config[k]));
 }
-module.exports={policyConfig,renderPolicy};
+function renderTerms(env,version,rules){const config=policyConfig(env);if(!config||env.REQUESTDROP_MODERATION_ENABLED!=='true')return null;const fields={...config,version,rules};return fs.readFileSync(path.join(__dirname,'templates','terms.html'),'utf8').replace(/\{\{(email|publisher|date|version|rules)\}\}/g,(_,k)=>htmlEscape(fields[k]));}
+module.exports={policyConfig,renderPolicy,renderTerms};

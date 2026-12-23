@@ -30,7 +30,7 @@ function owner(req,db){
   return idOK(key)?(db.venueConnectOwners||[]).find(o=>o.keyHash===digest(key)):undefined;
 }
 function activeSet(db,venueId,now=Date.now()){
-  return (db.venueSets||[]).filter(s=>s.venueId===venueId&&s.start<=now&&now<s.end&&db.djs.some(d=>d.id===s.djId)).sort((a,b)=>a.start-b.start)[0];
+  return (db.venueSets||[]).filter(s=>s.venueId===venueId&&s.start<=now&&now<s.end&&db.djs.some(d=>d.id===s.djId&&!d.moderationHidden)).sort((a,b)=>a.start-b.start)[0];
 }
 function resolveTableRequest(db,key,dj,setId,now){
   const t=findTable(db,key);

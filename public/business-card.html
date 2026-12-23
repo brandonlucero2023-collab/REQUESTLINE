@@ -61,15 +61,17 @@
 <form id="directoryForm" class="directory-search"><input id="directoryQuery" aria-label="Search businesses" placeholder="Business, owner, type or city" maxlength="120"><button type="submit">Search</button></form>
 <div id="directoryResults" aria-live="polite"></div><p class="feedback" id="directoryFeedback" role="status"></p><button id="directoryMore" type="button" class="secondary" hidden>Show more businesses</button><p style="margin-top:20px"><a href="/venues">Looking for a nightlife venue? Browse venues →</a></p><a href="/?view=account&amp;mode=signup&amp;type=business">Own a business? Create your card →</a></section>
 <section id="loading" class="panel"><p role="status" id="loadingText">Loading…</p></section>
-</main><script>
+</main><script src="/moderation-client.js"></script><script>
 'use strict';
 const $=id=>document.getElementById(id), params=new URLSearchParams(location.search), prefix='/api/business-card/', key='rd_business_session';
+if(params.get('card'))window.RDModeration?.actions($('public'),{type:'business',target:params.get('card'),canBlock:false});
 const profileKeys=['name','headline','bio','phone','email','website','social','ownerName','city'];
 let token='', mode='signup', current=null;
 try{token=localStorage.getItem(key)||sessionStorage.getItem(key)||'';}catch{}
 function show(id){for(const name of ['auth','editor','public','sharePanel','loading','directory'])$(name).hidden=name!==id;}
 function session(value){token=value||'';try{if(token){sessionStorage.setItem(key,token);localStorage.removeItem(key);}else {sessionStorage.removeItem(key);localStorage.removeItem(key);}}catch{}}
 async function request(path,method='GET',data){
+  if(data&&window.RDModeration)data=await window.RDModeration.decorate(prefix+path,method,data);
   const response=await fetch(prefix+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(data?{body:JSON.stringify(data)}:{})});
   const result=await response.json();if(!response.ok){const err=Error(result.error||'Request failed.');err.status=response.status;throw err;}return result;
 }

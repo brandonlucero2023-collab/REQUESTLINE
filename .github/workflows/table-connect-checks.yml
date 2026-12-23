@@ -48,3 +48,5 @@ jobs:
         run: TABLE_CONNECT_BROWSER_TEST=1 node --test test/table-connect-http.test.js
       - name: Verify external account deletion flow on mobile browsers
         run: ACCOUNT_DELETION_BROWSER_TEST=1 node --test test/account-deletion-http.test.js
+      - name: Verify community safety in Chromium
+        run: MODERATION_BROWSER_TEST=1 node --test test/moderation-http.test.js

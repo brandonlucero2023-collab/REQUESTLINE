@@ -50,7 +50,7 @@ jobs:
           echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
   ios-simulator:
     if: github.event.repository.private == false
-    runs-on: macos-latest
+    runs-on: macos-26-intel # standard public runner; previous ARM jobs canceled before execution
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

@@ -1169,8 +1169,9 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <span class="save-toast-check">✓</span>
   <span id="saveToastMessage"></span>
 </div>
+<script src="/moderation-client.js"></script>
 <script>
-const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set'),tableConnect=qs.get('table');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;let legacyAuth=false, chooseAccount=false;
+const $=id=>document.getElementById(id),qs=new URLSearchParams(location.search),guestSlug=qs.get('dj'),venueSet=qs.get('set'),tableConnect=qs.get('table');let mode='login',session=localStorage.getItem('rl_token')||sessionStorage.getItem('rl_token'),current=null;const api=async(p,method='GET',data,bridge=false)=>{if(data&&window.RDModeration)data=await window.RDModeration.decorate(p,method,data);let r=await fetch(p,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},...(data?{body:JSON.stringify(data)}:{})});let x=await r.json();if(!r.ok)throw Error(x.error||'Request failed');return x};const msg=s=>($('auth').classList.contains('hidden')?$('feedback'):$('djAuthFeedback')).textContent=s;let legacyAuth=false, chooseAccount=false;
 function updateAccountFields(){
   const business=$('accountType').value==='business';
   $('accountNameLabel').textContent=business?'Business or personal name':$('accountType').value==='dj'?'DJ name':'Display name';
@@ -1738,6 +1739,7 @@ function renderDJRequestQueue() {
   if (!djQueueSnapshot) return;
   const {requests, quickReplies, passReasons} = djQueueSnapshot;
   const queue = $('queue');
+  if(queue.querySelector?.('details.rd-safety-actions[open]'))return;
   const focused = queue.contains(document.activeElement) ? document.activeElement : null;
   const focusedId = focused?.closest('[data-queue-id]')?.dataset.queueId;
   const focusKey = focused?.dataset.queueAction;
@@ -1809,6 +1811,7 @@ function renderDJRequestQueue() {
       card.append(details);
     }
     cards.append(card);
+    if(request.id&&window.RDModeration)queueMicrotask(()=>window.RDModeration.actions(card,{type:'request',target:request.id,token:session,blockLabel:request.tableStationId?'Block station':'Block guest',onBlock:()=>{card.remove();}}));
   }
 
   if (!items.length) {
@@ -1920,6 +1923,7 @@ function trackRequest(scope, id, started = Date.now(), restored = false, savedPr
   label.hidden = controls.hidden = true;
   card.append(title, badge, outcome, reply, tipConfirmed, tipButton, label, controls, feedback);
   $('guestRequestCards').prepend(card);
+  window.RDModeration?.actions(card,{type:'request',target:id,blockLabel:'Block DJ',onBlock:()=>{controls.hidden=true;label.hidden=true;}});
   requestReceipts.set(id, receipt);
   if (requestReceipts.size > 12) removeReceipt(requestReceipts.values().next().value);
   $('guestRequestReplies').hidden = false;
@@ -1987,6 +1991,7 @@ async function refreshRequestOutcomes() {
   }
 }
 if (guestSlug) {
+  window.RDModeration?.actions($('guestTitle').parentElement,{type:'dj',target:guestSlug,blockLabel:'Block DJ',onBlock:()=>{for(const id of ['songChoice','birthdayChoice','sendSong','sendBirthday'])$(id).disabled=true;}});
   try {
     const saved = JSON.parse(sessionStorage.getItem(receiptStorageKey) || '[]');
     for (const {scope, id, started, previous} of saved) {

@@ -25,6 +25,8 @@ function eraseDJ(state,account,receipt,{legacyRecipient=false,legacyLinkId,legac
  const next={...state,djs:state.djs.filter(d=>d.id!==id)};
  for(const key of ['requests','bookings','djSchedule','venueRoster','venueSets','mobileSessions','manualTips','confirmedTips'])
   if(Array.isArray(state[key]))next[key]=state[key].filter(r=>!owned(r,id));
+ if(Array.isArray(state.moderationReports))next.moderationReports=state.moderationReports.filter(r=>r.djId!==id&&r.reporter!==id&&!requestIds.has(r.target));
+ if(Array.isArray(state.moderationBlocks))next.moderationBlocks=state.moderationBlocks.filter(r=>r.djId!==id);
  if(Array.isArray(state.mobilePushTargets))next.mobilePushTargets=state.mobilePushTargets.filter(t=>!removedTargets.has(t.id));
  if(Array.isArray(state.mobilePushOutbox))next.mobilePushOutbox=state.mobilePushOutbox.filter(j=>!removedTargets.has(j.targetId)&&!requestIds.has(j.requestId));
  // Keep only minimal settlement facts from verified tips. Never retain request
@@ -90,7 +92,7 @@ function createDeletionIntake({now=Date.now,id=()=>randomBytes(24).toString('hex
   if(role==='dj'){
    const erased=eraseDJ(state,account,{id:reference,created},{legacyRecipient:legacyRecipient||legacyDJId===account.id,legacyLinkId,legacyLinkUrl,recipientId:id()});
    next=erased.next;receipt=erased.receipt;
-  }else next={...state,businessCards:state.businessCards.filter(c=>c!==account)};
+  }else next={...state,businessCards:state.businessCards.filter(c=>c!==account),...(state.moderationReports?{moderationReports:state.moderationReports.filter(r=>!(r.type==='business'&&r.target===accountId))}:{})};
   // Discard prior intake rows tied to this account. They were never approved
   // for fulfillment and must not target a future account reusing a handle.
   next.accountDeletionRequests=[...records.filter(r=>!(r.role===role&&r.accountId===accountId)),receipt];

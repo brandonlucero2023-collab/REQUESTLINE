@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const moderation=require('./moderation');
 const {bearerToken, createLoginLimiter} = require('./security');
 const {makePasswordHash, verifyPassword, normalizeAccountEmail} = require('./account-recovery');
 const {emailInUse}=require('./universal-account');
@@ -42,7 +43,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     const query=(url.searchParams.get('q')||'').trim().toLowerCase().slice(0,120);
     const words=query.split(/\s+/).filter(Boolean);
     const offset=Math.min(100000,Math.max(0,parseInt(url.searchParams.get('offset'),10)||0));
-    const matches=cards.filter(c=>c.listed===true).map(c=>{
+    const matches=cards.filter(c=>c.listed===true&&!c.moderationHidden).map(c=>{
       const {slug,name,headline,city,ownerName}=publicCard(c);
       return {slug,name,headline:headline||'',city:city||'',ownerName:ownerName||''};
     }).filter(c=>words.every(word=>Object.values(c).join(' ').toLowerCase().includes(word)))
@@ -52,7 +53,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
   const photoRoute=/^\/api\/business-card\/photo\/([a-z0-9-]{3,35})\/([a-f0-9]{24})\.jpg$/.exec(p);
   if(method==='GET' && photoRoute){
     const card=cards.find(c=>c.slug===photoRoute[1] && c.photoVersion===photoRoute[2]);
-    if(!card?.photo)return send(res,404,{error:'Business card photo not found.'});
+    if(!card?.photo||card.moderationHidden)return send(res,404,{error:'Business card photo not found.'});
     const image=Buffer.from(card.photo,'base64');
     res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':image.length,'Cache-Control':'private, no-cache','X-Content-Type-Options':'nosniff'});
     return res.end(image);
@@ -60,7 +61,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
   const route = /^\/api\/business-card\/(card|qr|contact)\/([a-z0-9-]{3,35})$/.exec(p);
   if (method==='GET' && route) {
     const card=cards.find(c=>c.slug===route[2]);
-    if (!card) return send(res,404,{error:'Business card not found.'});
+    if (!card||card.moderationHidden) return send(res,404,{error:'Business card not found.'});
     if (route[1]==='card') {
       const token=bearerToken(req.headers.authorization);
       return send(res,200,{card:publicCard(card),canEdit:Boolean(token && token===card.token)});
@@ -88,10 +89,11 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
       if(current||findByHandle(state.djs||[],slug))return send(res,409,{error:'That username is already in use.'});
       if(input.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});
       if(loginEmail&&emailInUse(state,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});
+      const safety=moderation.consent(input,input.name,input.slug);if(safety)return send(res,safety.status,{error:safety.error});
       const profile=profileFields({name:input.name});
       if(!profile)return send(res,400,{error:'Enter your business or personal name.'});
       signupLimiter.failed(remote);
-      const salt=id(), code=recovery(), card={slug,profile,...(loginEmail?{loginEmail}:{}),listed:input.listed===true,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
+      const salt=id(), code=recovery(), card={slug,profile,...moderation.acceptance(input),...(loginEmail?{loginEmail}:{}),listed:input.listed===true,salt,passwordHash:makePasswordHash(salt,password),token:id(),recoveryHash:digest(code)};
       await write(card);
       return send(res,201,{token:card.token,card:publicCard(card),recoveryCode:code});
     }
@@ -124,8 +126,9 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     }
     if(method==='PATCH' && p===prefix+'me/photo'){
       const input=await body(req,220000);
+      const safety=moderation.consent(input);if(safety)return send(res,safety.status,{error:safety.error});
       if(input?.expectedCardSlug!==current.slug)return send(res,403,{error:'You can only edit your own business card.'});
-      const card={...current};
+      const card={...current,...moderation.acceptance(input)};
       if(input.photo===null){
         delete card.photo;
         delete card.photoVersion;
@@ -143,9 +146,10 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     if(method==='PATCH' && p===prefix+'me'){
       const input=await body(req);
       if(input?.expectedCardSlug!==undefined && input.expectedCardSlug!==current.slug)return send(res,403,{error:'You can only edit your own business card.'});
+      const safety=moderation.consent(input,input?.name,input?.ownerName,input?.city,input?.headline,input?.bio);if(safety)return send(res,safety.status,{error:safety.error});
       const profile=profileFields(input || {});
       if(!profile)return send(res,400,{error:'Check your name, phone number, public email and website links.'});
-      const card={...current,profile,listed:typeof input.listed==="boolean"?input.listed:current.listed===true};await write(card);
+      const card={...current,profile,...moderation.acceptance(input),listed:typeof input.listed==="boolean"?input.listed:current.listed===true};await write(card);
       return send(res,200,{card:publicCard(card)});
     }
     if(method==='POST' && p===prefix+'logout'){

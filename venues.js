@@ -56,13 +56,13 @@ function venueForRequest(state, dj, setId, now) {
 function venueSnapshot(state, venue, now, publicDJ) {
   const sets = listSets(state).filter(set => set.venueId === venue.id && set.end > now)
     .sort((a, b) => a.start - b.start).flatMap(set => {
-      const dj = state.djs.find(profile => profile.id === set.djId);
+      const dj = state.djs.find(profile => profile.id === set.djId && !profile.moderationHidden);
       if (!dj) return [];
       const {name, slug, photoUrl, profile} = publicDJ(dj);
       return [{id: set.id, start: set.start, end: set.end, dj: {name, slug, photoUrl, headline: profile.headline, bio: profile.bio}}];
     });
   const roster = listRoster(state).filter(entry => entry.venueId === venue.id).flatMap(entry => {
-    const dj = state.djs.find(profile => profile.id === entry.djId);
+    const dj = state.djs.find(profile => profile.id === entry.djId && !profile.moderationHidden);
     return dj ? [{name: dj.name, slug: dj.slug, headline: dj.profile?.headline || ''}] : [];
   }).sort((a, b) => a.name.localeCompare(b.name));
   return {venue, roster, active: sets.find(set => set.start <= now) || null, upcoming: sets.filter(set => set.start > now).slice(0, 12)};

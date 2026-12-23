@@ -1,3 +1,4 @@
+const moderation=require('./moderation');
 const stripeTips = require('./stripe-tip-alerts');
 const {handleBusinessCard} = require('./business-card');
 const {emailInUse,universalLogin}=require('./universal-account');
@@ -191,7 +192,9 @@ function attachMessageKey(request,field,key){
  return request;
 }
 function guestReceipt(request) {
-  return {...guestOutcome(request), alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: requestCheckout(request, db.djs.find(d => d.id === request.djId)),
+  const closed=moderation.closed(db,request), outcome=guestOutcome(request);
+  if(closed)Object.assign(outcome,{replyOpen:false,djReply:'',djReplyEvents:[],reaction:'',message:'This conversation is closed.',...(request.moderationHidden?{title:'Request unavailable'}:{})});
+  return {...outcome,moderationAvailable:moderation.config().available,conversationClosed:closed, alreadyRequested:Boolean(request.songAlreadyRequested), tipCheckout: closed?'':requestCheckout(request, db.djs.find(d => d.id === request.djId)),
     tipCents: stripeTips.requestTipTotals(db, request.djId).get(request.id) || 0};
 }
 function checkedManualPayment(value,d,key){
@@ -428,14 +431,15 @@ function djRequestActivity(djId) {
   const totals = stripeTips.requestTipTotals(db, djId);
   const manualTotals = new Map();
   for (const tip of db.manualTips || []) if (tip.djId === djId && tip.requestId) manualTotals.set(tip.requestId,(manualTotals.get(tip.requestId)||0)+tip.cents);
-  const requests = db.requests.filter(request => request.djId === djId)
+  const requests = db.requests.filter(request => request.djId === djId&&!moderation.hidden(db,request))
     .sort((a, b) => b.created - a.created).map(request => {
-      const {tipReference,mobileRequestKey,mobileRequestFingerprint, ...safe} = excludeSmsDetails(request);
+      const {tipReference,mobileRequestKey,mobileRequestFingerprint,moderationGuestKey,termsVersion, ...safe} = excludeSmsDetails(request);
       return {...safe, tipCents: totals.get(request.id) || 0, recordedTipCents: manualTotals.get(request.id) || 0};
     });
   const labels = kind => Object.entries(passReasons(kind)).map(([id, [label]]) => ({id, label}));
   return {
     requests,
+    moderationAvailable:moderation.config().available,
     tipAlerts: stripeTips.recentTipAlerts(db, djId),
     tipSummary: stripeTips.tipSummary(db, djId),
     quickReplies,
@@ -466,6 +470,7 @@ async function handle(req,res){try{const url=new URL(req.url,'http://localhost')
 // Never allow a mobile session to revoke the existing web session or obtain the companion key.
 if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&method==='PATCH') ||
  (p==='/api/requests'&&method==='GET') ||
+ (p==='/api/moderation/action'&&method==='POST') ||
  (p==='/api/recovery/setup'&&['GET','POST'].includes(method)) ||
  (p==='/api/recovery/verify-contact'&&method==='POST') ||
  (/^\/api\/requests\/[a-f0-9]{48}(?:\/quick-reply)?$/.test(p)&&method==='PATCH') ||
@@ -483,6 +488,38 @@ if(method==='GET'&&(p==='/privacy-policy'||p==='/privacy')){
  return res.end(policy);
 }
 if(method==='GET'&&p==='/api/privacy-policy/availability')return send(res,200,{available:Boolean(require('./privacy-policy').policyConfig(process.env))});
+if(p==='/api/moderation/config'&&method==='GET')return send(res,200,moderation.config());
+if(p==='/terms'&&method==='GET'){
+ const terms=require('./privacy-policy').renderTerms(process.env,moderation.VERSION,moderation.rules);if(!terms)return send(res,404,{error:'Terms are not published.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});return res.end(terms);
+}
+if(p==='/support'&&method==='GET'){
+ const c=moderation.config();if(!c.available)return send(res,404,{error:'Support is not configured.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});
+ return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REQUESTDROP Support</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;padding:20px;background:#100d18;color:#fff}a{color:#ebb2ff}</style><h1>REQUESTDROP Support</h1><p>For help with accounts, requests, payments, privacy or reports, email <a href="mailto:${c.contact}">${c.contact}</a>. Do not share passwords or payment card details.</p><p><a href="/terms">Terms</a> · <a href="/privacy-policy">Privacy policy</a> · <a href="/account-deletion">Delete an account</a> · <a href="/community-rules">Community rules</a></p></html>`);
+}
+if(p==='/community-rules'&&method==='GET'){
+ const c=moderation.config();if(!c.available)return send(res,404,{error:'Community rules are not published.'});
+ const esc=x=>String(x).replace(/[&<>\"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch]));
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'"});
+ return res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>REQUESTDROP Community Rules</title><style>body{font:17px system-ui;max-width:760px;margin:40px auto;padding:20px;background:#100d18;color:#fff}a{color:#ebb2ff}</style><h1>Community Rules</h1><p>Version ${esc(c.version)}</p><p>${esc(c.rules)}</p><h2>Report and block</h2><p>Use Report or Block on a request or DJ profile. Reports are reviewed by REQUESTDROP. Blocking stops contact for that device; anonymous users may return on a different device. For emergencies contact local emergency services. For safety concerns contact <a href="mailto:${esc(c.contact)}">${esc(c.contact)}</a>.</p><p><a href="/terms">Terms of use</a> · <a href="/privacy-policy">Privacy policy</a> · <a href="/account-deletion">Account deletion</a></p></html>`);
+}
+if(p==='/moderation-admin'&&method==='GET'){
+ if(!moderation.config().available)return send(res,404,{error:'Moderation is not enabled.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});return fs.createReadStream(path.join(__dirname,'public','moderation-admin.html')).pipe(res);
+}
+if(p==='/api/moderation/action'&&method==='POST'){
+ const bearer=bearerToken(req.headers.authorization);const actor=auth(req);if(bearer&&!actor)return send(res,401,{error:'Sign in required.'});
+ const result=moderation.act(db,await body(req,3000),{actor,source:String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim().slice(0,64)});
+ if(result.error)return send(res,result.status,{error:result.error});await save(result.state);db=result.state;return send(res,result.status,{reported:result.reported===true,blocked:result.blocked===true});
+}
+if(p==='/api/admin/moderation-reports'&&method==='GET'||/^\/api\/admin\/moderation-reports\/[a-f0-9]{48}$/.test(p)&&method==='POST'){
+ if(!process.env.ADMIN_KEY||req.headers['x-admin-key']!==process.env.ADMIN_KEY)return send(res,401,{error:'Admin key required'});
+ if(!moderation.config().available)return send(res,503,{error:'Moderation is not enabled.'});
+ if(method==='GET')return send(res,200,{reports:moderation.adminReports(db)});
+ const result=moderation.decide(db,p.split('/').at(-1),await body(req,1200));if(result.error)return send(res,result.status,{error:result.error});await save(result.state);db=result.state;return send(res,200,{ok:true});
+}
+
 
 // Owner-verified permanent deletion, staged behind an independent rollout flag.
 if((p==='/account-deletion'||p==='/account-deletion.js')&&method==='GET'){
@@ -565,7 +602,7 @@ if(method==='GET'&&p==='/api/table-station'){
   if(!station)return send(res,403,{error:'Station inactive. Contact venue staff.'});
   const venue=findVenue(db,station.venueId);if(!venue)return send(res,404,{error:'Venue not found'});
   tableSeen.set(station.id,Date.now());
-  const now=Date.now(),sets=(db.venueSets||[]).filter(x=>x.venueId===venue.id&&x.end>now&&db.djs.some(d=>d.id===x.djId)).sort((a,b)=>a.start-b.start);
+  const now=Date.now(),sets=(db.venueSets||[]).filter(x=>x.venueId===venue.id&&x.end>now&&db.djs.some(d=>d.id===x.djId&&!d.moderationHidden)).sort((a,b)=>a.start-b.start);
   const active=sets.find(x=>x.start<=now)||null,profile=active?publicDJ(db.djs.find(d=>d.id===active.djId)):null;
   const dj=profile?{name:profile.name,slug:profile.slug,photoUrl:profile.photoUrl,nowPlaying:profile.nowPlaying,requestsOpen:profile.requestsOpen}:null;
   return send(res,200,{label:station.label,venue:{id:venue.id,name:venue.name},active:active?{id:active.id,dj:{slug:dj.slug}}:null,dj,upcoming:sets.filter(x=>x.start>now).slice(0,4).map(x=>({start:x.start,dj:{name:db.djs.find(d=>d.id===x.djId).name}}))});
@@ -632,7 +669,7 @@ const photoRoute = /^\/profile-photo\/([a-z0-9-]+)\/([a-f0-9]{24})\.jpg$/.exec(p
 if (method === 'GET' && photoRoute) {
   const [, slug, version] = photoRoute;
   const dj = findByHandle(db.djs, slug);
-  if (!dj?.photo || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
+  if (!dj?.photo || dj.moderationHidden || dj.photoVersion !== version) return send(res, 404, {error: 'Profile image not found'});
   const image = Buffer.from(dj.photo, 'base64');
   res.writeHead(200, {
     'Content-Type': 'image/jpeg',
@@ -646,7 +683,7 @@ const contactRoute = /^\/contact\/([a-z0-9-]+)\.vcf$/.exec(p);
 if (method === 'GET' && contactRoute) {
   const slug = contactRoute[1];
   const dj = findByHandle(db.djs, slug);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
 
   const profile = dj.profile || {};
   const name = escapeContactField(profile.realName || dj.name);
@@ -682,7 +719,7 @@ if ((method === 'GET' || method === 'HEAD') && p === '/widget.html') {
 const widgetQr = /^\/widget-qr\/([a-z0-9-]{3,35})\.png$/.exec(p);
 if (method === 'GET' && widgetQr) {
   const dj = findByHandle(db.djs, widgetQr[1]);
-  if (!dj) return send(res,404,{error:'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res,404,{error:'DJ not found'});
   const target = new URL('/q/' + encodeURIComponent(dj.slug), connectOrigin);
   const png = await require('qrcode').toBuffer(target.href,{width:360,margin:4,errorCorrectionLevel:'M'});
   res.writeHead(200,{'Content-Type':'image/png','Content-Length':png.length,'Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'});
@@ -691,7 +728,7 @@ if (method === 'GET' && widgetQr) {
 const djQrRoute = /^\/q\/([a-z0-9-]{3,35})$/.exec(p);
 if ((method === 'GET' || method === 'HEAD') && djQrRoute) {
   const dj = findByHandle(db.djs, djQrRoute[1]);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
   const purpose = String(req.headers['sec-purpose'] || req.headers.purpose || '');
   if (method === 'GET' && !/prefetch|preview|prerender/i.test(purpose)) {
     queue=queue.then(()=>db.djs.some(d=>d.id===dj.id)?djQrScans.record(dj.id):undefined).catch(()=>console.warn('Could not record DJ QR open'));
@@ -705,7 +742,7 @@ if (method === 'GET' && p.startsWith('/print/')) {
   const subject = venueId
     ? findVenue(db, venueId)
     : findByHandle(db.djs, slug);
-  if (!subject) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
+  if (!subject||!venueId&&subject.moderationHidden) return send(res, 404, {error: venueId ? 'Venue not found' : 'DJ not found'});
 
   const {buildRequestCard, buildVenueCard} = require('./print-qr');
   const requestUrl = new URL(venueId ? '/venues' : '/', connectOrigin);
@@ -842,6 +879,7 @@ const brandAssets = {
   '/violet-texture.css': 'text/css; charset=utf-8',
   '/admin-venue-logos.js': 'text/javascript; charset=utf-8',
   '/account-recovery.js': 'text/javascript; charset=utf-8',
+  '/moderation-client.js': 'text/javascript; charset=utf-8',
   '/dj-workspace.js': 'text/javascript; charset=utf-8',
   '/dj-welcome-tour.js': 'text/javascript; charset=utf-8',
   '/dj-phone-alerts.js': 'text/javascript; charset=utf-8',
@@ -881,9 +919,10 @@ if(p.startsWith('/api/mobile/')){
    if(!input||typeof input!=='object'||Array.isArray(input))return send(res,400,{error:'Invalid registration request.'});
    const source=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').pop().trim().slice(0,64);
    if(p.endsWith('/start')){const result=await registration.start(db,input,source);return send(res,result.status,result.error?{error:result.error}:{message:result.message});}
+   const consent=moderation.consent(input,input.name,input.slug);if(consent)return send(res,consent.status,{error:consent.error});
    const result=registration.finish(db,input,source);
    if(result.error)return send(res,result.status,{error:result.error});
-   const issued=issueMobileSession(result.state,result.dj);await save(issued.state);db=issued.state;result.commit();
+   Object.assign(result.dj,moderation.acceptance(input));const issued=issueMobileSession(result.state,result.dj);await save(issued.state);db=issued.state;result.commit();
    return send(res,201,{token:issued.token,expiresAt:issued.expiresAt,dj:publicDJ(result.dj)});
  }
  if(method==='POST'&&p==='/api/mobile/login'){
@@ -902,16 +941,16 @@ if(p.startsWith('/api/mobile/')){
  if(method==='POST'&&p==='/api/mobile/request-check'){
    const input=await body(req,2048);
    const dj=typeof input.slug==='string'&&findByHandle(db.djs,input.slug);
-   if(!dj)return send(res,404,{error:'DJ not found'});
+   if(!dj||dj.moderationHidden)return send(res,404,{error:'DJ not found'});
    if(typeof input.song!=='string'||typeof input.artist!=='string'||input.song.length>120||input.artist.length>120)return send(res,400,{error:'Enter song and artist.'});
-   return send(res,200,{alreadyRequested:matchesActiveSong(db.requests,dj.id,input).length>0});
+   return send(res,200,{alreadyRequested:matchesActiveSong(db.requests.filter(r=>!moderation.hidden(db,r)),dj.id,input).length>0});
  }
  if(method==='POST'&&p==='/api/mobile/push/guest'){
    if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
    const {requestId,token:pushToken,enabled}=await body(req,2048)||{};
    if(!mobilePush.pushToken(pushToken)||typeof enabled!=='boolean')return send(res,400,{error:'Invalid notification registration'});
    const request=typeof requestId==='string'&&/^[a-f0-9]{48}$/.test(requestId)&&db.requests.find(r=>r.id===requestId&&Date.now()-r.created<requestReplyLifetime);
-   if(!request)return send(res,404,{error:'Request unavailable'});
+   if(!request||moderation.closed(db,request))return send(res,404,{error:'Request unavailable'});
    const next=mobilePush.setTarget(db,{scope:'guest',ref:request.id,token:pushToken,enabled});await save(next);db=next;
    return send(res,200,{enabled});
  }
@@ -941,7 +980,7 @@ if(p.startsWith('/api/mobile/')){
 if(method==='POST'&&p==='/api/account/login'){
   return await universalLogin(req,res,db,{body,send,token,publicDJ,async saveState(state){await save(state);db=state;}});
 }
-if(method==='POST'&&p==='/api/signup'){let b=await body(req),name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug)||(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
+if(method==='POST'&&p==='/api/signup'){let b=await body(req);const consent=moderation.consent(b,b.name,b.slug);if(consent)return send(res,consent.status,{error:consent.error});let name=String(b.name||'').trim().slice(0,70),slug=normalizeHandle(b.slug),password=String(b.password||''),loginEmail=normalizeAccountEmail(b.email);if(b.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});if(loginEmail&&emailInUse(db,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});if(!slug)return send(res,400,{error:'Use 3–35 letters, numbers or hyphens, or paste an Instagram profile link with a compatible username.'});if(!name||(password.length<8||password.length>128))return send(res,400,{error:'Enter your name and an 8–128 character password'});if(findByHandle(db.djs,slug)||(db.businessCards||[]).some(c=>String(c.slug).toLowerCase()===slug))return send(res,409,{error:'Username already taken. Please choose another.'});let d={id:token(),accountType:'dj',name,slug,...moderation.acceptance(b),...(loginEmail?{loginEmail}:{}),salt:token(),token:token(),tipUrl:'',requestsOpen:true,djStatus:'online',dashboardTourPending:true};d.passwordHash=makePasswordHash(d.salt,password);const nextState={...db,djs:[...db.djs,d]};await save(nextState);db=nextState;return send(res,200,{token:d.token,dj:publicDJ(d)})}
 if (method === 'POST' && p === '/api/login') {
   const input = await body(req);
   const identifier = String(input?.identifier ?? input?.slug ?? '').trim().toLowerCase();
@@ -958,7 +997,7 @@ if (method === 'POST' && p === '/api/login') {
   return send(res, 200, {token: nextDJ.token, dj: publicDJ(nextDJ)});
 }
 if (method === 'GET' && p === '/api/djs') {
-  const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj').map(dj => ({
+  const djs = db.djs.filter(dj => (dj.accountType ?? 'dj') === 'dj'&&!dj.moderationHidden).map(dj => ({
     name: dj.name,
     slug: dj.slug,
     requestsOpen: dj.requestsOpen !== false,
@@ -968,19 +1007,20 @@ if (method === 'GET' && p === '/api/djs') {
 }
 if (method === 'GET' && /^\/api\/track-preview\/[a-z0-9-]{3,35}$/.test(p)) {
   const dj = findByHandle(db.djs, p.split('/')[3]);
-  const track = formatNowPlaying(dj?.nowPlaying);
+  const track = formatNowPlaying(dj?.moderationHidden?null:dj?.nowPlaying);
   const preview = await trackPreview(track);
   return send(res, 200, {preview, song: track?.song || '', artist: track?.artist || ''});
 }
-if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
+if(method==='GET'&&p.startsWith('/api/dj/')){let slug=decodeURIComponent(p.split('/')[3]||''),d=findByHandle(db.djs, slug);if(!d||d.moderationHidden)return send(res,404,{error:'DJ not found'});return send(res,200,{dj:publicDJ(d),smsAvailable,canEdit:Boolean(d.id && auth(req)?.id===d.id)})}
 if(method==='GET'&&p==='/api/announcements')return send(res,200,{announcements:db.announcements.filter(a=>a.published).slice(-20).reverse()});
-if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
+if(method==='POST'&&p.startsWith('/api/booking/')){let slug=p.split('/')[3],d=findByHandle(db.djs, slug);if(!d||d.moderationHidden)return send(res,404,{error:'DJ not found'});let b=await body(req);if(!String(b.email||'').includes('@')||!String(b.name||'').trim())return send(res,400,{error:'Name and valid email required'});db.bookings.push({id:token(),djId:d.id,name:String(b.name).slice(0,90),email:String(b.email).slice(0,160),phone:String(b.phone||'').slice(0,40),date:String(b.date||'').slice(0,30),details:String(b.details||'').slice(0,800),created:Date.now(),status:'new'});await save();return send(res,200,{ok:true})}
 const receiptId = /^\/api\/request-status\/([a-f0-9]{48})$/.exec(p)?.[1];
 if (receiptId && ['GET', 'PATCH'].includes(method)) {
   // The random receipt ID grants access to just this request.
   const request = db.requests.find(item => item.id === receiptId);
   if (!request) return send(res, 404, {error: 'Request not found'});
   if (method === 'GET') return send(res, 200, guestReceipt(request));
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
 
   const {reaction,clientMessageId} = await body(req);
   const messageKey=mobileMessageKey(clientMessageId);
@@ -1008,14 +1048,15 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     if(db.requests.some(x=>x.tableStationId===crypto.createHash('sha256').update(station.id).digest('hex')&&now-x.created<10000))return send(res,429,{error:'Please wait a few seconds before sending another request.'});
     input.guest=station.label;input.smsOptIn=false;
   }else dj=findByHandle(db.djs,p.split('/')[3]);
-  if (!dj) return send(res, 404, {error: 'DJ not found'});
+  if (!dj||dj.moderationHidden) return send(res, 404, {error: 'DJ not found'});
+  const safety=moderation.requestGate(db,dj,input);if(safety.error)return send(res,safety.status,{error:safety.error});
   // A high-entropy idempotency key lets a guest retry an ambiguous network
   // response without enqueueing the same request or re-sending alerts.
   let mobileRequestKey, mobileRequestFingerprint;
   if(!station && input.clientRequestId!==undefined){
     if(typeof input.clientRequestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.clientRequestId))return send(res,400,{error:'Invalid request retry key.'});
     mobileRequestKey=crypto.createHash('sha256').update(input.clientRequestId.toLowerCase()).digest('hex');
-    mobileRequestFingerprint=crypto.createHash('sha256').update(JSON.stringify([input.kind,input.song,input.artist,input.birthdayName,input.guest,input.message,input.venueSet,input.smsOptIn,input.smsPhone])).digest('hex');
+    mobileRequestFingerprint=crypto.createHash('sha256').update(JSON.stringify([input.kind,input.song,input.artist,input.birthdayName,input.guest,input.message,input.venueSet,input.smsOptIn,input.smsPhone,...(safety.key?[safety.key]:[])])).digest('hex');
     const existing=db.requests.find(r=>r.djId===dj.id&&r.mobileRequestKey===mobileRequestKey);
     if(existing){
       if(existing.mobileRequestFingerprint!==mobileRequestFingerprint)return send(res,409,{error:'A retry key cannot be reused for a different request.'});
@@ -1024,7 +1065,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
   }
   if (dj.requestsOpen === false) return send(res, 403, {error: 'Requests are closed'});
   const message = String(input.message || '').trim().slice(0, 250);
-  const request = {id: token(), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
+  const request = {id: token(), ...(safety.key?{moderationGuestKey:safety.key,termsVersion:moderation.VERSION}:{}), tipReference: 'rdreq_' + token(), djId: dj.id, message, status: 'pending', created: Date.now(), ...(station?{tableStationId:crypto.createHash('sha256').update(station.id).digest('hex'),tableLabel:station.label}:{})};
   if (input.venueSet !== undefined) {
     const venue = venueForRequest(db, dj, input.venueSet, request.created);
     if (!venue) return send(res, 409, {error: 'That venue set has ended. Scan the venue QR again for the current DJ.'});
@@ -1046,7 +1087,7 @@ if (method === 'POST' && (p.startsWith('/api/request/') || p==='/api/table-reque
     const artist = String(input.artist || '').trim().slice(0, 120);
     if (!song || !artist) return send(res, 400, {error: 'Song and artist required'});
     Object.assign(request, {song, artist, guest: String(input.guest || '').slice(0, 60)});
-    const matches=matchesActiveSong(db.requests,dj.id,{song,artist,venueSet:request.venueSet},request.created);
+    const matches=matchesActiveSong(db.requests.filter(r=>!moderation.hidden(db,r)),dj.id,{song,artist,venueSet:request.venueSet},request.created);
     if(matches.length)Object.assign(request,{songAlreadyRequested:true,songGroupId:matches[0].songGroupId||matches[0].id});
   }
   if (input.smsOptIn === true) {
@@ -1229,7 +1270,7 @@ if (method === 'POST' && p === '/api/me/dashboard-tour-complete') {
 if (method === 'PATCH' && p === '/api/me') {
   const updates = await body(req, 220000);
   // Native clients may update profile and availability, not payout configuration.
-  if(mobileSession(req)&&(!updates||typeof updates!=='object'||Array.isArray(updates)||Object.keys(updates).some(k=>!['expectedProfileId','name','slug','profile','djStatus','requestsOpen','photo'].includes(k))))
+  if(mobileSession(req)&&(!updates||typeof updates!=='object'||Array.isArray(updates)||Object.keys(updates).some(k=>!['expectedProfileId','name','slug','profile','djStatus','requestsOpen','photo','termsVersion','guestKey'].includes(k))))
     return send(res,403,{error:'This operation is not available in the native DJ session.'});
 
   if (updates.expectedProfileId !== undefined && updates.expectedProfileId !== d.id) return send(res,403,{error:'You can only edit your own DJ profile.'});
@@ -1324,6 +1365,7 @@ if (method === 'PATCH' && p === '/api/me') {
     }
   }
 
+  if(['name','slug','profile','photo'].some(k=>Object.hasOwn(updates,k))){const safety=moderation.consent(updates,updates.name,updates.slug,...Object.values(updates.profile||{}));if(safety)return send(res,safety.status,{error:safety.error});Object.assign(nextDJ,moderation.acceptance(updates));}
   const nextState = {...db, djs: db.djs.map(dj => dj.id === d.id ? nextDJ : dj)};
   await save(nextState);
   db = nextState;
@@ -1373,6 +1415,7 @@ const replyRequestId = /^\/api\/requests\/([a-f0-9]{48})\/quick-reply$/.exec(p)?
 if (method === 'PATCH' && replyRequestId) {
   const request = db.requests.find(item => item.id === replyRequestId && item.djId === d.id);
   if (!request) return send(res, 404, {error: 'Request not found'});
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
   const {reply,clientMessageId} = await body(req);
   const messageKey=mobileMessageKey(clientMessageId);
   if(messageKey===false)return send(res,400,{error:'Invalid reply retry key.'});
@@ -1392,6 +1435,7 @@ if (method === 'PATCH' && replyRequestId) {
 if (method === 'PATCH' && p.startsWith('/api/requests/')) {
   const request = db.requests.find(item => item.id === p.split('/')[3] && item.djId === d.id);
   if (!request) return send(res, 404, {error: 'Request not found'});
+  if(moderation.closed(db,request))return send(res,403,{error:'This conversation is closed.'});
   const {status, passReason} = await body(req);
   if (!['pending', 'accepted', 'played', 'skipped'].includes(status)) return send(res, 400, {error: 'Invalid status'});
   if (status === 'skipped' && (typeof passReason !== 'string' || !Object.hasOwn(passReasons(request.kind), passReason))) {
@@ -1473,7 +1517,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/privacy-policy','/privacy','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/privacy-policy','/privacy','/community-rules','/terms','/support','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');
@@ -1493,7 +1537,7 @@ async function start(){if(pool){await pool.query('CREATE SCHEMA IF NOT EXISTS re
   // manually chosen Offline or DJing Live statuses on subsequent restarts.
   if (!db.defaultOnlineRolloutV1) {
     const nextState = {...db, defaultOnlineRolloutV1:true, djs:db.djs.map(dj =>
-      (dj.accountType ?? 'dj') === 'dj' ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
+      (dj.accountType ?? 'dj') === 'dj'&&!dj.moderationHidden ? {...dj, requestsOpen:true, djStatus:'online'} : dj)};
     await save(nextState);
     db = nextState;
     console.log('Default-online DJ rollout applied');
