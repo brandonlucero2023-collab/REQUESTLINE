@@ -45,6 +45,8 @@ test('actual account erasure persists across restart and removes auxiliary QR an
    await start(false);
    assert.equal((await call('/api/account/deletion-request','POST',{role:'dj',identifier:A.slug,password,confirmation:'DELETE'})).status,503);
    assert.equal((await fetch(origin+'/account-deletion')).status,404);
+   assert.equal((await fetch(origin+'/privacy-policy')).status,404);
+   assert.equal((await call('/api/privacy-policy/availability')).data.available,false);
    assert.equal((await persisted()).djs.length,3);
    await stop();await start();
    for(const dj of [A,B]){

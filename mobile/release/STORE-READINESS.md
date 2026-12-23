@@ -65,3 +65,6 @@ Expo SDK 58.1.5 / React Native 0.88.2 / React 19.3.0 with official Expo dependen
 - [ ] Founder approves submission, costs and eventual production release.
 
 No EAS cloud job, signing credential, Apple/Google registration, real payment or production deployment is performed by these instructions.
+
+## December 22 follow-up
+See [STORE-DISCLOSURES.md](STORE-DISCLOSURES.md) for the draft privacy/data safety worksheets and [FREE-RELEASE-VERIFICATION.md](FREE-RELEASE-VERIFICATION.md) for zero-cost simulated payment/push verification and native QA compilation/signing boundaries. The proposed privacy page is independently feature-gated and requires a valid configured publisher, contact, effective date and deletion path. Legal/policy review and actual publication remain gated.

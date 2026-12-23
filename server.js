@@ -470,6 +470,15 @@ if(!p.startsWith('/api/mobile/') && mobileSession(req) && !( (p==='/api/me'&&met
  (p==='/api/venue-sets'&&method==='GET')
  )) return send(res,403,{error:'This operation is not available in the native DJ session.'});
 
+// Privacy publication is independently gated; never serve an incomplete policy.
+if(method==='GET'&&(p==='/privacy-policy'||p==='/privacy')){
+ const policy=require('./privacy-policy').renderPolicy(process.env);
+ if(!policy)return send(res,404,{error:'Privacy policy is not published here.'});
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer"});
+ return res.end(policy);
+}
+if(method==='GET'&&p==='/api/privacy-policy/availability')return send(res,200,{available:Boolean(require('./privacy-policy').policyConfig(process.env))});
+
 // Owner-verified permanent deletion, staged behind an independent rollout flag.
 if((p==='/account-deletion'||p==='/account-deletion.js')&&method==='GET'){
  if(!deletionEnabled())return send(res,404,{error:'Not found'});
@@ -587,8 +596,15 @@ if (method === 'POST' && ['/api/stripe/tip-webhook','/api/stripe/connect-tip-web
   if(retired){const next=deletion.retainLateTip(db,tip,retired);if(next!==db){await save(next);db=next;}return send(res,200,{received:true});}
   let dj;
   if (connected) {
-    dj = db.djs.find(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    const recipients = db.djs.filter(d => d.stripeConnectId === tip.account && d.stripeConnectTipLink);
+    // Never guess if historical data maps one Stripe account to multiple DJs.
+    if (recipients.length > 1) return send(res, 503, {error:'Tip recipient ownership conflict'});
+    dj = recipients[0];
     if (!dj) return send(res, 200, {received:true});
+    const checkoutKey=stripeCheckoutKey(dj.stripeConnectTipLink);
+    const owner=managedCheckoutOwner(checkoutKey,db.djs,legacyTipDJ(),process.env.REQUESTLINE_STRIPE_TIP_URL);
+    if(!checkoutKey||deletion.blockedCheckout(db,checkoutKey)||owner?.conflict||owner?.id!==dj.id)
+      return send(res,503,{error:'Tip recipient ownership conflict'});
     if (dj.stripeConnectTipLinkId) {
       if (dj.stripeConnectTipLinkId !== tip.paymentLink) return send(res, 200, {received:true});
     } else {
@@ -875,7 +891,8 @@ if(p.startsWith('/api/mobile/')){
  }
  if(method==='POST'&&p==='/api/mobile/push/guest'){
    if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
-   const {requestId,token:pushToken,enabled}=await body(req,2048);
+   const {requestId,token:pushToken,enabled}=await body(req,2048)||{};
+   if(!mobilePush.pushToken(pushToken)||typeof enabled!=='boolean')return send(res,400,{error:'Invalid notification registration'});
    const request=typeof requestId==='string'&&/^[a-f0-9]{48}$/.test(requestId)&&db.requests.find(r=>r.id===requestId&&Date.now()-r.created<requestReplyLifetime);
    if(!request)return send(res,404,{error:'Request unavailable'});
    const next=mobilePush.setTarget(db,{scope:'guest',ref:request.id,token:pushToken,enabled});await save(next);db=next;
@@ -885,7 +902,8 @@ if(p.startsWith('/api/mobile/')){
  if(!session)return send(res,401,{error:'Sign in required'});
  if(method==='POST'&&p==='/api/mobile/push/dj'){
    if(!mobilePushEnabled())return send(res,503,{error:'Native push is not configured.'});
-   const {token:pushToken,enabled}=await body(req,2048);
+   const {token:pushToken,enabled}=await body(req,2048)||{};
+   if(!mobilePush.pushToken(pushToken)||typeof enabled!=='boolean')return send(res,400,{error:'Invalid notification registration'});
    const next=mobilePush.setTarget(db,{scope:'dj',ref:session.dj.id,sessionHash:session.session.hash,token:pushToken,enabled});await save(next);db=next;
    return send(res,200,{enabled});
  }
@@ -1438,7 +1456,7 @@ const server=http.createServer((req,res)=>{
   // Redirect legacy human-facing links while keeping installed clients,
   // API calls, payment webhooks, table stations and password association intact.
   const legacyHost=String(req.headers.host||'').toLowerCase().replace(/:443$/,'')==='requestline-ylof.onrender.com';
-  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
+  const publicPage=['/','/index.html','/venues','/djs','/plans','/business-card','/widget.html','/companion.html','/admin.html','/account-deletion','/privacy-policy','/privacy','/table-connect','/venue-connect'].includes(p) || /^\/q\/[a-z0-9-]{3,35}$/.test(p) || p.startsWith('/print/') || /^\/contact\/[a-z0-9-]+\.vcf$/.test(p);
   if(legacyHost && publicPage && (req.method==='GET'||req.method==='HEAD')){
     const incoming=new URL(req.url,'http://localhost');
     const destination=new URL('https://requestdrop.us');

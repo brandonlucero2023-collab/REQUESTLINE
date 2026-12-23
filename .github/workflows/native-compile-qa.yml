@@ -1,0 +1,74 @@
+name: REQUESTDROP native compilation QA (no store signing)
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/native-compile-qa.yml']
+permissions:
+  contents: read
+concurrency:
+  group: native-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  REQUESTDROP_QA_BUILD: 'true'
+  EXPO_PUBLIC_MOBILE_WRITE_ENABLED: 'false'
+  CI: 'true'
+jobs:
+  android:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - run: npm ci
+        working-directory: mobile
+      - name: Generate distinct read-only QA project
+        run: npx expo prebuild --no-install --clean --platform android
+        working-directory: mobile
+      - name: Prepare matching Android toolchain
+        run: |
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006'
+          rm -f mobile/android/app/debug.keystore
+          keytool -genkeypair -keystore mobile/android/app/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=REQUESTDROP disposable QA only' -keyalg RSA -keysize 2048 -validity 30 -noprompt
+      - name: Build and inspect internal QA APK
+        working-directory: mobile/android
+        run: |
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep "package: name='us.requestdrop.app.qa'"
+          sha256sum "$APK"
+          echo 'Disposable QA certificate only; not a Play Store artifact. No upload performed.'
+  ios-simulator:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: xcodebuild -version && pod --version
+      - run: npm ci
+        working-directory: mobile
+      - run: npx expo prebuild --no-install --clean --platform ios
+        working-directory: mobile
+      - run: pod install --project-directory=ios
+        working-directory: mobile
+      - name: Compile release-mode iOS simulator app without signing
+        working-directory: mobile
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          test -n "$WORKSPACE"
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/rd-ios-qa CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          APP=$(find /tmp/rd-ios-qa/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
+          test -n "$APP"
+          test "$( /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist" )" = 'us.requestdrop.app.qa'
+          echo 'Unsigned simulator build only; not an IPA or TestFlight artifact.'
