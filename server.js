@@ -1211,6 +1211,11 @@ const server=http.createServer((req,res)=>{
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   res.setHeader('Strict-Transport-Security','max-age=31536000');
   let p;try{p=new URL(req.url,'http://localhost').pathname;}catch{return send(res,400,{error:'Invalid request'});}
+  // Public, side-effect-free liveness check. Startup completes storage initialization
+  // before the server listens. Do not enter the request queue or redirect this route.
+  if (p === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) {
+    return send(res, 200, {status:'ok'});
+  }
   // Both public domains use this same authentication backend.
   // Digital Asset Links lets supported password managers suggest existing
   // credentials without copying passwords or transferring session tokens.
