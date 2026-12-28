@@ -48,6 +48,15 @@ function retainVenue(state, venue) {
 const listRoster = state => state.venueRoster || [];
 const listSets = state => state.venueSets || [];
 
+// Memberships are already public on venue pages. Expose only directory fields.
+function venuesForDJ(state, djId, venues = listVenues(state)) {
+  const ids = [...new Set(listRoster(state).filter(entry => entry.djId === djId).map(entry => entry.venueId))];
+  const byId = new Map(venues.map(venue => [venue.id, venue]));
+  return ids.map(id => byId.get(id) || findAbcVenue(id)).filter(Boolean)
+    .map(({id,name,address}) => ({id,name,address}))
+    .sort((a,b) => a.name.localeCompare(b.name));
+}
+
 function venueForRequest(state, dj, setId, now) {
   const set = listSets(state).find(item => item.id === setId && item.djId === dj.id && item.start <= now && now < item.end);
   return set && findVenue(state, set.venueId);
@@ -101,9 +110,7 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
   const dj = auth(req);
   if (!dj) return send(res, 401, {error: 'Sign in as a DJ to join a venue roster or manage sets'});
   if (method === 'GET' && path === '/api/venues/my-roster') {
-    const ids = [...new Set(listRoster(state).filter(entry => entry.djId === dj.id).map(entry => entry.venueId))];
-    const byId = new Map(venues.map(venue => [venue.id, venue]));
-    return send(res, 200, {venues: ids.map(id => byId.get(id) || findAbcVenue(id)).filter(Boolean).map(({id,name,address}) => ({id,name,address})).sort((a,b)=>a.name.localeCompare(b.name))});
+    return send(res, 200, {venues: venuesForDJ(state, dj.id, venues)});
   }
   if (rosterVenueId && (method === 'POST' || method === 'DELETE')) {
     const venue = findVenue(state, rosterVenueId);
@@ -165,4 +172,4 @@ async function handleVenues(req, res, path, state, {auth, body, send, saveState,
   return send(res, 404, {error: 'Venue action not found'});
 }
 
-module.exports = {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues};
+module.exports = {handleVenues, venueForRequest, listVenues, findVenue, featuredVenues, venuesForDJ};
