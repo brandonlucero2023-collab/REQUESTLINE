@@ -30,7 +30,7 @@ test('both roster summaries precede their corresponding QR and display safe venu
   const roster=[{id:ids[0],name:'<img onerror=alert(1)>',address:'Public venue address'}];
   ctx.render('guestProfileVenueRoster',roster);
   assert.equal(details.hidden,false);
-  assert.equal(count.textContent,'· 1 location');
+  assert.equal(count.textContent,'1 location');
   const item=list.children[0];
   assert.equal(item.children[0].textContent,roster[0].name);
   assert.equal(item.children[0].href,'/venues?venue='+ids[0]);
@@ -42,4 +42,10 @@ test('both roster summaries precede their corresponding QR and display safe venu
   assert.equal(details.hidden,true);
   assert.equal(details.open,false);
   assert.equal(list.children.length,0);
+});
+
+test('profile quick tip stays next to following and only opens the existing payment dialog when available',()=>{
+  assert.match(html,/<div class="guest-profile-actions">[\s\S]*?id="favoriteGuestDJ"[\s\S]*?id="guestQuickTip"[^>]*aria-controls="tipDialog"[^>]*onclick="openTipOptions\(\)"[^>]*hidden/);
+  assert.match(html,/const hasOptions = Boolean\(stripe \|\| options.size \|\| dj.zelleRecipient\);[\s\S]*?\$\('guestQuickTip'\).hidden = !hasOptions/);
+  assert.match(html,/function openTipOptions\([\s\S]*?\$\('tipDialog'\).showModal\(\)/);
 });
