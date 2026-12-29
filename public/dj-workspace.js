@@ -47,6 +47,7 @@
   // Keep all Overview panels in the named columns. Conditional payment cards
   // must not change where the browser auto-places the main Overview content.
   const primary = [
+    workspace.querySelector('.dj-venue-checkin-card'),
     workspace.querySelector('.dj-workspace-announcements'),
     workspace.querySelector('.dj-dashboard-analytics'),
     workspace.querySelector('.rl-tip-summary[data-desktop-view="overview"]'),

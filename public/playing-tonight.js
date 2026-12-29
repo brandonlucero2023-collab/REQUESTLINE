@@ -7,6 +7,42 @@
   const localTimes = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
   let options = [];
   let directory;
+  const checkInButton = $('djVenueCheckIn');
+  let confirmedSets = null;
+  let confirmedOwnerId = null;
+  let venueStatusError = false;
+  let latestSetsRequest = 0;
+  let setsFingerprint;
+  const currentOwner = () => current?.id;
+  const activeVenueSet = () => confirmedOwnerId === currentOwner() && confirmedSets?.find(
+    set => set.venue?.name && Number(set.start) <= Date.now() && Date.now() < Number(set.end)
+  );
+
+  // Only confirmed venue sets and the confirmed request preference may show a live state.
+  function renderVenueCheckIn() {
+    const active = activeVenueSet();
+    const known = confirmedOwnerId === currentOwner() && Array.isArray(confirmedSets);
+    const requestsOpen = current?.requestsOpen === true;
+    const state = active ? 'live' : known ? 'idle' : venueStatusError ? 'retry' : 'loading';
+    const update = (id, text, hideWhenEmpty = false) => {
+      const el = $(id);
+      if (el.textContent !== text) el.textContent = text;
+      if (hideWhenEmpty) el.hidden = !text;
+    };
+    checkInButton.dataset.state = state;
+    checkInButton.dataset.requests = active && requestsOpen ? 'open' : 'closed';
+    checkInButton.disabled = state === 'loading';
+    $('djVenueCheckInLiveBadge').hidden = !active;
+    update('djVenueCheckInBadge', active ? 'YOU’RE SIGNED IN!' : 'VENUE CHECK-IN');
+    update('djVenueCheckInHeadline', active ? 'DJING AT' : known ? 'DJING TONIGHT?' : venueStatusError ? 'CHECK VENUE STATUS' : 'Checking venue status…');
+    update('djVenueCheckInLabel', active ? active.venue.name : '', true);
+    update('djVenueCheckInDetail', active
+      ? requestsOpen ? 'Guests can now request songs & birthday shout-outs!' : 'Guests can find you here. Requests are paused — turn Online on to receive them.'
+      : known ? 'Sign into your venue so guests can find you and send requests when you’re Online.'
+      : venueStatusError ? 'Couldn’t verify your venue status. Tap to try again.' : 'Finding your active venue set.');
+    update('djVenueCheckInEnds', active ? 'Set ends ' + localTimes.format(new Date(active.end)) : '', true);
+    update('djVenueCheckInAction', active ? 'MANAGE LIVE SET' : known ? 'SIGN INTO YOUR VENUE' : venueStatusError ? 'TRY AGAIN' : '', true);
+  }
 
   function note(message) {
     status.textContent = message;
@@ -70,8 +106,32 @@
   }
 
   async function loadSets() {
-    const {sets} = await api('/api/venue-sets');
-    window.dispatchEvent(new CustomEvent('requestline:dj-venue-sets', {detail: sets}));
+    const requestId = ++latestSetsRequest;
+    const owner = currentOwner();
+    try {
+      const {sets} = await api('/api/venue-sets');
+      if (requestId !== latestSetsRequest || !owner || owner !== currentOwner()) return;
+      if (!Array.isArray(sets)) throw new Error('Could not verify your venue sets.');
+      confirmedOwnerId = owner;
+      confirmedSets = sets;
+      venueStatusError = false;
+      renderVenueCheckIn();
+      window.dispatchEvent(new CustomEvent('requestline:dj-venue-sets', {detail: sets}));
+      const fingerprint = JSON.stringify([owner, sets, sets.map(set => set.start <= Date.now() && Date.now() < set.end)]);
+      if (setsFingerprint === fingerprint) return;
+      setsFingerprint = fingerprint;
+      renderSets(sets);
+    } catch (error) {
+      if (requestId !== latestSetsRequest || owner !== currentOwner()) return;
+      confirmedSets = null;
+      confirmedOwnerId = owner;
+      venueStatusError = true;
+      renderVenueCheckIn();
+      throw error;
+    }
+  }
+
+  function renderSets(sets) {
     list.replaceChildren();
     for (const set of sets) {
       const row = document.createElement('article');
@@ -94,6 +154,9 @@
         remove.disabled = true;
         try {
           await api('/api/venue-sets/' + set.id, 'DELETE');
+          ++latestSetsRequest;
+          if (confirmedSets) confirmedSets = confirmedSets.filter(item => item.id !== set.id);
+          renderVenueCheckIn();
           await loadSets();
           note(playing ? 'Set ended.' : 'Set canceled.');
         } catch (error) {
@@ -166,8 +229,18 @@
     submitCheckIn.disabled = checkInLoading || checkInSaving || !rosterSelect.value || !selectedMode() || !validEnd;
   }
 
-  $('djVenueCheckIn').addEventListener('click', async () => {
+  checkInButton.addEventListener('click', async () => {
     if (!current || checkInSaving || checkInDialog.open) return;
+    if (activeVenueSet()) {
+      window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: 'sets'}));
+      return;
+    }
+    if (!Array.isArray(confirmedSets) || confirmedOwnerId !== currentOwner()) {
+      venueStatusError = false;
+      renderVenueCheckIn();
+      await refresh();
+      return;
+    }
     const attempt = ++checkInAttempt;
     checkInForm.reset();
     checkInForm.elements.djCheckInMode.value = 'timed';
@@ -223,12 +296,16 @@
     for (const option of checkInForm.querySelectorAll('input[type=radio]')) option.disabled = true;
     statusCheckIn.textContent = 'Signing into venue…';
     try {
-      await api('/api/venue-sets', 'POST', {venueId, start: now.getTime(), end});
+      const {set} = await api('/api/venue-sets', 'POST', {venueId, start: now.getTime(), end});
       const venue = checkInRoster.find(v => v.id === venueId);
-      $('djVenueCheckInLabel').textContent = 'Playing at ' + venue.name;
-      statusCheckIn.textContent = 'Signed into ' + venue.name + '.';
+      ++latestSetsRequest;
+      confirmedOwnerId = currentOwner();
+      confirmedSets = [...(confirmedSets || []).filter(item => item.id !== set.id), {...set, venue}];
+      venueStatusError = false;
+      renderVenueCheckIn();
+      statusCheckIn.textContent = 'You’re signed into ' + venue.name + '.';
       checkInDialog.close();
-      showSaveToast('Signed into ' + venue.name + '.');
+      showSaveToast('You’re live at ' + venue.name + '!');
       await loadSets().catch(error => note(error.message));
     } catch (error) {
       statusCheckIn.textContent = error.message;
@@ -239,12 +316,25 @@
       updateCheckIn();
     }
   });
-  window.addEventListener('requestline:dj-venue-sets', ({detail: sets}) => {
-    const active = Array.isArray(sets) && sets.find(set => set.start <= Date.now() && set.end > Date.now());
-    $('djVenueCheckInLabel').textContent = active && active.venue ? 'Playing at ' + active.venue.name : 'Check in for your set';
+  const refresh = () => current && !guestSlug ? loadSets().catch(error => note(error.message)) : Promise.resolve();
+  window.addEventListener('requestline:dj-availability', renderVenueCheckIn);
+  window.addEventListener('requestline:dj-ready', () => {
+    confirmedSets = null;
+    confirmedOwnerId = currentOwner();
+    venueStatusError = false;
+    renderVenueCheckIn();
+    refresh();
   });
-
-  const refresh = () => loadSets().catch(error => note(error.message));
-  window.addEventListener('requestline:dj-ready', refresh);
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
+  // Refresh remote changes periodically; reflect scheduled start/end boundaries locally.
+  setInterval(() => {
+    if (current && !guestSlug && !document.hidden) refresh();
+  }, 30000);
+  setInterval(() => {
+    if (current && !guestSlug && !document.hidden) renderVenueCheckIn();
+  }, 1000);
   if (current && !guestSlug) refresh();
 })();

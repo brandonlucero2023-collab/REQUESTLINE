@@ -68,12 +68,37 @@
 #guest :is(button,a,summary):focus-visible,#dashboard .dj-venue-checkin-button:focus-visible,#djVenueCheckInDialog :is(button,select,input):focus-visible{outline:2px solid #f0c6ff;outline-offset:3px}
 #guest button:active:not(:disabled),#guest .guest-contact-tile:active,#dashboard .dj-venue-checkin-button:active{transform:translateY(1px)}
 #guest button,#guest .guest-contact-tile,#guest .guest-save-contact,#dashboard .dj-venue-checkin-button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}
-#dashboard .dj-venue-checkin-button{display:flex;align-items:center;gap:11px;width:100%;min-height:57px;margin:0 0 14px;padding:10px 13px;border:1px solid #e3b6f6a0;border-radius:15px;color:#fdf2ff;background:linear-gradient(140deg,#513060,#2a1936 65%);box-shadow:inset 0 1px #fff2,0 5px 16px #09040c66;text-align:left;cursor:pointer}
-#dashboard .dj-venue-checkin-button svg{width:25px;height:25px;flex:none;color:#efb6ff;filter:drop-shadow(0 0 5px #d789ee70)}
-#dashboard .dj-venue-checkin-button span:nth-child(2){flex:1;min-width:0;display:grid;gap:2px}
-#dashboard .dj-venue-checkin-button strong{font-size:14px}
-#dashboard .dj-venue-checkin-button small{color:#ddc4ea;font-size:11px;overflow-wrap:anywhere}
-#dashboard .dj-checkin-arrow{font-size:24px;color:#efc5ff}
+/* Primary dashboard check-in. A checked-in set is independent of request availability. */
+#dashboard .dj-venue-checkin-card{min-width:0;margin:0 0 15px}
+#dashboard .dj-venue-checkin-card .dj-venue-checkin-button{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start;gap:13px;width:100%;min-height:132px;margin:0;padding:17px 16px;border:1px solid #db9aff;border-radius:20px;color:#fff6ff;background:radial-gradient(ellipse at 100% 0%,#a942c53d,transparent 63%),linear-gradient(90deg,#381b4bfa,#24112beb 56%,#160c1ecc),url('/home-dj-booth.webp') center 24%/cover;box-shadow:inset 0 1px 0 #fff5,0 0 24px #b45cff32,0 9px 24px #08030990;text-align:left;cursor:pointer;overflow:hidden}
+#dashboard .dj-venue-checkin-card .dj-venue-checkin-button[data-state="live"]{border-color:#f09bff;background:radial-gradient(ellipse at 100% 0%,#a23ae048,transparent 64%),radial-gradient(ellipse at 0% 100%,#3acb6a19,transparent 65%),linear-gradient(90deg,#1b122efa,#170c20ed 54%,#24102dc9),url('/home-dj-booth.webp') center 24%/cover;box-shadow:inset 0 1px 0 #ffd8fc88,inset 0 0 17px #c44bf22a,0 0 18px #df45fc66,0 8px 24px #08060999}
+#dashboard .dj-venue-checkin-card .dj-venue-checkin-button:disabled{cursor:wait}
+#dashboard .dj-checkin-icon{display:grid;place-items:center;width:52px;height:52px;border:1px solid #e3abf9aa;border-radius:16px;background:linear-gradient(145deg,#8150a0,#37244b);box-shadow:inset 0 1px #fff4,0 0 14px #d082ff55;color:#fff}
+#dashboard .dj-checkin-icon svg{width:30px;height:30px;filter:drop-shadow(0 0 5px #f0a6fe88)}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-icon{border-color:#7ff6aa99;background:linear-gradient(145deg,#216f50,#194639);color:#b1ffd2;box-shadow:inset 0 1px #fff3,0 0 16px #4bff9a30}
+#dashboard .dj-checkin-pin-tick{display:none}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-pin-dot{display:none}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-pin-tick{display:block}
+#dashboard .dj-checkin-copy{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:6px}
+#dashboard .dj-checkin-copy [hidden]{display:none!important}
+#dashboard .dj-checkin-topline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%}
+#dashboard .dj-checkin-badge{display:inline-flex;align-items:center;gap:6px;color:#f1c8ff;font-size:10px;line-height:1.25;letter-spacing:.1em;font-weight:850}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-badge{color:#f4dcff}
+#dashboard .dj-checkin-live-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #79ff9f;border-radius:30px;padding:5px 8px;color:#d5ffe0;box-shadow:0 0 9px #59ff8c50,inset 0 0 8px #5eff9240;font-size:9px;letter-spacing:.025em;font-weight:850;line-height:1.2;white-space:nowrap;background:#0d341e}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-live-pill::before{content:"";width:9px;height:9px;flex:none;border-radius:50%;background:#75ffae;box-shadow:0 0 9px #75ffae;animation:dj-checkin-live-pulse 2s ease-in-out infinite}
+@keyframes dj-checkin-live-pulse{50%{box-shadow:0 0 0 4px #75ffae22,0 0 12px #75ffae}}
+#dashboard .dj-venue-checkin-button #djVenueCheckInHeadline{color:#fff;font-size:clamp(19px,4.7vw,25px);line-height:1.1;letter-spacing:-.035em;font-weight:900;overflow-wrap:anywhere;text-shadow:0 0 12px #b85ad755}
+#dashboard .dj-checkin-venue{font-size:clamp(19px,4.6vw,25px);line-height:1.15;font-weight:850;color:#efa4fc;overflow-wrap:anywhere}
+#dashboard .dj-venue-checkin-button small{color:#f0e0f8;font-size:13px;line-height:1.4;overflow-wrap:anywhere;font-weight:550}
+#dashboard .dj-venue-checkin-button[data-state="live"] #djVenueCheckInDetail{color:#f5e2fa}
+#dashboard .dj-venue-checkin-button[data-requests="open"] #djVenueCheckInDetail{color:#a5ffb7;font-weight:750}
+#dashboard .dj-venue-checkin-button #djVenueCheckInEnds{font-size:11px;font-weight:500;color:#c7dace}
+#dashboard .dj-checkin-cta{display:inline-flex;align-items:center;gap:8px;max-width:100%;margin-top:3px;padding:9px 12px;border-radius:10px;background:linear-gradient(180deg,#f8d9ff,#dca6f5);color:#2a143e;font-size:12px;line-height:1.25;font-weight:850;letter-spacing:.01em;box-shadow:inset 0 1px #fff8,0 3px 10px #c680f433;overflow-wrap:anywhere}
+#dashboard .dj-checkin-cta::after{content:"›";font-size:17px;line-height:.9}
+#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-cta{color:#e0ffec;background:#1a4538;border:1px solid #69c7978c;box-shadow:inset 0 1px #fff1}
+@media(min-width:960px){#dashboard .dj-venue-checkin-card{margin:0}}
+@media(max-width:350px){#dashboard .dj-venue-checkin-card .dj-venue-checkin-button{grid-template-columns:42px minmax(0,1fr);gap:9px;padding:14px 10px}#dashboard .dj-checkin-icon{width:42px;height:42px;border-radius:12px}#dashboard .dj-checkin-icon svg{width:24px;height:24px}}
+@media(prefers-reduced-motion:reduce){#dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-live-pill::before{animation:none}}
 #djVenueCheckInDialog{width:min(92vw,430px);max-height:86dvh;padding:22px;border:1px solid #d09eefd0;border-radius:23px;background:radial-gradient(ellipse at 100% 0%,#6e3e8c55,transparent 65%),linear-gradient(150deg,#2c1d3a,#140d1e);color:#fff4ff;box-shadow:0 20px 70px #000a}
 #djVenueCheckInDialog::backdrop{background:#08050bc9}
 #djVenueCheckInDialog h2{font-size:23px;letter-spacing:-.02em}
