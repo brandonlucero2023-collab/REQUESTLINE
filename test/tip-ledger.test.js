@@ -23,3 +23,30 @@ test('older manual tips appear in lifetime totals, not last 24 hours',()=>{
   assert.equal(tipSummary(state,'a',now).last24hCents,0);
   assert.equal(tipSummary(state,'z',now).totalCents,0);
 });
+test('duplicate confirmed and manual ledger entries are counted only once',()=>{
+  const now=Date.now();
+  const first={id:'stripe-1',djId:'a',requestId:'request-1',cents:500,created:now-3000};
+  const manual={id:'manual-1',djId:'a',cents:200,method:'venmo',created:now-4000};
+  const state={
+    confirmedTips:[first,{...first,cents:999,created:now-1000},
+      {id:'invalid',djId:'a',cents:-500,created:now-1000},
+      {id:'stripe-2',djId:'b',cents:999,created:now-1000}],
+    manualTips:[manual,{...manual,cents:888,created:now-1000}]
+  };
+  const summary=tipSummary(state,'a',now);
+  assert.equal(summary.totalCents,700);
+  assert.equal(summary.verifiedCents,500);
+  assert.equal(summary.manualCents,200);
+  assert.equal(summary.count,2);
+  assert.deepEqual(summary.recent.map(t=>t.id),['stripe-1','manual-1']);
+  assert.deepEqual(recentTipAlerts(state,'a'),[{id:'stripe-1',cents:500,created:now-3000}]);
+});
+test('a replay cannot make a previously recorded Stripe tip look newer',()=>{
+  const now=Date.now();
+  const old={id:'stripe-old',djId:'a',cents:500,created:now-90000000};
+  const state={confirmedTips:[old,{...old,created:now-1000}]};
+  const summary=tipSummary(state,'a',now);
+  assert.equal(summary.last24hCents,0);
+  assert.equal(summary.totalCents,500);
+  assert.deepEqual(recentTipAlerts(state,'a'),[]);
+});

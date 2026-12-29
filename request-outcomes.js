@@ -20,7 +20,10 @@ function acceptedMessage(kind) {
 }
 
 const quickReplies = {
-  'great-pick': '🔥 Great pick!',
+  'great-pick': '🔥 Great choice!',
+  'coming-soon': 'Coming up soon.',
+  'got-you': 'I got you!',
+  'send-another': 'Send another request.',
   'one-minute': '⏳ Give me a minute',
   'mic-soon': '🎤 On the mic soon!'
 };
@@ -50,3 +53,4 @@ function guestOutcome(request) {
 }
 
 module.exports = {appendReplyEvent, passReasons, acceptedMessage, guestOutcome, quickReplies, guestReactions, requestReplyLifetime};
+

@@ -1,6 +1,10 @@
 const videoLabel = /[\[(]?\b(?:official\s+(?:music\s+)?(?:video|audio)|(?:official\s+)?lyrics?\s+video|official\s+visualizer)\b[\])]?/i;
 
-function formatNowPlaying(track) {
+// Live Serato reports carry a heartbeat. Older/manual publishers keep legacy behavior.
+const SERATO_STALE_MS = 120000;
+
+function formatNowPlaying(track, now = Date.now()) {
+  if (track?.source === 'serato-live' && (!Number.isFinite(track.updated) || now - track.updated >= SERATO_STALE_MS)) return null;
   if (!track?.song) return track || null;
   const raw = String(track.song).trim();
   let artist = String(track.artist || '').trim();
@@ -30,3 +34,4 @@ function formatNowPlaying(track) {
 }
 
 module.exports = {formatNowPlaying};
+

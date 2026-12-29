@@ -1,0 +1,20 @@
+name: REQUESTDROP web release checks
+on:
+  pull_request:
+    paths: ['**.js', '**.cjs', '**.html', '**.css', 'package*.json', 'test/**', '.github/workflows/web-release-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high --omit=dev
