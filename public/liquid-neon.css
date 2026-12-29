@@ -1,0 +1,362 @@
+/*
+ * REQUESTDROP / LIQUID NEON
+ * Final, shared visual layer. The layout, IDs, state visibility, QR artwork,
+ * payment-brand marks and interaction logic remain owned by existing pages.
+ * Reference: violet / magenta illuminated edges, laser-lime live signals,
+ * dark obsidian glass, crisp white lettering.
+ */
+:root[data-theme="liquid-neon"] {
+  color-scheme: dark;
+  --ln-black: #050309;
+  --ln-glass: #160d24;
+  --ln-white: #fff8ff;
+  --ln-muted: #cbbdd8;
+  --ln-purple: #a64dff;
+  --ln-pink: #ff45e8;
+  --ln-lime: #98ff48;
+  --ln-line: #8750c5;
+  --ln-panel: linear-gradient(150deg, #24113c 0%, #100a1b 38%, #0b0711 70%, #1c0b2b 100%);
+  --ln-shine: linear-gradient(125deg, #fff1, transparent 45%, #f33bdf12 100%);
+  --ln-edge: linear-gradient(115deg, #bd75ff 0%, #8641f4 28%, #fc4de9 58%, #8d48f0 100%);
+  --ln-shadow: inset 0 1px 0 #fff3, inset 0 0 22px #b04aff13, 0 10px 28px #0008, 0 0 18px #ad33ff33;
+  --ln-action: linear-gradient(115deg, #c7a0ff, #f4a2ff 56%, #ff79dc);
+  --ln-active: #112314;
+  --ink: #050309;
+  --silver: var(--ln-white);
+  --muted: var(--ln-muted);
+  --neon: #efabff;
+  --edge: var(--ln-line);
+  --purple: #f5adff;
+  --bg: var(--ln-black);
+  --panel: var(--ln-glass);
+  --border: var(--ln-line);
+}
+html[data-theme="liquid-neon"] body,
+html[data-theme="liquid-neon"] body.home.signed-in-dj {
+  color: var(--ln-white);
+  background:
+    radial-gradient(ellipse at 5% 0%, #5916a855, transparent 44%),
+    radial-gradient(ellipse at 100% 25%, #bf18a231, transparent 40%),
+    radial-gradient(ellipse at 10% 80%, #44148a35, transparent 54%),
+    linear-gradient(155deg, #090410, #050309 52%, #0b0613);
+  background-repeat: no-repeat;
+  accent-color: var(--ln-lime);
+}
+html[data-theme="liquid-neon"] body :is(h1, h2, h3, h4) { color: var(--ln-white); }
+html[data-theme="liquid-neon"] body :where(p, .small, .muted, .help, label) { color: var(--ln-muted); }
+html[data-theme="liquid-neon"] body :where(a, .link, .eyebrow) { color: #f1b5ff; }
+html[data-theme="liquid-neon"] body :is(.eyebrow, .rd-brand-meta) { letter-spacing: .12em; }
+html[data-theme="liquid-neon"] body :is(.accent, h1 .accent, .home-slide h2 .accent) {
+  color: #ff9eee;
+  background: linear-gradient(105deg, #e5c2ff 8%, #ed83ff 45%, #ff52dc);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 12px #d344ff44);
+}
+
+/* A consistent glass surface with brightly traced edges; photos retain their
+   native colors and remain behind the hero's existing contrast scrim. */
+html[data-theme="liquid-neon"] body :is(.panel, .guest-tools, .home-business-card, .home-benefits, .home-plans a, .dj-connect-card, .dj-phone-alerts, .rd-brand-nav, .profile-venue-roster, .desktop-dj-bar, .desktop-dj-tabs, .dj-mobile-nav, .dj-dashboard-analytics, .home-account-actions a, .venue-guide) {
+  background-image: var(--ln-shine), var(--ln-panel);
+  border-color: #a65ee9;
+  box-shadow: var(--ln-shadow);
+}
+html[data-theme="liquid-neon"] body .home-menu-header,
+html[data-theme="liquid-neon"] body .rd-brand-header {
+  border-color: #b759e76b;
+  filter: drop-shadow(0 2px 12px #a12fff28);
+}
+html[data-theme="liquid-neon"] body :is(.home-menu-trigger, .rd-brand-nav a, .home-account-actions a) {
+  color: var(--ln-white);
+  background: linear-gradient(145deg, #281443, #110a1e);
+  border: 1px solid #a75bf0;
+  box-shadow: inset 0 1px #fff2, 0 0 13px #aa32fc2e;
+}
+html[data-theme="liquid-neon"] body .rd-brand-nav {
+  background: transparent; border-color: transparent; box-shadow: none;
+}
+html[data-theme="liquid-neon"] body .home-menu-header .rd-brand-image,
+html[data-theme="liquid-neon"] body .rd-brand-header .rd-brand-image {
+  filter: drop-shadow(0 0 13px #c230ff27);
+}
+html[data-theme="liquid-neon"] body .stage.guest-home-hero,
+html[data-theme="liquid-neon"] body .home-scan-card {
+  border-color: #cf67ff;
+  box-shadow: inset 0 1px 0 #ffbefd88, inset 0 0 30px #a23dff42, 0 0 8px #f74cd566, 0 0 34px #a23bff45, 0 14px 30px #0008;
+}
+html[data-theme="liquid-neon"] body .home-scan-card {
+  /* Preserve the existing background photograph. */
+  background-color: #100a1c;
+}
+html[data-theme="liquid-neon"] body .home-slide-dots button[aria-current="true"]::after {
+  background: var(--ln-lime); box-shadow: 0 0 10px #98ff48a6;
+}
+html[data-theme="liquid-neon"] body .home-account-actions .home-create-account {
+  background: var(--ln-action);
+  color: #180823;
+  border-color: #ffb8f7;
+  box-shadow: inset 0 1px #fff8, 0 0 14px #d53dff50;
+}
+html[data-theme="liquid-neon"] body :is(.dj-auth-visual, .dj-auth-card.panel) {
+  border-color: #c56aff;
+  box-shadow: var(--ln-shadow);
+}
+html[data-theme="liquid-neon"] body :is(.home-benefits, .home-business-card, .guest-tools) h2 {
+  color: #fff; letter-spacing: -.025em;
+}
+html[data-theme="liquid-neon"] body .home-business-card .home-business-search { color: #efadff; }
+html[data-theme="liquid-neon"] body.home main:has(> .home-landing > #landingStage:not([hidden])),
+html[data-theme="liquid-neon"] body.home main:has(> #auth:not(.hidden)) {
+  border-color: #9249d6;
+  background-image: radial-gradient(ellipse at 0 0, #38115c44, transparent 44%), linear-gradient(145deg, #0e0818, #070409);
+  box-shadow: 0 0 34px #8328d626;
+}
+
+/* Shared controls. Keep utility links, remove buttons, brand logos and QR
+   scanner controls in their existing roles. No global button geometry reset. */
+html[data-theme="liquid-neon"] body :is(.btn, .tabs button, .guest-tool-tabs button, .venue-action, .home-business-card a:not(.home-business-search), .dj-connect-actions button, .dj-connect-actions a, .dj-schedule-category, .rl-install-shortcut, .payment-buttons a, .secondary) {
+  color: var(--ln-white);
+  background-image: linear-gradient(150deg, #33204c, #150c24 72%);
+  border-color: #9d58d8;
+  box-shadow: inset 0 1px #ffffff24, 0 3px 12px #0005;
+}
+html[data-theme="liquid-neon"] body :is(.primary, .tip-button, .home-request-action, .home-scan-action, .cta, .venue-qr-primary, .guest-support-action, .dj-connect-preview, .rl-install-done, .dj-tour-next),
+html[data-theme="liquid-neon"] body #guest :is(#sendSong, #sendBirthday, .guest-tip-after-request),
+html[data-theme="liquid-neon"] body #auth #authButton {
+  color: #180823 !important;
+  background: var(--ln-action) !important;
+  border-color: #ffb8f7 !important;
+  box-shadow: inset 0 1px #fff9, inset 0 -2px #a04bdc35, 0 0 16px #d53dff55 !important;
+  font-weight: 800;
+}
+html[data-theme="liquid-neon"] body :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select) {
+  color: var(--ln-white);
+  background-color: #0d0816;
+  border-color: #8751bb;
+  box-shadow: inset 0 1px 6px #0005;
+}
+html[data-theme="liquid-neon"] body :is(input, textarea)::placeholder { color: #b3a0c7; }
+html[data-theme="liquid-neon"] body :is(input, textarea, select):focus-visible {
+  border-color: var(--ln-lime);
+  box-shadow: 0 0 0 3px #98ff4825;
+}
+html[data-theme="liquid-neon"] body :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ln-lime);
+  outline-offset: 3px;
+}
+html[data-theme="liquid-neon"] body :is(.tabs button.active, .guest-tool-tabs button.active, .guest-tool-tabs button[aria-selected="true"], .guest-tool-tabs button[aria-pressed="true"], .venue-switcher button[aria-pressed="true"], .rd-brand-nav a[aria-current="page"], .dj-mobile-tools button[aria-pressed="true"], .dj-mobile-nav button[aria-pressed="true"], .desktop-dj-tabs button[aria-pressed="true"], .dj-schedule-filters button[aria-pressed="true"]) {
+  color: var(--ln-lime) !important;
+  background: linear-gradient(140deg, #182a22, #0e1615) !important;
+  border-color: var(--ln-lime) !important;
+  box-shadow: inset 0 1px #98ff4833, 0 0 14px #98ff4833 !important;
+}
+html[data-theme="liquid-neon"] body :is(.dj-mobile-nav, .desktop-dj-tabs, .dj-mobile-tools) button[aria-pressed="true"] [aria-hidden] {
+  color: var(--ln-lime);
+}
+html[data-theme="liquid-neon"] body :is(button, a)[aria-disabled="true"],
+html[data-theme="liquid-neon"] body button:disabled {
+  opacity: .55; cursor: not-allowed; box-shadow: none !important;
+}
+
+html[data-theme="liquid-neon"] body #homeMenu.rd-nav-drawer,
+html[data-theme="liquid-neon"] body :is(.guest-tip-dialog, .request-dialog, #rlInstallDialog) {
+  color: var(--ln-white);
+  background: radial-gradient(ellipse at 100% 0%, #8528b03c, transparent 52%), var(--ln-panel);
+  border-color: #c56eff;
+  box-shadow: inset 0 1px #ffffff36, 0 0 36px #b033fa52, 0 20px 60px #000c;
+}
+html[data-theme="liquid-neon"] body #homeMenu :is(.rd-nav-group, .rd-nav-feature) { border-color: #9854d0; }
+html[data-theme="liquid-neon"] body #homeMenu .rd-nav-feature {
+  background: linear-gradient(130deg, #3e1a5c, #1e1031);
+  box-shadow: inset 0 1px #fff3, 0 0 14px #c345ef29;
+}
+html[data-theme="liquid-neon"] body #homeMenu .rd-nav-icon { color: #f2b5ff; }
+html[data-theme="liquid-neon"] body dialog::backdrop { background: #050309c9; }
+
+/* Guest profile / requests: preserve compact profile layout, original QR,
+   request button sizes, QR quiet zones and photo colors. */
+html[data-theme="liquid-neon"] body #guest {
+  --rd-glass: #170d28;
+  --rd-line: #ab65f3;
+  --rd-text: var(--ln-white);
+  --rd-muted: var(--ln-muted);
+  --rd-highlight: #ffb0f7;
+}
+html[data-theme="liquid-neon"] body #guest :is(.guest-profile-card, #guestNow, .guest-support-card, .guest-request-tabs, .guest-request-panel, #guestRequestReplies, .public-schedule, .profile-venue-roster) {
+  background-image: var(--ln-shine), var(--ln-panel);
+  border-color: #a75de8;
+  box-shadow: var(--ln-shadow);
+}
+html[data-theme="liquid-neon"] body #guest .guest-profile-card {
+  border-color: #df71ff;
+  box-shadow: inset 0 1px #ffbfff66, inset 0 0 25px #bf2eff1a, 0 0 22px #b943ff4a, 0 10px 30px #0008;
+}
+html[data-theme="liquid-neon"] body #guest :is(.guest-profile-photo, .guest-contact-tile, .guest-save-contact, .guest-favorite-toggle, .guest-quick-tip, .rd-owner-edit) {
+  border-color: #ad65ed;
+  box-shadow: 0 0 13px #b546ed30;
+}
+html[data-theme="liquid-neon"] body #guest :is(#songChoice, #birthdayChoice, #bookingChoice) {
+  background: linear-gradient(150deg, #48207b, #1c0c30 76%) !important;
+  color: #fff8ff !important;
+  border-color: #c36dff !important;
+  box-shadow: inset 0 1px #ffceff50, 0 0 12px #bd3ffc30 !important;
+}
+html[data-theme="liquid-neon"] body #guest #birthdayChoice {
+  background: linear-gradient(150deg, #64215b, #2c0b32 76%) !important;
+  border-color: #ff76de !important;
+}
+html[data-theme="liquid-neon"] body #guest :is(#songChoice, #birthdayChoice, #bookingChoice)[aria-expanded="true"] {
+  background: linear-gradient(150deg, #273c1d, #0b1811) !important;
+  border-color: var(--ln-lime) !important;
+  color: var(--ln-lime) !important;
+}
+html[data-theme="liquid-neon"] body :is(.dj-qr-hero, .guest-profile-qr) {
+  border-color: #c06aff;
+  box-shadow: inset 0 0 24px #a42dff35, 0 0 18px #ae45f843;
+}
+html[data-theme="liquid-neon"] body .guest-contact-tile { background-image: linear-gradient(135deg, #2b183e, #100a1a); }
+
+/* DJ workspace: matching queue, schedule, setup and payment panels. Keep
+   confirmed live vs. paused, warning, pending and failure states distinct. */
+html[data-theme="liquid-neon"] body #dashboard :is(.dj-workspace-queue, .dj-overview-card, .rl-tip-summary, .rl-payments-overview, .dj-schedule, .tonight-panel, .dj-schedule-hub, #rlPaymentLinksCard) {
+  background-image: var(--ln-shine), var(--ln-panel);
+  border-color: #ae61ee;
+  box-shadow: var(--ln-shadow);
+}
+html[data-theme="liquid-neon"] body #dashboard #rlSettingsList details.rl-settings-row {
+  background: var(--ln-panel) !important;
+  border-color: #9a58d8 !important;
+  box-shadow: inset 0 1px #fff2, 0 0 12px #ad33ff27 !important;
+}
+html[data-theme="liquid-neon"] body #dashboard #rlSettingsList details.rl-settings-row[open] {
+  border-color: #e98eff !important;
+}
+html[data-theme="liquid-neon"] body #dashboard :is(.rl-settings-icon, .dj-overview-icon, .dj-connect-lock, .rd-payment-icon) {
+  border-color: #bd77f7;
+  box-shadow: 0 0 13px #c74cff38;
+}
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-card .dj-venue-checkin-button {
+  border: 2px solid transparent;
+  background:
+    radial-gradient(ellipse at 100% 0%, #51148962, transparent 66%),
+    linear-gradient(120deg, #190d2a 0%, #0b0716 65%, #2a103a) padding-box,
+    var(--ln-edge) border-box;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
+  box-shadow: inset 0 1px #ffdbff88, inset 0 0 18px #a437ff66, 0 0 9px #d64dff99, 0 0 28px #bd26ff70;
+}
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-card .dj-venue-checkin-button[data-state="live"] {
+  background:
+    linear-gradient(90deg, #120a22f2, #13071ee0 55%, #340a42a6) padding-box,
+    url('/home-dj-booth.webp') center 45% / cover padding-box,
+    var(--ln-edge) border-box;
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
+}
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-icon {
+  color: var(--ln-lime);
+  border-color: var(--ln-lime);
+  background: linear-gradient(150deg, #1c3d19, #0a2013);
+  box-shadow: inset 0 0 13px #98ff4855, 0 0 18px #98ff4855;
+}
+html[data-theme="liquid-neon"] body #dashboard :is(.dj-checkin-live-pill, .dj-venue-checkin-button[data-state="live"] .dj-checkin-live-pill) {
+  color: var(--ln-lime);
+  border-color: var(--ln-lime);
+  background: #0b2010;
+  box-shadow: inset 0 0 9px #98ff4838, 0 0 13px #98ff4866;
+}
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-live-pill::before {
+  background: var(--ln-lime);
+  box-shadow: 0 0 9px var(--ln-lime);
+}
+html[data-theme="liquid-neon"] body :is(.dj-request-alert, #guestRequestAlert, #djTipAlert, #djRequestAlert, #djGuestReplyAlert) {
+  color: var(--ln-white);
+  background: linear-gradient(130deg, #3a1659, #120b21) !important;
+  border-color: #e16fff !important;
+  box-shadow: 0 10px 30px #000b, 0 0 20px #b83bff66 !important;
+}
+html[data-theme="liquid-neon"] body :is(#saveToast, .rl-setup-confirm, .request-reply-badge[data-status="accepted"], .dj-overview-status[data-state="accepted"], .dj-overview-status[data-state="played"]) {
+  border-color: #85e84c;
+  color: #bfff90;
+  background: linear-gradient(135deg, #1d341c, #0c1e14);
+  box-shadow: inset 0 1px #b5ff8825, 0 0 14px #98ff482a;
+}
+html[data-theme="liquid-neon"] body :is(.rl-setup-check, .live, .rd-dj-state[data-open="true"]) { color: var(--ln-lime); }
+/* Live badges keep their existing status logic. */
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-requests="open"] #djVenueCheckInDetail { color: var(--ln-lime); }
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-state="live"] #djVenueCheckInHeadline {
+  background: linear-gradient(115deg, #fff 20%, #ffc4f7 60%, #ff64e6);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-state="live"] .dj-checkin-cta {
+  color: var(--ln-lime); border-color: #98ff48a0; background: #162b15;
+}
+html[data-theme="liquid-neon"] body #guest #guestAvailabilityBadge[data-status="online"] {
+  border-color: #98ff4880; background: #112510; color: var(--ln-lime);
+  box-shadow: 0 0 9px #98ff4830;
+}
+html[data-theme="liquid-neon"] body #guest #guestAvailabilityBadge[data-status="live"] {
+  border-color: #c689ffa0; background: #2a153e; color: #efbcff;
+}
+html[data-theme="liquid-neon"] body #guest #guestAvailabilityBadge[data-status="offline"] {
+  border-color: #8b859680; background: #1c1922; color: #c8c1d0;
+}
+
+/* Standalone public and staff pages, including those without violet.css. */
+html[data-theme="liquid-neon"][data-rd-page="business-card"] { --ink: var(--ln-white); }
+html[data-theme="liquid-neon"][data-rd-page="business-card"] body :is(button, .button):not(.secondary):not(.text-button),
+html[data-theme="liquid-neon"][data-rd-page="companion"] body button,
+html[data-theme="liquid-neon"][data-rd-page="admin"] body button {
+  color: #180823;
+  background: var(--ln-action);
+  border: 1px solid #f6a6f6;
+  border-radius: 12px;
+  box-shadow: inset 0 1px #fff9, 0 0 14px #cb45ff42;
+}
+html[data-theme="liquid-neon"][data-rd-page="business-card"] body :is(.photo-editor, .initial, .code),
+html[data-theme="liquid-neon"][data-rd-page="admin"] body section,
+html[data-theme="liquid-neon"][data-rd-page="companion"] body section,
+html[data-theme="liquid-neon"][data-rd-page="plans"] body article,
+html[data-theme="liquid-neon"] body.venue-page .venue-card {
+  background-image: var(--ln-shine), var(--ln-panel);
+  border-color: #ad63ed;
+  box-shadow: var(--ln-shadow);
+}
+html[data-theme="liquid-neon"][data-rd-page="plans"] body article.featured {
+  border-color: #ff74e0;
+  box-shadow: inset 0 1px #ffcefd6b, 0 0 22px #f632ba45;
+}
+html[data-theme="liquid-neon"] body.venue-page :is(#guestDJDirectory, .venue-card, .venue-guide, .venue-roster, .venue-browse-rows) { border-color: #a95de3; }
+html[data-theme="liquid-neon"] body.venue-page :is(.venue-card, #guestDJDirectory) { background-image: var(--ln-shine), var(--ln-panel); box-shadow: var(--ln-shadow); }
+html[data-theme="liquid-neon"] body.venue-page .venue-switcher button.active {
+  color: var(--ln-lime); border-color: var(--ln-lime); background: #162819;
+}
+
+/* Only non-motion-critical surface transitions. No blinking or layout shifts. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="liquid-neon"] body :is(.btn, .primary, .home-request-action, .home-scan-action, .venue-action, .rd-brand-nav a, .dj-venue-checkin-button, .guest-contact-tile) {
+    transition: box-shadow .18s ease, border-color .18s ease, filter .18s ease;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="liquid-neon"] body :is(.btn, .primary, .home-request-action, .home-scan-action, .venue-action, .rd-brand-nav a, .guest-contact-tile):not(:disabled):hover {
+    border-color: #ffb1f5; filter: brightness(1.12); 
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="liquid-neon"] body :is(.btn, .primary, .home-request-action, .home-scan-action, .venue-action, .guest-contact-tile, .dj-venue-checkin-button) { transition: none !important; }
+}
+@media (max-width: 480px) {
+  html[data-theme="liquid-neon"] body :is(.panel, .guest-tools, .home-business-card, .home-benefits, .dj-overview-card) { box-shadow: inset 0 1px #fff2, 0 6px 20px #0007, 0 0 13px #a23bff2b; }
+  html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-card .dj-venue-checkin-button { box-shadow: inset 0 0 17px #a437ff55, 0 0 9px #d64dff66, 0 0 19px #bd26ff55; }
+}
+
+@media (forced-colors: active) {
+  html[data-theme="liquid-neon"] body :is(.accent, h1 .accent, .home-slide h2 .accent),
+  html[data-theme="liquid-neon"] body #dashboard .dj-venue-checkin-button[data-state="live"] #djVenueCheckInHeadline {
+    background: none; -webkit-text-fill-color: currentColor; filter: none;
+  }
+}

@@ -691,6 +691,7 @@ const brandAssets = {
   '/requestdrop-desktop.css': 'text/css; charset=utf-8',
   '/requestdrop-brand.css': 'text/css; charset=utf-8',
   '/guest-experience.css': 'text/css; charset=utf-8',
+  '/liquid-neon.css': 'text/css; charset=utf-8',
   '/benefits-dj-requests.webp': 'image/webp',
   '/benefits-dj-profile.webp': 'image/webp',
   '/benefits-guest-requests.webp': 'image/webp',

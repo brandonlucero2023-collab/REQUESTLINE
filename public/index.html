@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>
+<!doctype html><html lang="en" data-theme="liquid-neon" data-rd-page="index"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script>
 (function(){
   var key='rd_site_layout';
   var params=new URLSearchParams(location.search);
@@ -487,7 +487,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #tipsSaveStatus[data-state="saved"],#zelleStatus[data-state="saved"]{background:linear-gradient(120deg,#193c2b,#153125);border-color:#55aa7a;color:#c9ffdb;font-weight:700}
 #tipsSaveStatus[data-state="error"],#zelleStatus[data-state="error"]{background:#361b2b;border-color:#c06d95;color:#ffd4e5}
 #tipsSaveStatus[hidden],#zelleStatus[hidden]{display:none!important}
-</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=venue-live-v4"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
+</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=venue-live-v4"><link rel="stylesheet" href="/liquid-neon.css?v=liquid-neon-v1"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
   <a href="/?view=account">SIGN IN</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu rd-nav-drawer" aria-labelledby="homeMenuTitle">
@@ -2752,10 +2752,12 @@ function renderDJAvailability(dj) {
   for(const button of document.querySelectorAll('[data-dj-status]')){
     const active=button.dataset.djStatus===status;
     button.setAttribute('aria-pressed',String(active));
-    button.style.setProperty('background',active?'linear-gradient(135deg,#7840aa,#492664)':'#23162e','important');
-    button.style.setProperty('border-color',active?'#e0aaff':'#64437e','important');
-    button.style.setProperty('box-shadow',active?'0 0 0 1px #c084fc, 0 0 12px #a855f755':'none','important');
-    button.style.setProperty('color',active?'#fff':'#cdb5df','important');
+    // Presentation only: distinguish open requests, performing/paused, and offline.
+    const tone = status==='online' ? {surface:'linear-gradient(135deg,#263c22,#102016)',edge:'#98ff48',text:'#baff8b',glow:'#98ff4845'} : status==='live' ? {surface:'linear-gradient(135deg,#4b175b,#1a0d29)',edge:'#ff81e7',text:'#ffe1fa',glow:'#ff45e840'} : {surface:'#211c29',edge:'#a49aae',text:'#e0d9e8',glow:'#a49aae25'};
+    button.style.setProperty('background',active?tone.surface:'#1c112b','important');
+    button.style.setProperty('border-color',active?tone.edge:'#8e53c2','important');
+    button.style.setProperty('box-shadow',active?'0 0 0 1px '+tone.edge+', 0 0 12px '+tone.glow:'none','important');
+    button.style.setProperty('color',active?tone.text:'#cbbdd8','important');
     button.style.opacity='1';
     let check=button.querySelector('.dj-status-selected');
     if(!check){check=document.createElement('span');check.className='dj-status-selected';check.setAttribute('aria-hidden','true');check.textContent='✓';check.style.cssText='position:absolute;right:5px;top:3px;font-size:11px;color:#fff;line-height:1';button.style.position='relative';button.append(check);}
@@ -2780,7 +2782,8 @@ function renderGuestAvailability(dj){
   const open=dj.requestsOpen;
   const badge=$('guestAvailabilityBadge');
   badge.textContent={online:'● Accepting Requests',live:'♫ DJing Live',offline:'● Offline'}[status];
-  badge.style.color={online:'#86efac',live:'#d8b4fe',offline:'#aaa'}[status];
+  badge.dataset.status=status;
+  badge.style.color={online:'#98ff48',live:'#efbcff',offline:'#c8c1d0'}[status];
   const notice=$('guestAvailabilityNotice');
   notice.hidden=open;
   notice.style.display=open?'none':'block';
