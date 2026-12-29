@@ -1,19 +1,26 @@
 /* REQUESTDROP — mobile-first guest experience. Scope visual changes to guest pages and the new check-in flow. */
 #guest{--rd-glass:#1b1225;--rd-line:#8f62ab70;--rd-text:#faf2ff;--rd-muted:#ceb8dc;--rd-highlight:#f0cbff;--rd-shadow:0 8px 24px #05030866;color:var(--rd-text)}
-#guest .guest-profile-card{margin:10px 0 16px;border:1px solid #bc87e456;border-radius:24px;background:radial-gradient(ellipse at 10% 0%,#3e25514d,transparent 38%),linear-gradient(150deg,#201529,#100b18 80%);box-shadow:0 14px 34px #03020584,inset 0 1px #fff1}
-#guest .guest-profile-body{padding:clamp(14px,4vw,24px)}
-#guest .guest-profile-card .guest-profile-identity{gap:12px}
-#guest .guest-profile-card .guest-profile-photo{max-height:clamp(150px,49vw,240px);border-radius:19px;border-color:#c598e8a8;box-shadow:0 6px 26px #08040c9c,0 0 18px #c070e839}
+#guest .guest-profile-card{margin:4px 0 14px;border:1px solid #bc87e456;border-radius:24px;background:radial-gradient(ellipse at 10% 0%,#3e25514d,transparent 38%),linear-gradient(150deg,#201529,#100b18 80%);box-shadow:0 14px 34px #03020584,inset 0 1px #fff1}
+#guest .guest-profile-body{padding:clamp(12px,3.5vw,20px)}
+#guest .guest-profile-card .guest-profile-identity{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:12px}
+#guest .guest-profile-card .guest-profile-identity:has(>.guest-photo-frame:not([hidden])){grid-template-columns:minmax(0,min(37%,150px)) minmax(0,1fr)}
+#guest .guest-profile-card .guest-photo-frame{align-self:center;width:100%;max-width:100%;min-width:0;aspect-ratio:1}
+#guest .guest-profile-card .guest-photo-frame.is-empty{width:100%}
+#guest .guest-profile-card .guest-profile-name{width:100%;min-width:0;overflow-wrap:anywhere}
+#guest .guest-profile-card .guest-photo-status:not([hidden]){margin:6px 0 0}
+#guest .guest-profile-card .guest-photo-edit{right:1px;bottom:1px}
+#guest .guest-profile-card .guest-photo-frame.is-empty .guest-photo-edit{right:50%;bottom:50%}
+#guest .guest-profile-card .guest-profile-photo{width:100%;height:100%;max-height:none;aspect-ratio:1;object-fit:contain;border-radius:16px;border-color:#c598e8a8;box-shadow:0 6px 26px #08040c9c,0 0 18px #c070e839}
 #guest .guest-profile-card .guest-profile-name .eyebrow{font-size:10px;letter-spacing:1.6px;color:#e4aefe}
-#guest .guest-profile-card #guestTitle{margin:4px 0 5px;color:#fff7ff;font-weight:800;letter-spacing:-.035em;line-height:1.12}
-#guest .guest-real-name{font-weight:600;font-size:15px;color:#f1e2fa}
-#guest .guest-artist-title,#guest .guest-profile-card .guest-headline{font-size:13px;margin:3px 0;color:var(--rd-muted)}
-#guest #guestAvailabilityBadge{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid #a8f7c53b;background:#142c2466;font-size:12px!important;margin:8px 0!important}
+#guest .guest-profile-card #guestTitle{margin:3px 0 4px;font-size:clamp(20px,6.3vw,31px);color:#fff7ff;font-weight:800;letter-spacing:-.035em;line-height:1.12}
+#guest .guest-real-name{font-weight:600;font-size:clamp(12px,3.8vw,15px);margin:2px 0;color:#f1e2fa}
+#guest .guest-artist-title,#guest .guest-profile-card .guest-headline{font-size:clamp(11px,3.3vw,13px);margin:2px 0;color:var(--rd-muted)}
+#guest #guestAvailabilityBadge{display:inline-flex;align-items:center;padding:5px 8px;max-width:100%;white-space:normal;line-height:1.25;border-radius:999px;border:1px solid #a8f7c53b;background:#142c2466;font-size:clamp(10px,3vw,12px)!important;margin:6px 0 0!important}
 #guest #guestAvailabilityBadge:empty{display:none}
-#guest .guest-profile-actions{gap:7px;margin:8px 0 10px}
+#guest .guest-profile-actions{gap:7px;margin:12px 0 8px}
 #guest .guest-profile-actions button{min-height:44px;border-radius:13px;padding:9px 10px}
 #guest #guestFollowNote,#guest #guestFavoriteShortcut{font-size:12px;line-height:1.5}
-#guest #guestProfileVenueRoster{margin:14px 0 10px;border-radius:16px}
+#guest #guestProfileVenueRoster{margin:10px 0 10px;border-radius:16px}
 #guest #guestNow{margin:10px 0 14px;padding:10px;gap:10px;border:1px solid #ad7bca69;border-radius:16px;background:linear-gradient(115deg,#32213e,#171020 76%);box-shadow:inset 0 1px #fff1}
 #guest #guestNow .track-tile{width:48px;max-width:100%;border-radius:12px;box-shadow:0 3px 12px #ba69eb30}
 #guest #guestNow .track-label{font-size:10px;letter-spacing:.075em;color:#ddb9ef}
