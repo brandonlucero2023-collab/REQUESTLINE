@@ -123,3 +123,16 @@
 #dashboard :is(button.primary,.panel button.btn,.panel .actions button):disabled{opacity:.55;cursor:default}
 #dashboard :is([id$="SaveStatus"],#zelleStatus,#contactSaveStatus,#settingsSaveStatus):not([hidden]):not(:empty){padding:10px 12px;border:1px solid #bc8bdd69;border-radius:11px;background:#261b32;color:#f3dafa;line-height:1.4;font-size:13px}
 #saveToast:not([hidden]){border:1px solid #d4a4efd0;border-radius:16px;background:linear-gradient(140deg,#38254b,#20162d);box-shadow:0 8px 30px #0009,inset 0 1px #fff2;color:#fff;min-height:48px;max-width:calc(100vw - 24px)}
+
+/* Shared liquid-neon picker: direct selection, secondary custom/private path. */
+.rd-venue-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.rd-venue-filter input,.rd-venue-filter select{box-sizing:border-box;width:100%;min-height:46px;border:1px solid #b985e8aa!important;border-radius:13px;background:linear-gradient(145deg,#21132f,#100d1e)!important;color:#fff6ff!important;font-size:16px!important;box-shadow:inset 0 1px #d7a3ff22;padding:10px 12px}
+.rd-venue-results{display:grid;gap:7px;max-height:min(36dvh,260px);overflow:auto;overscroll-behavior:contain;padding:2px;margin:5px 0 12px}
+.rd-venue-option{display:flex;flex-direction:column;gap:4px;text-align:left;align-items:flex-start;min-height:56px;width:100%;padding:11px 13px;border-radius:12px;border:1px solid #a768dc80;background:linear-gradient(145deg,#3c1e52,#1c122a);color:#fff;cursor:pointer;box-shadow:inset 0 1px #fff1}
+.rd-venue-option strong{font-size:15px;line-height:1.25;overflow-wrap:anywhere}.rd-venue-option small{font-size:12px;line-height:1.35;color:#e4cbf0;overflow-wrap:anywhere}
+.rd-venue-option.selected{border-color:#8cffaa;box-shadow:0 0 12px #53ff8b3b,inset 0 1px #baffba44;background:linear-gradient(145deg,#193a30,#1d2430)}
+.rd-venue-option:focus-visible,.rd-venue-other summary:focus-visible{outline:2px solid #ff90f8;outline-offset:2px}
+.rd-venue-status{font-size:12px;color:#ddc6ee;margin:8px 0 0}.rd-venue-selected{color:#aaffc3!important;font-weight:700;font-size:13px;margin:5px 0 11px}.rd-venue-selected:empty{display:none}
+.rd-venue-other{margin-top:12px;padding:11px 0;border-top:1px solid #c483ff42;font-size:13px;color:#e8c6fa}.rd-venue-other summary{cursor:pointer;font-weight:650;padding:5px 0}.rd-venue-other button,.rd-venue-other a{display:block;margin-top:7px;min-height:40px}.rd-venue-other p{font-size:12px;line-height:1.4;color:#c5b3d5}
+@media(min-width:680px){.tonight-panel .rd-venue-filter{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+#djVenueCheckInDialog [hidden],.tonight-panel [hidden]{display:none!important}

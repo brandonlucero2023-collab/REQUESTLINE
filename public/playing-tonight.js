@@ -6,7 +6,94 @@
   const list = $('tonightSets');
   const localTimes = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
   let options = [];
-  let directory;
+  let directory = [];
+  let roster = [];
+  let directoryOwner;
+  let directoryLoad;
+  // Search the registered roster and the existing California directory; no new paid lookup.
+  function normalizeVenue(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function venueDistance(a,b) {
+    let row = Array.from({length:b.length+1},(_,i)=>i);
+    for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}
+    return row[b.length];
+  }
+  function venueRank(venue, query) {
+    const q=normalizeVenue(query), name=normalizeVenue(venue.name);
+    if(!q) return 10;
+    if(q===name)return 0;
+    if(name.startsWith(q))return 1;
+    if(name.includes(q))return 2;
+    const nameWords=normalizeVenue([venue.name,venue.aliases].filter(Boolean).join(' ')).split(' ');
+    const words=q.split(' ');
+    const other=normalizeVenue([venue.address,venue.category].join(' ')).split(' ');
+    const match=(word, token)=>token.startsWith(word)||(word.length>=4&&token.length>=4&&venueDistance(word,token)<=1);
+    if(words.every(word=>nameWords.some(token=>match(word,token))))return 3;
+    if(words.every(word=>[...nameWords,...other].some(token=>match(word,token))))return 5;
+    return Infinity;
+  }
+  function inCategory(venue, category) {
+    const label=normalizeVenue(venue.category);
+    if(category==='nightlife')return /bar|club|lounge|cocktail|pub|tavern/.test(label)||[40,42,48,61].some(n=>venue.abcTypes?.includes(n));
+    if(category==='entertainment')return /entertainment|event|concert|theat|music/.test(label)||!!venue.sfPermits?.length||venue.abcTypes?.includes(90);
+    return true;
+  }
+  function sortedVenues(items, query, category='all') {
+    const myIds=new Set(roster.map(v=>v.id));
+    return [...new Map(items.filter(v=>v?.id&&v.name).map(v=>[v.id,v])).values()]
+      .filter(v=>inCategory(v,category)).map(v=>({v,rank:venueRank(v,query)}))
+      .filter(x=>Number.isFinite(x.rank)).sort((a,b)=>a.rank-b.rank||Number(myIds.has(b.v.id))-Number(myIds.has(a.v.id))||a.v.name.localeCompare(b.v.name)).map(x=>x.v);
+  }
+  async function loadDirectory() {
+    const owner=currentOwner();
+    if(directoryLoad&&directoryOwner===owner)return directoryLoad;
+    directoryOwner=owner;directory=[];roster=[];
+    directoryLoad=Promise.allSettled([api('/api/venues'),api('/api/venues/my-roster')]).then(([all,mine])=>{
+      if(owner!==currentOwner()||owner!==directoryOwner)return;
+      roster=mine.status==='fulfilled'&&Array.isArray(mine.value.venues)?mine.value.venues:[];
+      const listed=all.status==='fulfilled'&&Array.isArray(all.value.venues)?all.value.venues:[];
+      directory=[...new Map([...roster,...listed].map(v=>[v.id,v])).values()];
+      if(all.status==='rejected'&&mine.status==='rejected')throw Error('Could not load venues. Try searching again.');
+    }).catch(error=>{directoryLoad=null;throw error;});
+    return directoryLoad;
+  }
+  const pickerVersions={};
+  async function searchDirectory(key,query,category,render) {
+    const version=pickerVersions[key]=(pickerVersions[key]||0)+1, owner=currentOwner();
+    const valid=()=>pickerVersions[key]===version&&currentOwner()===owner;
+    try{
+      await loadDirectory();if(!valid())return;
+      const local=sortedVenues(directory,query,category);
+      render(local.slice(0,25),query?'Searching the California directory…':'Choose a venue or search by name.');
+      if(normalizeVenue(query).length<2){render(local.slice(0,25),'');return;}
+      const terms=normalizeVenue(query).split(' ');
+      const relaxed=terms.length>1&&terms.some(w=>w.length<=2)?terms.reduce((a,b)=>a.length>=b.length?a:b):null;
+      const queries=[normalizeVenue(query),...(relaxed?[relaxed]:[])];
+      const results=await Promise.allSettled(queries.map(q=>api('/api/california-venues?'+new URLSearchParams({q,category}))));
+      if(!valid())return;
+      const remote=results.flatMap(r=>r.status==='fulfilled'&&Array.isArray(r.value.venues)?r.value.venues:[]);
+      const found=sortedVenues([...remote,...directory],query,category).slice(0,25);
+      render(found,results.every(r=>r.status==='rejected')?'Directory lookup unavailable. Showing saved venues.':'');
+    }catch(error){if(valid())render([],error.message);}
+  }
+  function drawPicker(results, message, listId, statusId, selectedId, choose) {
+    const box=$(listId), info=$(statusId);
+    box.replaceChildren();
+    for(const venue of results){
+      const b=document.createElement('button');b.type='button';b.className='rd-venue-option';
+      const title=document.createElement('strong');title.textContent=venue.name;
+      const detail=document.createElement('small');detail.textContent=[venue.category,venue.address].filter(Boolean).join(' · ');
+      b.append(title,detail);b.dataset.venueId=venue.id;b.setAttribute?.('aria-pressed',String(venue.id===selectedId));
+      if(venue.id===selectedId)b.className+=' selected';
+      b.onclick=()=>choose(venue);box.append(b);
+    }
+    info.textContent=message||(!results.length?'No matching venue. Try a different name or city.':'Select a venue below.');
+  }
+  function openPrivateBooking() {
+    window.dispatchEvent(new CustomEvent('requestline:dashboard-view',{detail:'bookings'}));
+    $('scheduleAdd').click?.();
+  }
   const checkInButton = $('djVenueCheckIn');
   let confirmedSets = null;
   let confirmedOwnerId = null;
@@ -61,49 +148,32 @@
     }
   };
 
-  search.onsubmit = async event => {
-    event.preventDefault();
-    const button = event.submitter;
-    button.disabled = true;
-    form.hidden = true;
-    note('Finding venues…');
-    try {
-      const query = $('tonightSearch').value.trim();
-      if (query.length < 3) throw new Error('Enter at least three characters.');
-      const words = query.toLowerCase().split(/\s+/);
-      directory ||= (await api('/api/venues')).venues;
-      const nearby = directory.filter(venue => {
-        const text = [venue.name, venue.address, venue.aliases].join(' ').toLowerCase();
-        return words.every(word => text.includes(word));
-      });
-      const result = await api('/api/place-suggestions', 'POST', {query});
-      const registered = [...new Map([...nearby, ...result.localPlaces,
-        ...(result.provider === 'google' ? [] : result.places)].map(venue => [venue.id, venue])).values()];
-      const knownGoogleIds = new Set(directory.map(venue => venue.googlePlaceId));
-      const google = result.provider === 'google' ? result.places.filter(venue => !knownGoogleIds.has(venue.id))
-        .map(venue => ({...venue, google: true})) : [];
-      options = [...registered.slice(0, 30), ...google];
-      chooser.replaceChildren(new Option('Choose a venue', ''), ...options.map((venue, index) => {
-        return new Option(venue.name + ' · ' + venue.address + (venue.google ? ' (Google Maps)' : ''), index);
-      }));
-      form.hidden = !options.length;
-      note(options.length ? '' : 'No venues found. Try a different name or open the venue directory to add it.');
-    } catch (error) {
-      note(error.message);
-    } finally {
-      button.disabled = false;
-    }
-  };
-
-  async function resolveVenue(venue) {
-    if (!venue.google) return venue.id;
-    const result = await api('/api/map-venue/' + encodeURIComponent(venue.id));
-    if (result.venueId) return result.venueId;
-    const {name, address, id} = result.place;
-    const created = await api('/api/venues', 'POST', {name, address, googlePlaceId: id});
-    directory = undefined;
-    return created.venue.id;
+  let scheduleChoice = null;
+  let scheduleTimer;
+  function showScheduleOptions(results,message) {
+    options=results;
+    chooser.replaceChildren(new Option('Choose a venue',''),...options.map((v,i)=>new Option(v.name,i)));
+    const selected=options.findIndex(v=>v.id===scheduleChoice);
+    chooser.value=selected<0?'':String(selected);
+    form.hidden=selected<0;
+    drawPicker(results,message,'tonightVenueResults','tonightPickerStatus',scheduleChoice,v=>{
+      scheduleChoice=v.id;
+      chooser.value=String(options.findIndex(item=>item.id===v.id));
+      $('tonightSelectedVenue').textContent='Selected: '+v.name;
+      form.hidden=false;showScheduleOptions(results,message);
+    });
   }
+  function findScheduleVenues() {
+    if(!current||guestSlug)return;
+    searchDirectory('schedule',$('tonightSearch').value,$('tonightCategory').value||'all',showScheduleOptions);
+  }
+  search.onsubmit=event=>{event.preventDefault();findScheduleVenues();};
+  $('tonightSearch').addEventListener('input',()=>{
+    scheduleChoice=null;form.hidden=true;pickerVersions.schedule=(pickerVersions.schedule||0)+1;clearTimeout(scheduleTimer);scheduleTimer=setTimeout(findScheduleVenues,250);
+  });
+  $('tonightCategory').addEventListener('change',()=>{scheduleChoice=null;form.hidden=true;findScheduleVenues();});
+  $('tonightSearch').addEventListener('focus',findScheduleVenues);
+  $('tonightPrivateBooking').addEventListener('click',openPrivateBooking);
 
   async function loadSets() {
     const requestId = ++latestSetsRequest;
@@ -183,9 +253,10 @@
         throw new Error('Choose an end time after the start and later than now.');
       }
       const venue = options[Number(chooser.value)];
-      const venueId = await resolveVenue(venue);
+      if (!venue?.id) throw new Error('Choose a venue from the results.');
+      const venueId = venue.id;
       const {set} = await api('/api/venue-sets', 'POST', {venueId, start, end});
-      form.hidden = true;
+      scheduleChoice=null;chooser.value='';form.hidden = true;
       note(set.start <= Date.now() ? 'You’re playing now on ' + venue.name + '’s page.' : 'Set posted on ' + venue.name + '’s page.');
       await loadSets();
     } catch (error) {
@@ -207,6 +278,36 @@
   let checkInLoading = false;
   let checkInSaving = false;
   let checkInAttempt = 0;
+  let checkInTimer;
+  function findCheckInVenues() {
+    if (!checkInDialog.open || checkInSaving) return;
+    checkInLoading=true;updateCheckIn();
+    return searchDirectory('checkin',$('djCheckInSearch').value,$('djCheckInCategory').value||'all',(results,message)=>{
+      if(!checkInDialog.open||checkInSaving)return;
+      const selected=rosterSelect.value;
+      checkInRoster=results;
+      rosterSelect.replaceChildren(new Option('Choose a venue',''),...results.map(v=>new Option(v.name+' · '+v.address,v.id)));
+      rosterSelect.value=results.some(v=>v.id===selected)?selected:'';
+      rosterSelect.disabled=!results.length;
+      checkInLoading=false;
+      $('djCheckInSelectedVenue').textContent=rosterSelect.value?'Selected: '+results.find(v=>v.id===rosterSelect.value).name:'';
+      drawPicker(results,message,'djCheckInResults','djCheckInPickerStatus',rosterSelect.value,v=>{
+        rosterSelect.value=v.id;$('djCheckInSelectedVenue').textContent='Selected: '+v.name;
+        for(const node of $('djCheckInResults').children||[]) {const chosen=node.dataset.venueId===v.id;node.setAttribute?.('aria-pressed',String(chosen));node.className='rd-venue-option'+(chosen?' selected':'');}
+        updateCheckIn();
+      });
+      updateCheckIn();
+    });
+  }
+  $('djCheckInSearch').addEventListener('input',()=>{
+    if(checkInSaving)return;
+    rosterSelect.value='';$('djCheckInSelectedVenue').textContent='';checkInLoading=true;updateCheckIn();
+    pickerVersions.checkin=(pickerVersions.checkin||0)+1;clearTimeout(checkInTimer);checkInTimer=setTimeout(findCheckInVenues,250);
+  });
+  $('djCheckInCategory').addEventListener('change',()=>{
+    rosterSelect.value='';$('djCheckInSelectedVenue').textContent='';findCheckInVenues();
+  });
+  $('djCheckInPrivateBooking').addEventListener('click',()=>{if(!checkInSaving){checkInDialog.close();openPrivateBooking();}});
 
   function allNightEnd(now) {
     const end = new Date(now);
@@ -241,7 +342,7 @@
       await refresh();
       return;
     }
-    const attempt = ++checkInAttempt;
+    ++checkInAttempt;
     checkInForm.reset();
     checkInForm.elements.djCheckInMode.value = 'timed';
     endInput.value = localInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
@@ -251,25 +352,13 @@
     statusCheckIn.textContent = '';
     updateCheckIn();
     checkInDialog.showModal();
-    try {
-      const {venues} = await api('/api/venues/my-roster');
-      if (attempt !== checkInAttempt || !checkInDialog.open) return;
-      checkInRoster = Array.isArray(venues) ? venues : [];
-      rosterSelect.replaceChildren(new Option('Choose a venue', ''), ...checkInRoster.map(v => new Option(v.name + ' · ' + v.address, v.id)));
-      rosterSelect.disabled = !checkInRoster.length;
-      if (!checkInRoster.length) statusCheckIn.textContent = 'Join a venue roster or find a venue to post a set.';
-    } catch (error) {
-      if (attempt === checkInAttempt && checkInDialog.open) statusCheckIn.textContent = error.message;
-    } finally {
-      if (attempt === checkInAttempt) {
-        checkInLoading = false;
-        updateCheckIn();
-      }
-    }
+    $('djCheckInSearch').value='';$('djCheckInCategory').value='all';
+    $('djCheckInSelectedVenue').textContent='';
+    await findCheckInVenues();
   });
   checkInForm.addEventListener('change', updateCheckIn);
   endInput.addEventListener('input', updateCheckIn);
-  checkInDialog.addEventListener('close', () => { checkInAttempt++; checkInLoading = false; });
+  checkInDialog.addEventListener('close', () => { checkInAttempt++; pickerVersions.checkin=(pickerVersions.checkin||0)+1; checkInLoading = false; });
   checkInDialog.addEventListener('cancel', event => { if (checkInSaving) event.preventDefault(); });
   checkInDialog.querySelector('.tip-close-form button').addEventListener('click', event => { if (checkInSaving) event.preventDefault(); });
   $('djCheckInFindVenue').addEventListener('click', () => {
@@ -292,6 +381,7 @@
     checkInSaving = true;
     submitCheckIn.disabled = true;
     rosterSelect.disabled = true;
+    $('djCheckInSearch').disabled=true;$('djCheckInCategory').disabled=true;
     endInput.disabled = true;
     for (const option of checkInForm.querySelectorAll('input[type=radio]')) option.disabled = true;
     statusCheckIn.textContent = 'Signing into venue…';
@@ -312,6 +402,7 @@
     } finally {
       checkInSaving = false;
       rosterSelect.disabled = !checkInRoster.length;
+      $('djCheckInSearch').disabled=false;$('djCheckInCategory').disabled=false;
       for (const option of checkInForm.querySelectorAll('input[type=radio]')) option.disabled = false;
       updateCheckIn();
     }
@@ -319,6 +410,8 @@
   const refresh = () => current && !guestSlug ? loadSets().catch(error => note(error.message)) : Promise.resolve();
   window.addEventListener('requestline:dj-availability', renderVenueCheckIn);
   window.addEventListener('requestline:dj-ready', () => {
+    directoryLoad=null;directoryOwner=undefined;directory=[];roster=[];
+    findScheduleVenues();
     confirmedSets = null;
     confirmedOwnerId = currentOwner();
     venueStatusError = false;
@@ -336,5 +429,5 @@
   setInterval(() => {
     if (current && !guestSlug && !document.hidden) renderVenueCheckIn();
   }, 1000);
-  if (current && !guestSlug) refresh();
+  if (current && !guestSlug) {refresh();findScheduleVenues();}
 })();

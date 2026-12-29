@@ -487,7 +487,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #tipsSaveStatus[data-state="saved"],#zelleStatus[data-state="saved"]{background:linear-gradient(120deg,#193c2b,#153125);border-color:#55aa7a;color:#c9ffdb;font-weight:700}
 #tipsSaveStatus[data-state="error"],#zelleStatus[data-state="error"]{background:#361b2b;border-color:#c06d95;color:#ffd4e5}
 #tipsSaveStatus[hidden],#zelleStatus[hidden]{display:none!important}
-</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=venue-live-v4"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
+</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=venue-picker-v5"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
   <a href="/?view=account">SIGN IN</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu rd-nav-drawer" aria-labelledby="homeMenuTitle">
@@ -862,15 +862,14 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section class="panel tonight-panel dj-workspace-sets" data-desktop-view="schedule" data-schedule-kind="sets" aria-labelledby="playingTonightTitle">
   <h2 id="playingTonightTitle">Venue Sets</h2><p class="small">Post a public venue appearance or manage your current set.</p>
   <form id="tonightSearchForm">
-    <label for="tonightSearch">Find your venue</label>
-    <div class="tonight-search-row">
-      <input id="tonightSearch" type="search" placeholder="Venue name, city, or address" minlength="3" maxlength="120" required>
-      <button type="submit" class="btn">Find venue</button>
-    </div>
+    <label for="tonightSearch">Search venues</label>
+    <div class="rd-venue-filter"><input id="tonightSearch" type="search" placeholder="Search name or city" maxlength="120" autocomplete="off"><select id="tonightCategory" aria-label="Venue category"><option value="all">All venues</option><option value="nightlife">Bars &amp; clubs</option><option value="entertainment">Entertainment &amp; event venues</option></select></div>
+    <p id="tonightPickerStatus" class="rd-venue-status" role="status"></p>
+    <div id="tonightVenueResults" class="rd-venue-results" role="group" aria-label="Choose a venue"></div>
   </form>
   <form id="tonightSetForm" hidden>
-    <label for="tonightVenue">Choose a venue</label>
-    <select id="tonightVenue" required></select>
+    <p id="tonightSelectedVenue" class="rd-venue-selected"></p>
+    <select id="tonightVenue" hidden aria-hidden="true" tabindex="-1"></select>
     <div class="tonight-times">
       <div><label for="tonightStart">Start</label><input id="tonightStart" type="datetime-local" required></div>
       <div><label for="tonightEnd">End</label><input id="tonightEnd" type="datetime-local" required></div>
@@ -880,7 +879,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   </form>
   <p id="tonightStatus" role="status" hidden></p>
   <div id="tonightSets"></div>
-  <a href="/venues#addVenueDetails">Open the venue directory</a>
+  <details class="rd-venue-other"><summary>Private event or missing venue?</summary><button id="tonightPrivateBooking" type="button" class="btn">Add a private booking</button><a href="/venues#addVenueDetails">Add a missing public venue</a><p>Private locations stay in your bookings. Public venue entries appear in the directory.</p></details>
 </section><div class="panel dj-workspace-qr" data-desktop-view="profile"><div class="dj-qr-hero"><img id="djQrCover" class="dj-qr-cover hidden" alt="" aria-hidden="true"><div class="dj-qr-hero-shade"></div><div class="dj-qr-hero-content"><div class="eyebrow">YOUR DJ PROFILE</div><h2 id="djTitle"></h2><details class="profile-venue-roster" id="djProfileVenueRoster" hidden><summary><span class="profile-venue-roster-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 13c0 6-8 14-8 14S8 19 8 13a8 8 0 1 1 16 0Z" fill="#d875f73b"/><circle cx="16" cy="13" r="3"/><path d="m26 2 1.2 3.8L31 7l-3.8 1.2L26 12l-1.2-3.8L21 7l3.8-1.2L26 2Z" fill="#f6caff" stroke-width="1"/></svg></span><span class="profile-venue-roster-copy"><strong>My venue roster</strong><span class="profile-venue-roster-count"></span></span><span class="profile-venue-roster-chevron" aria-hidden="true"></span></summary><ul class="profile-venue-roster-list"></ul></details><img id="qr" class="qr" alt="Your unique request QR code"><div class="dj-qr-caption">SCAN • REQUEST • CONNECT</div></div></div><div class="link" id="guestLink"></div><div class="dj-connect-card"><div class="dj-connect-heading"><span class="dj-connect-lock" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg></span><div><div class="eyebrow">REQUESTDROP CONNECT</div><h2>DIGITAL BUSINESS CARD</h2></div></div><p>One QR. All your socials, bookings, requests and contact details.</p><div class="dj-connect-actions"><a id="connectPreview" class="dj-connect-preview" target="_blank" rel="noopener"><span aria-hidden="true">◉</span> Preview card</a><button type="button" onclick="shareConnectCard()"><span aria-hidden="true">↗</span> Share my card</button></div></div></div><div class="stats dj-workspace-counts" data-desktop-view="overview requests"><div><b id="pending">0</b><small>Pending requests</small></div><div><b id="total">0</b><small>Total requests</small></div></div><div class="panel dj-workspace-track" data-desktop-view="profile"><h2>Now playing <span class="status">●</span></h2><div id="nowPlaying" class="track-card" aria-live="polite">No track connected yet</div><div class="notice">Connect directly to Serato DJ Pro on Mac or Windows for automatic track updates.</div><div class="actions"><a href="/companion.html" target="_blank" rel="opener">Companion setup</a></div></div><div class="panel" data-desktop-view="settings"><h2>DJ settings</h2><label>DJ name</label><input id="editName"><button class="primary" onclick="saveSettings(this)">Save settings</button><p class="small" id="settingsSaveStatus" role="status" hidden></p></div><section class="panel" data-desktop-view="settings" aria-label="Account and QR tools"><h2>Account &amp; QR tools</h2><div class="actions"><button type="button" onclick="copyLink()">Copy request link</button><a class="print-qr" id="printQr" target="_blank" rel="noopener">Print QR PDF</a><button type="button" onclick="logout()">Sign out</button></div></section><section class="panel" id="djAvailability" data-desktop-view="settings" style="margin:8px 0;padding:10px;border:1px solid #75439b;border-radius:13px;background:linear-gradient(135deg,#271637,#1a1025);color:#f0dcff">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px"><strong style="font-size:13px;letter-spacing:.04em">DJ STATUS</strong><span aria-hidden="true" style="color:#c084fc;font-size:14px">◉</span></div>
 <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px" role="group" aria-label="DJ availability">
@@ -1183,7 +1182,9 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <h2 id="djVenueCheckInTitle">Sign into your venue</h2>
   <p>Go live on the venue’s page so guests can find you and send song requests and birthday shout-outs when you’re Online.</p>
   <form id="djVenueCheckInForm">
-    <label for="djCheckInVenue">Your venue</label><select id="djCheckInVenue" required disabled><option value="">Loading your locations…</option></select>
+    <label for="djCheckInSearch">Find your venue</label><div class="rd-venue-filter"><input id="djCheckInSearch" type="search" placeholder="Search name or city" maxlength="120" autocomplete="off"><select id="djCheckInCategory" aria-label="Venue category"><option value="all">All venues</option><option value="nightlife">Bars &amp; clubs</option><option value="entertainment">Entertainment &amp; event venues</option></select></div>
+     <p id="djCheckInPickerStatus" class="rd-venue-status" role="status"></p><div id="djCheckInResults" class="rd-venue-results" role="group" aria-label="Choose a venue"></div><p id="djCheckInSelectedVenue" class="rd-venue-selected"></p>
+     <select id="djCheckInVenue" hidden aria-hidden="true" tabindex="-1" disabled><option value="">Loading your locations…</option></select>
     <fieldset class="dj-checkin-mode"><legend>Choose your set</legend>
       <label><input type="radio" name="djCheckInMode" value="all-night" required><span><strong>All-night DJ</strong><small>Play until 6 AM</small></span></label>
       <label><input type="radio" name="djCheckInMode" value="timed" required><span><strong>Timed set</strong><small>Choose your end time</small></span></label>
@@ -1193,7 +1194,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
     <button type="submit" id="djCheckInConfirm" class="primary" disabled>Go live at venue</button>
   </form>
   <p id="djCheckInStatus" class="small" role="status"></p>
-  <button type="button" id="djCheckInFindVenue" class="btn" data-desktop-open="sets">Find another venue or manage sets ›</button>
+  <details class="rd-venue-other"><summary>Private event or missing venue?</summary><button type="button" id="djCheckInPrivateBooking" class="btn">Add a private booking</button><a href="/venues#addVenueDetails">Add a missing public venue</a><p>Private locations stay in your bookings. Public venue entries appear in the directory.</p></details><button type="button" id="djCheckInFindVenue" class="btn" data-desktop-open="sets">Manage venue sets ›</button>
 </dialog>
 <dialog id="passwordRecoveryDialog" class="request-dialog" aria-labelledby="passwordRecoveryTitle">
   <h2 id="passwordRecoveryTitle">Reset your password</h2>
@@ -3400,7 +3401,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=venue-live-v2" defer></script><script src="/dj-workspace.js?v=venue-live-v4" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=venue-picker-v3" defer></script><script src="/dj-workspace.js?v=venue-live-v4" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>
