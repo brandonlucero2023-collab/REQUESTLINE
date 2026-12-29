@@ -40,3 +40,22 @@ test('all-night check-in ends at next local 6AM, including after midnight',()=>{
   assert.equal(+ctx.end(new Date(2026,11,29,1,30)),+expected);
   assert.equal(+ctx.end(new Date(2026,11,29,6)),+new Date(2026,11,30,6));
 });
+
+
+test('guest bio follows digital contact card, preserves text and hides empty biographies',()=>{
+  const extract=index.slice(index.indexOf('let displayedContactCard;'),index.indexOf('async function refreshBookings()'));
+  function node(tag){return {tag,children:[],textContent:'',setAttribute(){},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[]},get childElementCount(){return this.children.length}}}
+  const card=node('div');
+  const ctx={document:{createElement:node},$:()=>card,socialPlatforms:{},URL};
+  vm.runInNewContext(extract+';this.render=renderPublic;',ctx);
+  const bio='A professional DJ.\nSecond paragraph <literal>';
+  ctx.render({slug:'enovate',profile:{bio}});
+  assert.deepEqual(card.children.map(n=>n.className),['guest-digital-contact','guest-about-dj']);
+  assert.equal(card.children[1].children[0].textContent,'About the DJ');
+  assert.equal(card.children[1].children[1].textContent,bio);
+  ctx.render({slug:'enovate',profile:{bio:'   '}});
+  assert.deepEqual(card.children.map(n=>n.className),['guest-digital-contact']);
+  ctx.render({slug:'enovate',profile:{bio:'Updated biography'}});
+  assert.equal(card.children[1].children[1].textContent,'Updated biography');
+  assert.match(index,/#publicProfile \.guest-about-dj \.guest-contact-bio \{[^}]*text-align: center;[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/);
+});
