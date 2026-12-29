@@ -186,6 +186,10 @@ window.addEventListener('beforeinstallprompt', function(event) {
 <style>
 /* Public contact shortcuts: iPhone-inspired, within the REQUESTDROP violet card. */
 .guest-digital-contact h3 { text-align: center; }
+#guest .guest-contact-bio{box-sizing:border-box;min-width:0;margin:12px 0 0;padding:clamp(15px,4vw,22px);border:1px solid #ad82cc68;border-radius:20px;background:radial-gradient(ellipse at top,#c77bf014,transparent 70%),linear-gradient(155deg,#291d36,#17101f);box-shadow:inset 0 1px #fff1;text-align:center}
+#guest .guest-contact-bio h3{margin:0 0 8px;color:#f4d9ff;font-size:15px;font-weight:700;letter-spacing:.01em;line-height:1.3}
+#guest .guest-contact-bio p{max-width:62ch;margin:0 auto;color:#e0d2e8;font-size:clamp(14px,3.6vw,16px);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+
 .guest-digital-contact .guest-contact-intro { margin: -4px 0 14px; color: #d3bedf; font-size: .82rem; line-height: 1.45; text-align: center; text-wrap: balance; }
 .guest-digital-contact .guest-contact-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 6px; margin-top: 20px; }
 .guest-digital-contact .guest-contact-tile { grid-column: span 2; }
@@ -3149,13 +3153,6 @@ function renderPublic(dj) {
 
   const card = $('publicProfile');
   card.replaceChildren();
-  if (profile.bio) {
-    const bio = document.createElement('p');
-    bio.className = 'guest-contact-bio';
-    bio.textContent = profile.bio;
-    card.append(bio);
-  }
-
   const section = document.createElement('section');
   section.className = 'guest-digital-contact';
   section.setAttribute('aria-labelledby', 'guestDigitalContactTitle');
@@ -3242,6 +3239,18 @@ function renderPublic(dj) {
   }
   if (tiles.childElementCount) section.append(tiles);
   card.append(section);
+  if (typeof profile.bio === 'string' && profile.bio.trim()) {
+    const bioSection = document.createElement('section');
+    bioSection.className = 'guest-contact-bio';
+    bioSection.setAttribute('aria-labelledby', 'guestBioTitle');
+    const bioHeading = document.createElement('h3');
+    bioHeading.id = 'guestBioTitle';
+    bioHeading.textContent = 'About the DJ';
+    const bioText = document.createElement('p');
+    bioText.textContent = profile.bio.trim();
+    bioSection.append(bioHeading, bioText);
+    card.append(bioSection);
+  }
 }
 async function refreshBookings(){try{let x=await api('/api/bookings');window.dispatchEvent(new CustomEvent('requestline:dj-bookings',{detail:x.bookings}));let box=$('bookings');box.replaceChildren();if(!x.bookings.length){box.textContent='No booking inquiries yet';return}for(let b of x.bookings){let p=document.createElement('p');p.textContent=b.name+' · '+b.email+' · '+(b.phone||'')+' · '+(b.date||'')+' · '+b.details;box.append(p)}}catch(e){msg(e.message)}}async function refreshAnnouncements(){try{let x=await api('/api/announcements');let box=$('djAnnouncements');box.replaceChildren();for(let a of x.announcements){let p=document.createElement('p');p.textContent=(a.title+' — '+a.message).replace(/\brequest[\s_-]*line\b/gi,'REQUESTDROP');box.append(p)}if(!x.announcements.length)box.textContent=''}catch(e){msg(e.message)}}$('bookingForm').onsubmit=async e=>{e.preventDefault();try{let data=Object.fromEntries(new FormData(e.target));await api('/api/booking/'+encodeURIComponent(guestSlug),'POST',data);$('bookingStatus').textContent='Inquiry sent to DJ dashboard';e.target.reset()}catch(err){$('bookingStatus').textContent=err.message}};</script><script>
 (function(){
