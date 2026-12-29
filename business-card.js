@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const {bearerToken, createLoginLimiter} = require('./security');
 const {makePasswordHash, verifyPassword, normalizeAccountEmail} = require('./account-recovery');
 const {emailInUse}=require('./universal-account');
+const {findByHandle}=require('./dj-handles');
 const limiter = createLoginLimiter();
 const signupLimiter = createLoginLimiter({max:50});
 const slugPattern = /^[a-z0-9-]{3,35}$/;
@@ -84,7 +85,7 @@ async function handleBusinessCard(req,res,url,state,{send,body,saveState,origin,
     const current=cards.find(c=>byEmail?normalizeAccountEmail(c.loginEmail)===byEmail:c.slug===slug), key='business:'+slug, remote=req.socket?.remoteAddress || 'unknown';
     if(p===prefix+'signup'){
       if(signupLimiter.blocked(remote))return send(res,429,{error:'Too many sign-ups. Try again later.'});
-      if(current)return send(res,409,{error:'That business card handle is already in use.'});
+      if(current||findByHandle(state.djs||[],slug))return send(res,409,{error:'That username is already in use.'});
       if(input.email!==undefined&&!loginEmail)return send(res,400,{error:'Enter a valid email address.'});
       if(loginEmail&&emailInUse(state,loginEmail))return send(res,409,{error:'This email is already registered. Sign in instead.'});
       const profile=profileFields({name:input.name});

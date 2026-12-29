@@ -1,0 +1,47 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createDeletionIntake}=require('../account-deletion');
+const {makePasswordHash}=require('../account-recovery');
+const {createLoginLimiter}=require('../security');
+const password='synthetic-password-only';
+const salt='test-salt';
+const hash=makePasswordHash(salt,password);
+const dj={id:'a'.repeat(48),slug:'sample-dj',loginEmail:'dj@example.test',salt,passwordHash:hash};
+const other={...dj,id:'b'.repeat(48),slug:'other-dj',loginEmail:'other@example.test'};
+const business={slug:'sample-business',loginEmail:'business@example.test',salt,passwordHash:hash};
+const state={djs:[dj,other],businessCards:[business],requests:[{djId:dj.id}],confirmedTips:[{djId:dj.id,cents:100}]};
+const native={expectedAccountId:dj.id,password,confirmation:'DELETE'};
+test('deletion intake is owner scoped, fresh-password verified, durable and idempotent',()=>{
+ const intake=createDeletionIntake({now:()=>123,id:()=>'c'.repeat(48)});
+ assert.equal(intake.submit(state,{...native,expectedAccountId:other.id},{authenticatedDJ:dj}).status,403);
+ assert.equal(intake.submit(state,{...native,password:'wrong'},{authenticatedDJ:dj}).status,401);
+ assert.equal(intake.submit(state,{...native,confirmation:'yes'},{authenticatedDJ:dj}).status,400);
+ const result=intake.submit(state,native,{authenticatedDJ:dj});
+ assert.equal(result.status,202);
+ assert.deepEqual(result.receipt,{id:'c'.repeat(48),status:'pending',created:123});
+ assert.deepEqual(result.state.accountDeletionRequests,[{id:'c'.repeat(48),role:'dj',accountId:dj.id,status:'pending',created:123}]);
+ assert.equal(result.state.djs,state.djs);assert.equal(result.state.requests,state.requests);assert.equal(result.state.confirmedTips,state.confirmedTips);
+ assert.equal(state.accountDeletionRequests,undefined);
+ assert.equal(JSON.stringify(result.state.accountDeletionRequests).includes(password),false);
+ const again=intake.submit(result.state,native,{authenticatedDJ:dj});assert.equal(again.state,result.state);assert.deepEqual(again.receipt,result.receipt);
+});
+test('web account deletion supports both account types without login token changes',()=>{
+ const intake=createDeletionIntake();
+ const result=intake.submit(state,{role:'business',identifier:' BUSINESS@example.test ',password,confirmation:'DELETE'},{remote:'one'});
+ assert.equal(result.status,202);assert.equal(result.state.accountDeletionRequests[0].accountId,business.slug);
+ assert.equal(result.state.businessCards,state.businessCards);
+ const djResult=intake.submit(result.state,{role:'dj',identifier:dj.slug,password,confirmation:'DELETE'},{remote:'one'});
+ assert.equal(djResult.status,202);assert.equal(djResult.state.accountDeletionRequests.length,2);
+ const retry=intake.submit(djResult.state,{role:'dj',identifier:dj.loginEmail,password,confirmation:'DELETE'},{remote:'one'});
+ assert.equal(retry.state,djResult.state);assert.equal(retry.receipt.id,djResult.receipt.id);
+});
+test('wrong credentials and ambiguous email do not create requests; rate limit prevents repeated guessing',()=>{
+ const intake=createDeletionIntake({limiter:createLoginLimiter({max:2})});
+ const ambiguous={...state,djs:[dj,{...other,loginEmail:dj.loginEmail}]};
+ const payload={role:'dj',identifier:dj.loginEmail,password,confirmation:'DELETE'};
+ assert.equal(intake.submit(ambiguous,payload,{remote:'two'}).status,401);
+ assert.equal(intake.submit(state,{...payload,password:'wrong'},{remote:'two'}).status,401);
+ assert.equal(intake.submit(state,payload,{remote:'two'}).status,429);
+ assert.equal(ambiguous.accountDeletionRequests,undefined);
+});

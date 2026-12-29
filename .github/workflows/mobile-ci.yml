@@ -1,0 +1,29 @@
+
+name: REQUESTDROP mobile checks
+on:
+  pull_request:
+    paths: ['mobile/**', 'mobile-session.js', 'mobile-push.js', 'request-dedup.js', 'business-card.js', 'account-deletion.js', 'public/account-deletion*', 'scripts/start-mobile-staging.cjs', 'server.js', 'test/**', '.github/workflows/mobile-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm ci
+        working-directory: mobile
+      - run: npm test
+        working-directory: mobile
+      - run: npm run check
+        working-directory: mobile
