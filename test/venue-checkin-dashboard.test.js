@@ -9,7 +9,8 @@ const workspace=fs.readFileSync(path.join(__dirname,'../public/dj-workspace.js')
 
 function setup(initialSets=[], requestsOpen=true) {
   let now=Date.UTC(2026,11,29,2), sets=initialSets, fail=false, postFails=false;
-  const venue={id:'venue1',name:'Bodega Bar & Grill',address:'Covina, CA'};
+  const venue={id:'venue1',name:'Bodega Bar & Grill',address:'Covina, CA',category:'Bar'};
+  const katie={id:'venue2',name:'Katie Jakes',address:'Covina, CA',category:'Bar'};
   const nodes=new Map(), events=new Map(), timers=new Map(), calls=[], dispatched=[], toasts=[];
   class Clock extends Date {
     constructor(...args){super(...(args.length?args:[now]));}
@@ -33,7 +34,7 @@ function setup(initialSets=[], requestsOpen=true) {
   const el=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
   const dj={id:'dj1',requestsOpen};
   const context={
-    $:el,current:dj,guestSlug:null,Date:Clock,Intl,Option:function(text,value){this.text=text;this.value=value;},
+    $:el,current:dj,guestSlug:null,Date:Clock,Intl,URLSearchParams,Option:function(text,value){this.text=text;this.value=value;},
     window:{
       addEventListener(type,handler){events.set(type,handler);},
       dispatchEvent(event){dispatched.push(event);events.get(event.type)?.(event);}
@@ -46,6 +47,8 @@ function setup(initialSets=[], requestsOpen=true) {
     api:async(path,method='GET',body)=>{
       calls.push({path,method,body});
       if(path==='/api/venues/my-roster')return {venues:[venue]};
+      if(path==='/api/venues')return {venues:[katie,venue]};
+      if(path.startsWith('/api/california-venues?'))return {venues:[katie]};
       if(path==='/api/venue-sets'&&method==='GET'){
         if(fail)throw new Error('Network unavailable');
         return {sets:sets.filter(set=>set.end>now)};
@@ -53,7 +56,7 @@ function setup(initialSets=[], requestsOpen=true) {
       if(path==='/api/venue-sets'&&method==='POST'){
         if(postFails)throw new Error('Venue unavailable');
         const set={id:'saved',djId:dj.id,...body};
-        sets.push({...set,venue});
+        sets.push({...set,venue:body.venueId===katie.id?katie:venue});
         return {set};
       }
       if(path.startsWith('/api/venue-sets/')&&method==='DELETE'){
@@ -157,4 +160,27 @@ test('ending the confirmed set clears live venue status',async()=>{
   await endButton.onclick();await h.flush();
   assert.equal(state(h),'idle');
   assert.equal(h.el('djVenueCheckInLiveBadge').hidden,true);
+});
+
+test('venue picker lists saved roster first, permits an unjoined directory venue by nickname and keeps private bookings separate',async()=>{
+  const h=setup();await h.flush();await h.click();
+  const results=h.el('djCheckInResults').children;
+  assert.equal(results[0].children[0].textContent,'Bodega Bar & Grill');
+  await results[1].onclick();
+  assert.equal(h.el('djCheckInVenue').value,'venue2');
+  await h.submit();await h.flush();
+  assert.equal(h.calls.filter(c=>c.method==='POST').at(-1).body.venueId,'venue2');
+  assert.equal(h.calls.some(c=>c.method==='POST'&&c.path==='/api/venues'),false);
+  assert.match(html,/id="djCheckInPrivateBooking"/);
+  assert.match(html,/Private locations stay in your bookings/);
+});
+test('venue matching tolerates punctuation, initial abbreviations and small misspellings',()=>{
+  const start=script.indexOf('  function normalizeVenue(');
+  const end=script.indexOf('  function inCategory(',start);
+  const ctx={};vm.runInNewContext(script.slice(start,end)+';this.rank=venueRank;',ctx);
+  const venue={name:'Katie Jakes',address:'Covina, CA'};
+  assert.ok(Number.isFinite(ctx.rank(venue,"K Jake’s")));
+  assert.ok(Number.isFinite(ctx.rank(venue,'Kati Jakes')));
+  assert.ok(Number.isFinite(ctx.rank(venue,'jakes covina')));
+  assert.equal(ctx.rank(venue,'unrelated'),Infinity);
 });
