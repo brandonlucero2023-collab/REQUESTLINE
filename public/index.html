@@ -487,7 +487,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 #tipsSaveStatus[data-state="saved"],#zelleStatus[data-state="saved"]{background:linear-gradient(120deg,#193c2b,#153125);border-color:#55aa7a;color:#c9ffdb;font-weight:700}
 #tipsSaveStatus[data-state="error"],#zelleStatus[data-state="error"]{background:#361b2b;border-color:#c06d95;color:#ffd4e5}
 #tipsSaveStatus[hidden],#zelleStatus[hidden]{display:none!important}
-</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=3"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
+</style><link rel="stylesheet" href="/requestdrop-brand.css?v=unified-header-v1"><link rel="stylesheet" href="/guest-experience.css?v=venue-live-v4"></head><body class="home"><main><header class="home-menu-header"><button type="button" id="openHomeMenu" class="home-menu-trigger" aria-label="Open menu" aria-haspopup="dialog" aria-controls="homeMenu"><span aria-hidden="true">☰</span></button><span class="desktop-dj-motto">SCAN • REQUEST</span><a class="brand-lockup rd-brand-lockup" href="/" aria-label="REQUESTDROP home"><img class="neon-wordmark rd-brand-image" src="/requestdrop-header-1086.webp" srcset="/requestdrop-header-600.webp 600w, /requestdrop-header-1086.webp 1086w, /requestdrop-header-2172.webp 2172w" sizes="(max-width: 494px) calc(100vw - 34px), 460px" alt="REQUESTDROP" width="2172" height="724" decoding="async" fetchpriority="high"></a><span class="desktop-dj-motto">ENJOY • PLAY</span><nav id="djSignInLink" class="home-account-actions" aria-label="REQUESTDROP account">
   <a href="/?view=account">SIGN IN</a>
 </nav></header>
 <dialog id="homeMenu" class="home-menu rd-nav-drawer" aria-labelledby="homeMenuTitle">
@@ -780,10 +780,22 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
   <button type="button" class="btn dj-request-alert-close" id="djTipAlertClose" aria-label="Dismiss tip alert">×</button>
 </aside>
 <div class="dj-workspace" id="djWorkspace" data-desktop-current="overview">
+<section class="dj-venue-checkin-card" data-desktop-view="overview" aria-label="Venue check-in">
+  <button type="button" class="dj-venue-checkin-button" id="djVenueCheckIn" data-state="loading" disabled>
+    <span class="dj-checkin-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle class="dj-checkin-pin-dot" cx="12" cy="10" r="2.8"/><path class="dj-checkin-pin-tick" d="m8.5 10 2.5 2.5 4.5-5"/></svg></span>
+    <span class="dj-checkin-copy" aria-live="polite" aria-atomic="true">
+      <span class="dj-checkin-topline"><span class="dj-checkin-badge" id="djVenueCheckInBadge">VENUE CHECK-IN</span><span class="dj-checkin-live-pill" id="djVenueCheckInLiveBadge" hidden>LIVE AT VENUE</span></span>
+      <strong id="djVenueCheckInHeadline">Checking venue status…</strong>
+      <span class="dj-checkin-venue" id="djVenueCheckInLabel" hidden></span>
+      <small id="djVenueCheckInDetail">Finding your active venue set.</small>
+      <small class="dj-checkin-ends" id="djVenueCheckInEnds" hidden></small>
+      <span class="dj-checkin-cta" id="djVenueCheckInAction" hidden></span>
+    </span>
+  </button>
+</section>
 <div class="panel dj-workspace-announcements" data-desktop-view="overview"><h2>Announcement</h2><article id="domainLaunchNotice" aria-labelledby="domainLaunchTitle" style="margin:12px 0 16px;padding:17px;border:1px solid rgba(205,132,255,.32);border-radius:16px;background:linear-gradient(135deg,rgba(140,58,200,.13),rgba(140,58,200,.025));overflow-wrap:anywhere"><div style="display:flex;align-items:center;gap:8px;color:#e9baff;font-size:10px;font-weight:700;letter-spacing:1.5px;margin-bottom:9px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>PLATFORM UPDATE</div><h3 id="domainLaunchTitle" style="font-size:18px;line-height:1.3;margin:0 0 7px;color:inherit">Welcome to our new home.</h3><a href="https://requestdrop.us" style="display:inline-block;font-size:19px;font-weight:800;letter-spacing:.3px;color:#e9baff;text-decoration:none;margin-bottom:9px">REQUESTDROP.US <span aria-hidden="true">↗</span></a><p style="font-size:13px;line-height:1.6;margin:0 0 9px;color:inherit">REQUESTDROP has officially moved to our new domain. Your existing account, profile and password remain unchanged, and your previous QR codes and links will continue to work.</p><p style="font-size:12px;line-height:1.6;margin:0;opacity:.78">Please update your bookmarks and home screen shortcut. You may need to sign in once and save your password for the new address. Thank you for being part of the REQUESTDROP community.</p></article><div id="djAnnouncements"></div></div>
 <section class="dj-dashboard-analytics" data-desktop-view="overview" aria-label="DJ request analytics">
   <a id="rdShowBusinessCard" class="rd-show-business-card" target="_blank" rel="noopener noreferrer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="M4.5 16c0-2 1.5-3 3.5-3s3.5 1 3.5 3M14 9h5M14 13h5"/></svg><span>Show business card</span></a>
-  <button type="button" class="dj-venue-checkin-button" id="djVenueCheckIn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg><span><strong>Sign into venue</strong><small id="djVenueCheckInLabel">Check in for your set</small></span><span class="dj-checkin-arrow" aria-hidden="true">›</span></button>
   <div class="dj-analytics-header">
     <h2>Overview</h2>
     <select id="djMetricRange" aria-label="Analytics date range">
@@ -1168,8 +1180,8 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
 <section id="guestBooking" aria-label="Book this DJ"><div class="tabs guest-request-tabs guest-booking-tabs"><button type="button" id="bookingChoice" aria-expanded="false" aria-controls="bookingPanel"><span class="guest-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></span><span class="guest-action-label">Book this DJ</span><span class="guest-request-chevron" aria-hidden="true"></span></button></div><div class="panel guest-request-panel hidden" id="bookingPanel"><h2>Book this DJ</h2><form id="bookingForm"><label>Your name</label><input name="name" required><label>Email</label><input name="email" type="email" required><label>Phone (optional)</label><input name="phone"><label>Event date</label><input name="date" type="date"><label>Event details</label><textarea name="details"></textarea><button class="primary">Send booking inquiry</button></form><div id="bookingStatus" role="status"></div></div></section></section><p id="feedback" role="status"></p><footer><a href="/venues">Find a venue</a> · <a href="/admin.html">Site administration</a> · REQUESTDROP · DJ-controlled song requests<div class="rd-site-version-footer"><button type="button" id="rdSiteVersion">Desktop Site Version</button></div></footer></main>
 <dialog id="djVenueCheckInDialog" class="guest-tip-dialog dj-venue-checkin-dialog" aria-labelledby="djVenueCheckInTitle">
   <form method="dialog" class="tip-close-form"><button type="submit" aria-label="Close venue check-in">×</button></form>
-  <h2 id="djVenueCheckInTitle">Sign into venue</h2>
-  <p>Check in to let guests know where you’re playing.</p>
+  <h2 id="djVenueCheckInTitle">Sign into your venue</h2>
+  <p>Go live on the venue’s page so guests can find you and send song requests and birthday shout-outs when you’re Online.</p>
   <form id="djVenueCheckInForm">
     <label for="djCheckInVenue">Your venue</label><select id="djCheckInVenue" required disabled><option value="">Loading your locations…</option></select>
     <fieldset class="dj-checkin-mode"><legend>Choose your set</legend>
@@ -1178,7 +1190,7 @@ body.home .home-menu-header:has(.home-account-actions:not([hidden])) .desktop-dj
     </fieldset>
     <div id="djCheckInEndWrap" hidden><label for="djCheckInEnd">End time</label><input id="djCheckInEnd" type="datetime-local" disabled></div>
     <p id="djCheckInSummary" role="status"></p>
-    <button type="submit" id="djCheckInConfirm" class="primary" disabled>Sign into venue</button>
+    <button type="submit" id="djCheckInConfirm" class="primary" disabled>Go live at venue</button>
   </form>
   <p id="djCheckInStatus" class="small" role="status"></p>
   <button type="button" id="djCheckInFindVenue" class="btn" data-desktop-open="sets">Find another venue or manage sets ›</button>
@@ -2750,6 +2762,7 @@ function renderDJAvailability(dj) {
     check.style.display=active?'block':'none';
     button.disabled=availabilitySaving;
   }
+  window.dispatchEvent(new Event('requestline:dj-availability'));
 }
 async function setDJAvailability(status){
   if(availabilitySaving || !current)return;
@@ -3387,7 +3400,7 @@ async function refreshBookings(){try{let x=await api('/api/bookings');window.dis
   });
   new MutationObserver(()=>{if(workspace.dataset.desktopCurrent!=='settings')showMenu();}).observe(workspace,{attributes:true,attributeFilter:['data-desktop-current']});
 })();
-</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=venue-checkin-v1" defer></script><script src="/dj-workspace.js?v=payment-drawer-v3" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
+</script><script src="/account-recovery.js?v=compact-recovery-v2" defer></script><script src="/playing-tonight.js?v=venue-live-v2" defer></script><script src="/dj-workspace.js?v=venue-live-v4" defer></script><script src="/dj-schedule.js?v=requestdrop-v3" defer></script><script src="/venue-qr-scanner.js?v=live-viewfinder-v5" defer></script><script src="/home-slides.js?v=home-benefits" defer></script>
 <script src="/guest-favorites.js?v=following-alerts" defer></script>
 <script src="/dj-welcome-tour.js" defer></script>
 <script src="/dj-phone-alerts.js?v=requestdrop-v4" defer></script>

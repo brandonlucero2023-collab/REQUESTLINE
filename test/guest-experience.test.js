@@ -13,7 +13,7 @@ test('guest experience preserves request, tip, booking, QR and contact controls'
     assert.equal(index.match(new RegExp('id="'+id+'"','g')).length,1,id);
   }
   assert.match(server,/'\/guest-experience\.css': 'text\/css; charset=utf-8'/);
-  assert.match(index,/guest-experience\.css\?v=3/);
+  assert.match(index,/guest-experience\.css\?v=venue-live-v4/);
   assert.match(index,/id="saveToast" role="status" aria-live="polite"/);
   assert.doesNotMatch(css,/#guest #guestRequestOptions|#guest #guestProfileQr|guest-qr-copy/);
   assert.match(index,/id="songChoice"[^>]*><span>REQUEST A SONG<\/span>/);
@@ -29,7 +29,7 @@ test('check-in presents both options and uses authenticated existing venue set e
   assert.match(script,/api\('\/api\/venues\/my-roster'\)/);
   assert.match(script,/api\('\/api\/venue-sets', 'POST', \{venueId, start: now.getTime\(\), end\}\)/);
   assert.match(script,/checkInSaving \|\| checkInLoading/);
-  assert.match(script,/showSaveToast\('Signed into ' \+ venue.name/);
+  assert.match(script,/showSaveToast\('You’re live at ' \+ venue.name/);
 });
 test('all-night check-in ends at next local 6AM, including after midnight',()=>{
   const extract=script.slice(script.indexOf('  function allNightEnd('),script.indexOf('  function selectedMode('));
