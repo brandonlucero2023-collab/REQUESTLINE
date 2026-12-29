@@ -132,6 +132,118 @@
     }
   };
 
+  // A check-in is an ordinary public venue set, not a new authentication account.
+  const checkInDialog = $('djVenueCheckInDialog');
+  const checkInForm = $('djVenueCheckInForm');
+  const rosterSelect = $('djCheckInVenue');
+  const endInput = $('djCheckInEnd');
+  const submitCheckIn = $('djCheckInConfirm');
+  const summary = $('djCheckInSummary');
+  const statusCheckIn = $('djCheckInStatus');
+  let checkInRoster = [];
+  let checkInLoading = false;
+  let checkInSaving = false;
+  let checkInAttempt = 0;
+
+  function allNightEnd(now) {
+    const end = new Date(now);
+    end.setHours(6, 0, 0, 0);
+    if (end <= now) end.setDate(end.getDate() + 1);
+    return end;
+  }
+  function selectedMode() { return checkInForm.elements.djCheckInMode.value; }
+  function checkInEnd(now = new Date()) {
+    return selectedMode() === 'all-night' ? allNightEnd(now) : new Date(endInput.value);
+  }
+  function updateCheckIn() {
+    const timed = selectedMode() === 'timed';
+    $('djCheckInEndWrap').hidden = !timed;
+    endInput.disabled = !timed;
+    endInput.required = timed;
+    const end = checkInEnd();
+    const validEnd = Number.isFinite(end.getTime()) && end > new Date() && end.getTime() - Date.now() <= 86400000;
+    summary.textContent = validEnd ? 'Your public set ends ' + localTimes.format(end) + '.' : 'Choose a future end time within 24 hours.';
+    submitCheckIn.disabled = checkInLoading || checkInSaving || !rosterSelect.value || !selectedMode() || !validEnd;
+  }
+
+  $('djVenueCheckIn').addEventListener('click', async () => {
+    if (!current || checkInSaving || checkInDialog.open) return;
+    const attempt = ++checkInAttempt;
+    checkInForm.reset();
+    checkInForm.elements.djCheckInMode.value = 'timed';
+    endInput.value = localInput(new Date(Date.now() + 2 * 60 * 60 * 1000));
+    rosterSelect.replaceChildren(new Option('Loading your locations…', ''));
+    rosterSelect.disabled = true;
+    checkInLoading = true;
+    statusCheckIn.textContent = '';
+    updateCheckIn();
+    checkInDialog.showModal();
+    try {
+      const {venues} = await api('/api/venues/my-roster');
+      if (attempt !== checkInAttempt || !checkInDialog.open) return;
+      checkInRoster = Array.isArray(venues) ? venues : [];
+      rosterSelect.replaceChildren(new Option('Choose a venue', ''), ...checkInRoster.map(v => new Option(v.name + ' · ' + v.address, v.id)));
+      rosterSelect.disabled = !checkInRoster.length;
+      if (!checkInRoster.length) statusCheckIn.textContent = 'Join a venue roster or find a venue to post a set.';
+    } catch (error) {
+      if (attempt === checkInAttempt && checkInDialog.open) statusCheckIn.textContent = error.message;
+    } finally {
+      if (attempt === checkInAttempt) {
+        checkInLoading = false;
+        updateCheckIn();
+      }
+    }
+  });
+  checkInForm.addEventListener('change', updateCheckIn);
+  endInput.addEventListener('input', updateCheckIn);
+  checkInDialog.addEventListener('close', () => { checkInAttempt++; checkInLoading = false; });
+  checkInDialog.addEventListener('cancel', event => { if (checkInSaving) event.preventDefault(); });
+  checkInDialog.querySelector('.tip-close-form button').addEventListener('click', event => { if (checkInSaving) event.preventDefault(); });
+  $('djCheckInFindVenue').addEventListener('click', () => {
+    if (checkInSaving) return;
+    checkInDialog.close();
+    window.dispatchEvent(new CustomEvent('requestline:dashboard-view', {detail: 'sets'}));
+  });
+
+  checkInForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (checkInSaving || checkInLoading || !checkInRoster.some(v => v.id === rosterSelect.value) || !selectedMode()) return;
+    const venueId = rosterSelect.value;
+    const now = new Date();
+    const end = checkInEnd(now).getTime();
+    if (!Number.isSafeInteger(end) || end <= now.getTime() || end - now.getTime() > 86400000) {
+      statusCheckIn.textContent = 'Choose an end time within the next 24 hours.';
+      updateCheckIn();
+      return;
+    }
+    checkInSaving = true;
+    submitCheckIn.disabled = true;
+    rosterSelect.disabled = true;
+    endInput.disabled = true;
+    for (const option of checkInForm.querySelectorAll('input[type=radio]')) option.disabled = true;
+    statusCheckIn.textContent = 'Signing into venue…';
+    try {
+      await api('/api/venue-sets', 'POST', {venueId, start: now.getTime(), end});
+      const venue = checkInRoster.find(v => v.id === venueId);
+      $('djVenueCheckInLabel').textContent = 'Playing at ' + venue.name;
+      statusCheckIn.textContent = 'Signed into ' + venue.name + '.';
+      checkInDialog.close();
+      showSaveToast('Signed into ' + venue.name + '.');
+      await loadSets().catch(error => note(error.message));
+    } catch (error) {
+      statusCheckIn.textContent = error.message;
+    } finally {
+      checkInSaving = false;
+      rosterSelect.disabled = !checkInRoster.length;
+      for (const option of checkInForm.querySelectorAll('input[type=radio]')) option.disabled = false;
+      updateCheckIn();
+    }
+  });
+  window.addEventListener('requestline:dj-venue-sets', ({detail: sets}) => {
+    const active = Array.isArray(sets) && sets.find(set => set.start <= Date.now() && set.end > Date.now());
+    $('djVenueCheckInLabel').textContent = active && active.venue ? 'Playing at ' + active.venue.name : 'Check in for your set';
+  });
+
   const refresh = () => loadSets().catch(error => note(error.message));
   window.addEventListener('requestline:dj-ready', refresh);
   if (current && !guestSlug) refresh();

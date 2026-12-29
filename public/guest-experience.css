@@ -1,0 +1,109 @@
+/* REQUESTDROP — mobile-first guest experience. Scope visual changes to guest pages and the new check-in flow. */
+#guest{--rd-glass:#1b1225;--rd-line:#8f62ab70;--rd-text:#faf2ff;--rd-muted:#ceb8dc;--rd-highlight:#f0cbff;--rd-shadow:0 8px 24px #05030866;color:var(--rd-text)}
+#guest .guest-profile-card{margin:10px 0 16px;border:1px solid #bc87e456;border-radius:24px;background:radial-gradient(ellipse at 10% 0%,#3e25514d,transparent 38%),linear-gradient(150deg,#201529,#100b18 80%);box-shadow:0 14px 34px #03020584,inset 0 1px #fff1}
+#guest .guest-profile-body{padding:clamp(14px,4vw,24px)}
+#guest .guest-profile-card .guest-profile-identity{gap:12px}
+#guest .guest-profile-card .guest-profile-photo{max-height:clamp(150px,49vw,240px);border-radius:19px;border-color:#c598e8a8;box-shadow:0 6px 26px #08040c9c,0 0 18px #c070e839}
+#guest .guest-profile-card .guest-profile-name .eyebrow{font-size:10px;letter-spacing:1.6px;color:#e4aefe}
+#guest .guest-profile-card #guestTitle{margin:4px 0 5px;color:#fff7ff;font-weight:800;letter-spacing:-.035em;line-height:1.12}
+#guest .guest-real-name{font-weight:600;font-size:15px;color:#f1e2fa}
+#guest .guest-artist-title,#guest .guest-profile-card .guest-headline{font-size:13px;margin:3px 0;color:var(--rd-muted)}
+#guest #guestAvailabilityBadge{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid #a8f7c53b;background:#142c2466;font-size:12px!important;margin:8px 0!important}
+#guest #guestAvailabilityBadge:empty{display:none}
+#guest .guest-profile-actions{gap:7px;margin:8px 0 10px}
+#guest .guest-profile-actions button{min-height:44px;border-radius:13px;padding:9px 10px}
+#guest #guestFollowNote,#guest #guestFavoriteShortcut{font-size:12px;line-height:1.5}
+#guest #guestProfileVenueRoster{margin:14px 0 10px;border-radius:16px}
+#guest #guestProfileQr{margin:10px 0 14px;border-radius:18px;border-color:#c092e080;background:#170c23;box-shadow:inset 0 1px #fff2,0 5px 18px #05040880}
+#guest #guestProfileQr .dj-qr-cover{opacity:.27}
+#guest #guestProfileQr .dj-qr-hero-shade{background:linear-gradient(90deg,#170b22e0,#20102ed0)}
+#guest #guestProfileQr .dj-qr-hero-content{display:flex;align-items:center;justify-content:flex-start;gap:15px;padding:12px}
+#guest #guestProfileQr .guest-profile-qr-image{width:clamp(82px,26vw,116px);max-width:39%;height:auto;margin:0;padding:5px;flex:none;border-radius:10px;box-shadow:0 0 15px #a66dd35c}
+#guest .guest-qr-copy{flex:1;min-width:0}
+#guest .guest-qr-copy strong{font-size:clamp(14px,4vw,18px);line-height:1.2;color:#fff;display:block;margin-bottom:5px}
+#guest .guest-qr-copy .dj-qr-caption{text-align:left;font-size:9px;letter-spacing:.08em;line-height:1.4;color:#d5bbea}
+#guest #guestNow{margin:10px 0 14px;padding:10px;gap:10px;border:1px solid #ad7bca69;border-radius:16px;background:linear-gradient(115deg,#32213e,#171020 76%);box-shadow:inset 0 1px #fff1}
+#guest #guestNow .track-tile{width:48px;max-width:100%;border-radius:12px;box-shadow:0 3px 12px #ba69eb30}
+#guest #guestNow .track-label{font-size:10px;letter-spacing:.075em;color:#ddb9ef}
+#guest #guestNow .track-title{font-size:14px;line-height:1.35}
+#guest #guestNow .track-artist{font-size:12px;color:var(--rd-muted)}
+#guest #guestAvailabilityNotice{margin:10px 0;padding:13px;text-align:center;color:#e8ccff;background:#25192f;border-radius:14px;border-color:#aa77c47a}
+#guest #guestAvailabilityNotice[hidden]{display:none!important}
+#guest #guestRequestOptions,#guest .guest-booking-tabs{margin:14px 0 10px;border:0;background:transparent;box-shadow:none;padding:0;gap:10px}
+#guest #guestRequestOptions{grid-template-columns:repeat(2,minmax(0,1fr))}
+#guest #guestRequestOptions button,#guest #bookingChoice{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:9px;min-height:112px;min-width:0;border:1px solid #d7a8eea3;border-radius:19px;padding:14px 12px;text-transform:none;text-align:left;font-size:clamp(14px,3.9vw,17px);font-weight:800;letter-spacing:-.01em;color:#fff4ff;background:radial-gradient(ellipse at 80% 0%,#bc60e34a,transparent 70%),linear-gradient(155deg,#56336e,#2b193c 80%);box-shadow:inset 0 1px #ffffff32,var(--rd-shadow)}
+#guest #guestRequestOptions #birthdayChoice{background:radial-gradient(ellipse at 90% 0%,#e97bba55,transparent 70%),linear-gradient(155deg,#5b294f,#2c183a 80%);border-color:#f3a6dba0}
+#guest #guestRequestOptions button .guest-action-icon,#guest #bookingChoice .guest-action-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;flex:none;background:#e5b3ff20;border:1px solid #ffffff30;color:#f4c9ff;box-shadow:0 3px 10px #0003}
+#guest #guestRequestOptions #birthdayChoice .guest-action-icon{color:#ffd0ee;background:#f9b0e01f}
+#guest .guest-action-icon svg{width:23px;height:23px}
+#guest #guestRequestOptions .guest-action-label{padding-right:13px;line-height:1.25;overflow-wrap:normal}
+#guest #guestRequestOptions .guest-request-chevron{position:absolute;right:13px;bottom:17px;color:#f7dcff}
+#guest #guestRequestOptions button.active{outline:2px solid #f0cbff;outline-offset:2px;filter:brightness(1.15);color:#fff!important}
+#guest #guestRequestOptions #birthdayChoice.active{background:radial-gradient(ellipse at 90% 0%,#ee91c855,transparent 70%),linear-gradient(155deg,#783057,#3c2356 80%)!important;color:#fff!important}
+#guest #bookingChoice{flex-direction:row;justify-content:flex-start;align-items:center;min-height:66px;padding:12px 14px;background:linear-gradient(120deg,#39274a,#231629);width:100%}
+#guest #bookingChoice .guest-action-label{flex:1}
+#guest #bookingChoice.active{outline:2px solid #f0cbff;outline-offset:2px}
+#guest :is(.guest-request-panel,.guest-tip-dialog,#guestRequestReplies){margin:12px 0;padding:clamp(14px,4vw,22px);border:1px solid #a778c77a;border-radius:20px;background:radial-gradient(ellipse at 100% 0%,#5b337844,transparent 70%),linear-gradient(145deg,#24182f,#150e20);box-shadow:inset 0 1px #fff1,var(--rd-shadow)}
+#guest :is(.guest-request-panel h2,#birthdayPanel>h2,#tipTitle,#guestRequestRepliesTitle){text-align:left;text-transform:none;font-size:clamp(20px,5.3vw,25px);letter-spacing:-.025em;line-height:1.2;color:#fff4ff;background:none;-webkit-text-fill-color:currentColor;margin:0 0 8px}
+#guest .guest-request-panel p{font-size:13px;color:var(--rd-muted);line-height:1.55}
+#guest .guest-request-panel label{font-size:13px;margin:14px 0 7px;color:#f1e0fa}
+#guest .guest-request-panel :is(input:not([type=checkbox]),textarea,select){min-height:48px;padding:12px 13px;font-size:16px;line-height:1.35;border:1px solid #9e73bd75;border-radius:12px;background:#0f0b19;color:#fff}
+#guest .guest-request-panel textarea{min-height:92px;resize:vertical}
+#guest .guest-request-panel :is(input,textarea)::placeholder{color:#a994b6}
+#guest .guest-request-panel :is(input,textarea,select):focus-visible{outline:2px solid #dfb0ff;outline-offset:2px}
+#guest .guest-request-panel input[type=checkbox]{width:19px;height:19px;accent-color:#cf96f2}
+#guest .guest-request-panel .request-sms{padding:12px;border:1px solid #af7cc44a;border-radius:13px;background:#1d1426}
+#guest .guest-request-panel .request-sms-choice{min-height:44px;display:flex;align-items:center;gap:8px}
+#guest .guest-request-panel .request-sms-choice[hidden]{display:none}
+#guest .guest-request-panel .primary,#guest .guest-save-contact,#guest #guestTip,#guest .guest-tip-dialog .primary,#djVenueCheckInDialog .primary{min-height:49px;border-radius:14px;border:1px solid #f4ccff!important;background:linear-gradient(180deg,#ffe9ff 0%,#e6b9f9 48%,#c38deb 100%)!important;color:#271337!important;font-size:15px;font-weight:800;box-shadow:inset 0 1px #fff8,0 4px 14px #bc7bea3b;text-transform:none;letter-spacing:0}
+#guest .guest-request-panel .primary:disabled,#djVenueCheckInDialog .primary:disabled{opacity:.5;cursor:default}
+#guest .guest-request-panel .notice,#guest #bookingStatus:not(:empty),#guest #guestProfileEditStatus:not(:empty){border:1px solid #aa80c96f;border-radius:12px;padding:12px;background:#231831;color:#e8d6f5;font-size:13px;margin-top:12px}
+#guest .guest-digital-contact{padding:16px;margin:15px 0 0;border:1px solid #ad82cc68;border-radius:20px;background:linear-gradient(155deg,#291d36,#17101f);box-shadow:inset 0 1px #fff1}
+#guest .guest-digital-contact h3{font-size:18px;letter-spacing:-.02em;text-transform:none;margin:0 0 5px}
+#guest .guest-contact-intro{font-size:13px;color:var(--rd-muted);margin:0 0 12px}
+#guest .guest-contact-grid{gap:8px}
+#guest .guest-contact-tile{border:1px solid #a57ac25b;border-radius:14px;min-height:90px;background:linear-gradient(155deg,#372541,#21152b);box-shadow:inset 0 1px #fff1;padding:10px 5px}
+#guest .guest-contact-tile-icon{width:39px;height:39px;border-radius:12px}
+#guest .guest-contact-tile strong{font-size:12px;color:#fff3ff}
+#guest .guest-support-card{border-color:#e3a2e778;border-radius:21px;padding:17px;gap:12px;background:radial-gradient(ellipse at 100% 0%,#b643884c,transparent 72%),linear-gradient(125deg,#44234e,#20142e);box-shadow:inset 0 1px #fff2,var(--rd-shadow)}
+#guest .guest-support-copy h2{font-size:18px;font-weight:800;letter-spacing:-.02em}
+#guest .guest-support-copy p{font-size:13px;color:#e4c5ed}
+#guest #guestTip{padding:10px 16px;min-width:120px}
+#guest .guest-tip-dialog{width:min(92vw,430px);max-height:86dvh;overflow:auto;box-shadow:0 18px 75px #05020ccc,inset 0 1px #fff2}
+#guest .guest-tip-dialog button,#guest .guest-tip-dialog a,#guest .guest-tip-dialog summary{min-height:44px}
+#guest .public-schedule{border-top:1px solid #ab7bc35c;margin:18px 0 0;padding-top:15px}
+#guest .schedule-public-row{border-radius:13px;border-color:#b78dda6b;background:#2b1c39}
+#guest :is(button,a,summary):focus-visible,#dashboard .dj-venue-checkin-button:focus-visible,#djVenueCheckInDialog :is(button,select,input):focus-visible{outline:2px solid #f0c6ff;outline-offset:3px}
+#guest button:active:not(:disabled),#guest .guest-contact-tile:active,#dashboard .dj-venue-checkin-button:active{transform:translateY(1px)}
+#guest button,#guest .guest-contact-tile,#guest .guest-save-contact,#dashboard .dj-venue-checkin-button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}
+#dashboard .dj-venue-checkin-button{display:flex;align-items:center;gap:11px;width:100%;min-height:57px;margin:0 0 14px;padding:10px 13px;border:1px solid #e3b6f6a0;border-radius:15px;color:#fdf2ff;background:linear-gradient(140deg,#513060,#2a1936 65%);box-shadow:inset 0 1px #fff2,0 5px 16px #09040c66;text-align:left;cursor:pointer}
+#dashboard .dj-venue-checkin-button svg{width:25px;height:25px;flex:none;color:#efb6ff;filter:drop-shadow(0 0 5px #d789ee70)}
+#dashboard .dj-venue-checkin-button span:nth-child(2){flex:1;min-width:0;display:grid;gap:2px}
+#dashboard .dj-venue-checkin-button strong{font-size:14px}
+#dashboard .dj-venue-checkin-button small{color:#ddc4ea;font-size:11px;overflow-wrap:anywhere}
+#dashboard .dj-checkin-arrow{font-size:24px;color:#efc5ff}
+#djVenueCheckInDialog{width:min(92vw,430px);max-height:86dvh;padding:22px;border:1px solid #d09eefd0;border-radius:23px;background:radial-gradient(ellipse at 100% 0%,#6e3e8c55,transparent 65%),linear-gradient(150deg,#2c1d3a,#140d1e);color:#fff4ff;box-shadow:0 20px 70px #000a}
+#djVenueCheckInDialog::backdrop{background:#08050bc9}
+#djVenueCheckInDialog h2{font-size:23px;letter-spacing:-.02em}
+#djVenueCheckInDialog p{font-size:13px;color:#dec9ed;line-height:1.5}
+#djVenueCheckInDialog select,#djVenueCheckInDialog input[type=datetime-local]{width:100%;min-height:46px;border:1px solid #a47cc0a0;border-radius:12px;padding:10px 12px;background:#130e1b;color:#fff;font-size:16px}
+.dj-checkin-mode{display:grid;gap:8px;margin:16px 0;padding:0;border:0;min-width:0}
+.dj-checkin-mode legend{font-size:13px;font-weight:700;margin-bottom:8px}
+.dj-checkin-mode label{margin:0;display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 12px;border:1px solid #9b71b170;border-radius:14px;background:#261933;color:#f4e6fa;cursor:pointer}
+.dj-checkin-mode label:has(input:checked){border-color:#e8b7ff;background:#493058;box-shadow:0 0 12px #b674ea35}
+.dj-checkin-mode input{width:19px;height:19px;accent-color:#d2a0f4;flex:none}
+.dj-checkin-mode label span{display:grid;gap:3px}
+.dj-checkin-mode small{font-weight:500;color:#d3b9e4;font-size:12px}
+#djCheckInSummary,#djCheckInStatus{margin:10px 0;overflow-wrap:anywhere}
+#djCheckInFindVenue{min-height:44px;width:100%;margin-top:8px}
+#djCheckInEndWrap[hidden]{display:none!important}
+@media(max-width:340px){#guest .guest-profile-body{padding:12px}#guest #guestRequestOptions button{padding:12px 9px;min-height:104px}#guest #guestRequestOptions .guest-action-label{font-size:13px}#guest .guest-contact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#guest button,#guest .guest-contact-tile,#guest .guest-save-contact,#dashboard .dj-venue-checkin-button{transition:none}}
+
+/* Consistent dashboard touch targets and save feedback, without changing compact navigation controls. */
+#dashboard :is(button.primary,.panel button.btn,.panel .actions button),#dashboard .dj-venue-checkin-button{min-height:44px;border-radius:12px}
+#dashboard button.primary{min-height:48px;border:1px solid #eac5ff!important;background:linear-gradient(180deg,#ffe9ff,#e1b7f5 48%,#c18be7)!important;color:#291437!important;box-shadow:inset 0 1px #fff8,0 4px 13px #bd76eb38;font-weight:800}
+#dashboard :is(button.primary,.panel button.btn,.panel .actions button):focus-visible{outline:2px solid #f1bfff;outline-offset:2px}
+#dashboard :is(button.primary,.panel button.btn,.panel .actions button):disabled{opacity:.55;cursor:default}
+#dashboard :is([id$="SaveStatus"],#zelleStatus,#contactSaveStatus,#settingsSaveStatus):not([hidden]):not(:empty){padding:10px 12px;border:1px solid #bc8bdd69;border-radius:11px;background:#261b32;color:#f3dafa;line-height:1.4;font-size:13px}
+#saveToast:not([hidden]){border:1px solid #d4a4efd0;border-radius:16px;background:linear-gradient(140deg,#38254b,#20162d);box-shadow:0 8px 30px #0009,inset 0 1px #fff2;color:#fff;min-height:48px;max-width:calc(100vw - 24px)}
