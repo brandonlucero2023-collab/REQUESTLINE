@@ -307,16 +307,41 @@
     alertPanel.hidden = true;
   }
   $('djRequestAlertClose').addEventListener('click', clearRequestAlert);
-  $('djRequestAlertOpen').addEventListener('click', () => {
-    clearRequestAlert();
-    openView('requests', true);
-    $('queue').scrollIntoView({block: 'nearest'});
-  });
-  for (const button of [...tabs, ...mobileButtons]) {
-    if ((button.dataset.desktopTab || button.dataset.desktopOpen) === 'requests') {
-      button.addEventListener('click', clearRequestAlert);
-    }
+  // The entire banner is a touch target; its dismiss button stays independent.
+  function tapBanner(panel, open, close, action) {
+    open.addEventListener('click', action);
+    panel.style.cursor = 'pointer';
+    panel.addEventListener('click', event => {
+      if (!open.contains(event.target) && !close.contains(event.target)) action();
+    });
   }
+  function revealQueueRequest(request, revealReply = false) {
+    openView('requests', true);
+    const currentRequest = latestRequests?.find(r => r.id === request?.id);
+    if (currentRequest) {
+      djQueueFilters.find(tab => tab.dataset.queueFilter === djQueueGroup(currentRequest))?.click();
+    } else if (!revealReply) {
+      djQueueFilters.find(tab => tab.dataset.queueFilter === 'pending')?.click();
+    }
+    const queue = $('queue');
+    const card = currentRequest && [...queue.querySelectorAll('[data-queue-id]')].find(
+      node => node.dataset.queueId === String(currentRequest.id)
+    );
+    if (card) {
+      if (revealReply) { const details = card.querySelector('details'); if (details) details.open = true; }
+      card.tabIndex = -1;
+      card.focus({preventScroll:true});
+      card.scrollIntoView({block:'center'});
+      return true;
+    }
+    queue.scrollIntoView({block:'start'});
+    return false;
+  }
+  tapBanner(alertPanel, $('djRequestAlertOpen'), $('djRequestAlertClose'), () => {
+    const newest = pendingAlerts.reduce((latest, request) => !latest || request.created > latest.created ? request : latest, null);
+    revealQueueRequest(newest);
+    clearRequestAlert();
+  });
 
   function announceNewRequests(requests) {
     const owner = current?.id;
@@ -352,43 +377,90 @@
 
   const replyPanel = $('djGuestReplyAlert');
   let reactionOwner, reactionCursors = {}, reactionAlerts = [];
+  function saveReactionAlerts() {
+    if (!reactionOwner) return;
+    try { sessionStorage.setItem('rl-reaction-unread:'+reactionOwner, JSON.stringify(reactionAlerts)); } catch {}
+  }
+  function renderUnreadReplyBadges() {
+    for (const card of $('queue').querySelectorAll('[data-queue-id]')) {
+      const id = card.dataset.queueId;
+      const unread = reactionAlerts.filter(item => String(item.request.id) === id);
+      let badge = card.querySelector('[data-unread-reply]');
+      if (!unread.length) { badge?.remove(); continue; }
+      if (!badge) {
+        badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = 'btn';
+        badge.dataset.unreadReply = '';
+        badge.style.cssText = 'width:100%;margin-top:8px;color:#fff;background:#642c82;border:1px solid #e1a5ff;border-radius:12px;padding:12px;text-align:left;font-weight:750';
+        badge.addEventListener('click', () => {
+          const item = reactionAlerts.find(entry => String(entry.request.id) === id);
+          if (item && revealQueueRequest(item.request, true)) {
+            reactionAlerts = reactionAlerts.filter(entry => String(entry.request.id) !== id);
+            saveReactionAlerts();
+            showReactionAlert();
+          }
+        });
+        const top = card.querySelector('.dj-queue-card-top');
+        if (top) top.after(badge); else card.prepend(badge);
+      }
+      badge.textContent = '💬 ' + unread.length + (unread.length === 1 ? ' new guest reply' : ' new guest replies') + ' · ' + unread.at(-1).event.value + '  ›';
+    }
+  }
+  // Queue cards are recreated when polling returns an updated request.
+  new MutationObserver(renderUnreadReplyBadges).observe($('queue'), {childList:true});
   function showReactionAlert() {
     const item = reactionAlerts[0];
     replyPanel.hidden = !item;
-    if (!item) return;
-    $('djGuestReplyAlertDetail').textContent = item.event.value + ' · ' + (item.request.birthdayName || item.request.song || 'Request') + (reactionAlerts.length>1?' · '+reactionAlerts.length+' new replies':'');
+    if (item) {
+      $('djGuestReplyAlertDetail').textContent = item.event.value + ' · ' + (item.request.birthdayName || item.request.song || 'Request') + (reactionAlerts.length>1?' · '+reactionAlerts.length+' new replies':'');
+    }
+    // Put a lone reply banner in the normal, lower alert position.
+    replyPanel.style.bottom = alertPanel.hidden ? '' : 'calc(140px + env(safe-area-inset-bottom,0px))';
+    renderUnreadReplyBadges();
   }
-  function advanceReactionAlert() { reactionAlerts.shift(); showReactionAlert(); }
+  new MutationObserver(showReactionAlert).observe(alertPanel, {attributes:true,attributeFilter:['hidden']});
+  function advanceReactionAlert() {
+    reactionAlerts.shift();
+    saveReactionAlerts();
+    showReactionAlert();
+  }
   $('djGuestReplyAlertClose').onclick = advanceReactionAlert;
-  $('djGuestReplyAlertOpen').onclick = () => {
-    const item=reactionAlerts[0];
-    if (!item) return;
-    openView('requests',true);
-    const request=latestRequests?.find(r=>r.id===item.request.id)||item.request;
-    djQueueFilters.find(t=>t.dataset.queueFilter===djQueueGroup(request))?.click();
-    const card=$('queue').querySelector('[data-queue-id="'+request.id+'"]');
-    if(card){const details=card.querySelector('details');if(details)details.open=true;card.scrollIntoView({block:'center'});}
+  tapBanner(replyPanel, $('djGuestReplyAlertOpen'), $('djGuestReplyAlertClose'), () => {
+    const item = reactionAlerts[0];
+    if (!item || !revealQueueRequest(item.request,true)) return;
     advanceReactionAlert();
-  };
+  });
   function announceReactions(requests) {
     const owner=current?.id;
     if(!owner || guestSlug)return;
     const key='rl-reaction-cursors:'+owner;
     const first=reactionOwner!==owner;
-    if(first){reactionOwner=owner;reactionAlerts=[];showReactionAlert();try{reactionCursors=JSON.parse(sessionStorage.getItem(key)||'{}');}catch{reactionCursors={};}}
+    if(first){
+      reactionOwner=owner;reactionAlerts=[];reactionCursors={};
+      try {
+        reactionCursors=JSON.parse(sessionStorage.getItem(key)||'{}')||{};
+        reactionAlerts=JSON.parse(sessionStorage.getItem('rl-reaction-unread:'+owner)||'[]')||[];
+      } catch {reactionCursors={};reactionAlerts=[];}
+    }
+    const requestIds = new Set(requests.map(request => request.id));
+    reactionAlerts = reactionAlerts.filter(item => requestIds.has(item.request.id));
     const next={};
     for(const request of requests){
       const events=request.guestReactionEvents||[];
       const last=events.at(-1)?.id||0;
       const baseline=Object.hasOwn(reactionCursors,request.id)?reactionCursors[request.id]:(first?last:0);
       for(const event of events.filter(e=>e.id>baseline)) {
-        reactionAlerts.push({request,event});
-        playAlertSound();
+        if (!reactionAlerts.some(item => item.request.id===request.id && item.event.id===event.id)) {
+          reactionAlerts.push({request,event});
+          playAlertSound();
+        }
       }
-      if(events.length || Date.now()-request.created<86400000)next[request.id]=last;
+      if(events.length || Date.now()-request.created<86400000)next[request.id]=Math.max(last,baseline);
     }
     reactionCursors=next;
     try{sessionStorage.setItem(key,JSON.stringify(next));}catch{}
+    saveReactionAlerts();
     showReactionAlert();
   }
 
