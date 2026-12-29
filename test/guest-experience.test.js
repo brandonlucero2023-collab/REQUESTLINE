@@ -13,9 +13,12 @@ test('guest experience preserves request, tip, booking, QR and contact controls'
     assert.equal(index.match(new RegExp('id="'+id+'"','g')).length,1,id);
   }
   assert.match(server,/'\/guest-experience\.css': 'text\/css; charset=utf-8'/);
-  assert.match(index,/guest-experience\.css\?v=1/);
+  assert.match(index,/guest-experience\.css\?v=2/);
   assert.match(index,/id="saveToast" role="status" aria-live="polite"/);
-  assert.match(css,/#guest #guestRequestOptions button/);
+  assert.doesNotMatch(css,/#guest #guestRequestOptions|#guest #guestProfileQr|guest-qr-copy/);
+  assert.match(index,/id="songChoice"[^>]*><span>REQUEST A SONG<\/span>/);
+  assert.match(index,/id="birthdayChoice"[^>]*><span>BIRTHDAY SHOUT-OUT<\/span>/);
+  assert.match(index,/id="guestQrImage"[^>]*>\s*<p class="dj-qr-caption">SCAN • REQUEST • CONNECT<\/p>/);
   assert.match(css,/min-height:44px/);
 });
 test('check-in presents both options and uses authenticated existing venue set endpoint',()=>{
