@@ -66,7 +66,8 @@ const path=require('node:path');
             bodyBackground:getComputedStyle(document.body).backgroundImage,
             live:getComputedStyle(document.documentElement).getPropertyValue('--ln-lime').trim(),
             width:document.documentElement.scrollWidth,
-            viewport:innerWidth
+            viewport:innerWidth,
+            overflow:[...document.querySelectorAll("body *")].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1;}).slice(0,10).map(e=>({tag:e.tagName,id:e.id,classes:typeof e.className==="string"?e.className:"",right:Math.round(e.getBoundingClientRect().right)}))
           }));
           assert.equal(info.theme,'liquid-neon',name);
           assert.ok(info.sheet,name+' theme missing');

@@ -360,3 +360,29 @@ html[data-theme="liquid-neon"] body.venue-page .venue-switcher button.active {
     background: none; -webkit-text-fill-color: currentColor; filter: none;
   }
 }
+
+/* Keep the venue search input and four-tab selector within the phone width.
+   Allow the flex/grid children to shrink without clipping text or controls. */
+html[data-theme="liquid-neon"] body.venue-page :is(#directory, .venue-guide, .venue-search-field, .venue-browse-switcher) {
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-theme="liquid-neon"] body.venue-page .venue-search-field input[type="search"] {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  box-shadow: none;
+}
+html[data-theme="liquid-neon"] body.venue-page .venue-switcher {
+  grid-auto-columns: minmax(0, 1fr);
+}
+html[data-theme="liquid-neon"] body.venue-page .venue-switcher button {
+  min-width: 0;
+  padding-inline: 3px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 440px) {
+  html[data-theme="liquid-neon"] body.venue-page .venue-browse-switcher button {
+    font-size: 13px;
+  }
+}
