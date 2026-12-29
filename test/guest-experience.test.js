@@ -13,7 +13,7 @@ test('guest experience preserves request, tip, booking, QR and contact controls'
     assert.equal(index.match(new RegExp('id="'+id+'"','g')).length,1,id);
   }
   assert.match(server,/'\/guest-experience\.css': 'text\/css; charset=utf-8'/);
-  assert.match(index,/guest-experience\.css\?v=venue-live-v4/);
+  assert.match(index,/guest-experience\.css\?v=venue-picker-v5/);
   assert.match(index,/id="saveToast" role="status" aria-live="polite"/);
   assert.doesNotMatch(css,/#guest #guestRequestOptions|#guest #guestProfileQr|guest-qr-copy/);
   assert.match(index,/id="songChoice"[^>]*><span>REQUEST A SONG<\/span>/);
