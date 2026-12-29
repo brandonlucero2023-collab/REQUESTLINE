@@ -13,7 +13,7 @@ test('guest experience preserves request, tip, booking, QR and contact controls'
     assert.equal(index.match(new RegExp('id="'+id+'"','g')).length,1,id);
   }
   assert.match(server,/'\/guest-experience\.css': 'text\/css; charset=utf-8'/);
-  assert.match(index,/guest-experience\.css\?v=2/);
+  assert.match(index,/guest-experience\.css\?v=3/);
   assert.match(index,/id="saveToast" role="status" aria-live="polite"/);
   assert.doesNotMatch(css,/#guest #guestRequestOptions|#guest #guestProfileQr|guest-qr-copy/);
   assert.match(index,/id="songChoice"[^>]*><span>REQUEST A SONG<\/span>/);
@@ -39,4 +39,11 @@ test('all-night check-in ends at next local 6AM, including after midnight',()=>{
   assert.equal(+ctx.end(evening),+expected);
   assert.equal(+ctx.end(new Date(2026,11,29,1,30)),+expected);
   assert.equal(+ctx.end(new Date(2026,11,29,6)),+new Date(2026,11,30,6));
+});
+
+test('guest header keeps photo and details side-by-side with full-width action row and a no-photo fallback',()=>{
+  assert.match(css,/\.guest-profile-identity\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css,/\.guest-profile-identity:has\(>\.guest-photo-frame:not\(\[hidden\]\)\)\{grid-template-columns:minmax\(0,min\(37%,150px\)\) minmax\(0,1fr\)/);
+  assert.match(index,/<p id="guestAvailabilityBadge"[^>]*><\/p>\s*<\/div>\s*<\/div>\s*<p id="guestPhotoStatus"[^>]*><\/p>\s*<div class="guest-profile-actions">/);
+  assert.match(css,/\.guest-profile-photo\{width:100%;height:100%;max-height:none;aspect-ratio:1;object-fit:contain/);
 });
